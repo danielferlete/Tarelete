@@ -28,7 +28,7 @@
   --navy:#0c2340; --navy-2:#16325a; --on-navy:#ffffff; --on-navy-dim:#b8c6da;
   --bg:#eef2f6; --surface:#ffffff; --ink:#0f1d2e; --muted:#5b6a7c; --line:#d6dde6;
   --c-costas:#0b5a8a; --c-pant:#b4510e; --c-abd:#0b7552; --ok:#0b7552;
-  --c-peito:#b4233a; --c-perna:#0d7a84; --c-bracos:#5b3a9e;
+  --c-peito:#b4233a; --c-perna:#0d7a84; --c-bracos:#5b3a9e; --c-peito2:#b3261e;
   --c-bic:#5b3a9e; --c-tri:#8c1c3f; --c-cardio:#b85c00; --c-pernas:#a14400;
   --body-fill:#e4e9ef; --body-stroke:#c2cbd6; --photo-bg:#1b2533;
 
@@ -40,7 +40,7 @@
     --navy:#0a1a30; --navy-2:#173356; --on-navy:#ffffff; --on-navy-dim:#9fb2cb;
     --bg:#08111c; --surface:#111d2b; --ink:#e7edf5; --muted:#93a3b6; --line:#233448;
     --c-costas:#3f9ade; --c-pant:#e5843f; --c-abd:#2fb585; --ok:#2fb585;
-    --c-peito:#ef5d70; --c-perna:#38bdc8; --c-bracos:#a68cf0;
+    --c-peito:#ef5d70; --c-perna:#38bdc8; --c-bracos:#a68cf0; --c-peito2:#ef6a5e;
     --c-bic:#a68cf0; --c-tri:#ec6a8f; --c-cardio:#f2a03d; --c-pernas:#f08a4b;
     --body-fill:#1d2b3c; --body-stroke:#33475e; --photo-bg:#050a11;
     color-scheme:dark;
@@ -50,7 +50,7 @@
   --navy:#0a1a30; --navy-2:#173356; --on-navy:#ffffff; --on-navy-dim:#9fb2cb;
   --bg:#08111c; --surface:#111d2b; --ink:#e7edf5; --muted:#93a3b6; --line:#233448;
   --c-costas:#3f9ade; --c-pant:#e5843f; --c-abd:#2fb585; --ok:#2fb585;
-    --c-peito:#ef5d70; --c-perna:#38bdc8; --c-bracos:#a68cf0;
+    --c-peito:#ef5d70; --c-perna:#38bdc8; --c-bracos:#a68cf0; --c-peito2:#ef6a5e;
     --c-bic:#a68cf0; --c-tri:#ec6a8f; --c-cardio:#f2a03d; --c-pernas:#f08a4b;
   --body-fill:#1d2b3c; --body-stroke:#33475e; --photo-bg:#050a11;
   color-scheme:dark;
@@ -341,6 +341,7 @@ const IMG = 'img/';
 /* ---------------- Dados ---------------- */
 const SECTIONS = {
   costas:      { label:'Costas',      color:'var(--c-costas)' },
+  peito:       { label:'Peito',       color:'var(--c-peito2)' },
   panturrilha: { label:'Panturrilha', color:'var(--c-pant)' },
   abdomen:     { label:'Abdômen',     color:'var(--c-abd)' },
   biceps:      { label:'Bíceps',      color:'var(--c-bic)' },
@@ -359,14 +360,25 @@ const FICHAS = {
       main:'Meio das costas', second:'bíceps, dorsais, ombros', img:'One-Arm_Dumbbell_Row', p:['upper'], s:['biceps','lats','shoulders'] },
     { sec:'costas', name:'Barra fixa', banco:'Barra Fixa', equip:'peso do corpo', reps:['8','8','8'],
       main:'Dorsais', second:'bíceps, meio das costas', img:'Pullups', p:['lats'], s:['biceps','upper'] },
+    { sec:'abdomen', name:'Ab supra', banco:'Abdominais', equip:'peso do corpo', reps:['12','12','12','12'],
+      main:'Abdominais', second:'', img:'Crunches', p:['abs'], s:[] }
+  ]},
+  peito:  { label:'Peito',  color:'var(--c-peito)', exercises:[
+    { sec:'peito', name:'Supino reto articulado', banco:'Supino na Máquina de Alavanca', equip:'máquina', reps:['12','10','8','8','6'],
+      main:'Peitoral', second:'ombros, tríceps', img:'Leverage_Chest_Press', p:['chest'], s:['shoulders','triceps'] },
+    { sec:'peito', name:'Supino 45° (barra ou halteres)', banco:'Supino Inclinado com Barra - Pegada Média', equip:'barra', reps:['12','12','12','12','12'],
+      main:'Peitoral', second:'ombros, tríceps', img:'Barbell_Incline_Bench_Press_-_Medium_Grip', p:['chest'], s:['shoulders','triceps'] },
+    { sec:'peito', name:'Supino canadense articulado', banco:'Supino Declinado na Máquina de Alavanca', equip:'máquina', reps:['12','10','8','8'],
+      main:'Peitoral', second:'ombros, tríceps', img:'Leverage_Decline_Chest_Press', p:['chest'], s:['shoulders','triceps'] },
+    { sec:'peito', name:'Crucifixo máquina', banco:'Butterfly', equip:'máquina', reps:['12','12','12'],
+      main:'Peitoral', second:'', img:'Butterfly', p:['chest'], s:[] },
+    { sec:'peito', name:'Pullover', banco:'Pullover com Halter e Braços Flexionados', equip:'halteres', reps:['12','12','12','12'],
+      main:'Peitoral', second:'dorsais, ombros, tríceps', img:'Bent-Arm_Dumbbell_Pullover', p:['chest'], s:['lats','shoulders','triceps'] },
     { sec:'panturrilha', name:'Leg horizontal (panturrilha)', banco:'Press de Panturrilha na Máquina de Leg Press', equip:'máquina', reps:['20','20','20','20'],
       main:'Panturrilhas', second:'', img:'Calf_Press_On_The_Leg_Press_Machine', p:['calves'], s:[] },
-    { sec:'abdomen', name:'Ab supra', banco:'Abdominais', equip:'peso do corpo', reps:['12','12','12','12'],
-      main:'Abdominais', second:'', img:'Crunches', p:['abs'], s:[] },
     { sec:'abdomen', name:'Infra', banco:'Abdominal Inverso', equip:'peso do corpo', reps:['15–20','15–20','15–20','15–20'],
       main:'Abdominais', second:'', img:'Reverse_Crunch', p:['abs'], s:[] }
   ]},
-  peito:  { label:'Peito',  color:'var(--c-peito)',  exercises:[] },
   perna:  { label:'Perna',  color:'var(--c-perna)', sub:'Quadríceps · Posterior de coxa · Abdutores · Panturrilha', exercises:[
     { sec:'pernas', name:'Extensor', banco:'Extensão de Pernas', equip:'máquina', reps:['12','10','8','8','6'],
       main:'Quadríceps', second:'', img:'Leg_Extensions', p:['quads'], s:[] },
@@ -450,14 +462,15 @@ const KEY = 'ficha-treino-v1';
 const STALE_MS = 3 * 3600 * 1000; // 3 h sem marcar séries: o próximo toque começa um treino novo
 const GAP_MS = 90 * 60 * 1000;    // pausa maior que 90 min separa sessões
 let S;
-function freshProgress(){ return { done:{}, times:{}, idx:0, startedAt:null, finishedAt:null, updatedAt:null }; }
+const sigOf = (k) => FICHAS[k].exercises.map(e => e.name).join('|');
+function freshProgress(k){ return { done:{}, times:{}, idx:0, startedAt:null, finishedAt:null, updatedAt:null, sig: k ? sigOf(k) : null }; }
 function load(){
   let d = null;
   try { d = JSON.parse(localStorage.getItem(KEY)); } catch(e){}
   if (!d || d.v !== 1) d = { v:1, ficha:'costas', prog:{}, restEnd:null, restFicha:null };
   for (const k of Object.keys(FICHAS)){
     const p = d.prog[k];
-    if (!p || (p.updatedAt && Date.now() - p.updatedAt > STALE_MS)) d.prog[k] = freshProgress();
+    if (!p || p.sig !== sigOf(k) || (p.updatedAt && Date.now() - p.updatedAt > STALE_MS)) d.prog[k] = freshProgress(k);
   }
   if (!FICHAS[d.ficha]) d.ficha = 'costas';
   return d;
@@ -480,7 +493,7 @@ function sessionStart(p){
 }
 function staleCheck(){
   const p = P();
-  if (p && p.updatedAt && Date.now() - p.updatedAt > STALE_MS){ S.prog[S.ficha] = freshProgress(); save(); return true; }
+  if (p && p.updatedAt && Date.now() - p.updatedAt > STALE_MS){ S.prog[S.ficha] = freshProgress(S.ficha); save(); return true; }
   return false;
 }
 
@@ -489,6 +502,9 @@ const LKEY = 'ficha-treino-cargas-v1';
 let LAST = {};
 try { LAST = JSON.parse(localStorage.getItem(LKEY)) || {}; } catch(e){ LAST = {}; }
 const saveLast = () => { try { localStorage.setItem(LKEY, JSON.stringify(LAST)); } catch(e){} };
+[['costas|Leg horizontal (panturrilha)', 'peito|Leg horizontal (panturrilha)'], ['costas|Infra', 'peito|Infra']].forEach(([a, b]) => {
+  if (LAST[a] && !LAST[b]){ LAST[b] = LAST[a]; delete LAST[a]; saveLast(); }
+});
 const lkey = (i) => `${S.ficha}|${F().exercises[i].name}`;
 function loadsArr(i){
   const p = P(), n = F().exercises[i].reps.length;
@@ -1017,7 +1033,7 @@ function openMenu(){
   const rst = m.querySelector('#rst');
   rst.onclick = () => {
     if (!armed){ armed = true; rst.textContent = 'Confirmar'; return; }
-    S.prog[S.ficha] = freshProgress(); stopRest(); save(); close(); renderAll();
+    S.prog[S.ficha] = freshProgress(S.ficha); stopRest(); save(); close(); renderAll();
     toast('Ficha zerada.');
   };
 }
@@ -1291,7 +1307,7 @@ function showDone(partial){
   const stop = partial ? () => {} : confetti(ov.querySelector('canvas'));
   ov.querySelector('#dClose').onclick = () => { stop(); ov.remove(); };
   ov.querySelector('#dCal').onclick = () => { stop(); ov.remove(); openCalendar(entry.date); };
-  ov.querySelector('#dReset').onclick = () => { stop(); ov.remove(); S.prog[S.ficha] = freshProgress(); save(); renderAll(); };
+  ov.querySelector('#dReset').onclick = () => { stop(); ov.remove(); S.prog[S.ficha] = freshProgress(S.ficha); save(); renderAll(); };
 }
 function confetti(cv){
   if (matchMedia('(prefers-reduced-motion: reduce)').matches) return () => {};
