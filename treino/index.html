@@ -360,6 +360,8 @@ const FICHAS = {
       main:'Meio das costas', second:'bíceps, dorsais, ombros', img:'One-Arm_Dumbbell_Row', p:['upper'], s:['biceps','lats','shoulders'] },
     { sec:'costas', name:'Barra fixa', banco:'Barra Fixa', equip:'peso do corpo', reps:['8','8','8'],
       main:'Dorsais', second:'bíceps, meio das costas', img:'Pullups', p:['lats'], s:['biceps','upper'] },
+    { sec:'panturrilha', name:'Leg horizontal (panturrilha)', banco:'Press de Panturrilha na Máquina de Leg Press', equip:'máquina', reps:['20','20','20','20'],
+      main:'Panturrilhas', second:'', img:'Calf_Press_On_The_Leg_Press_Machine', p:['calves'], s:[] },
     { sec:'abdomen', name:'Ab supra', banco:'Abdominais', equip:'peso do corpo', reps:['12','12','12','12'],
       main:'Abdominais', second:'', img:'Crunches', p:['abs'], s:[] }
   ]},
@@ -374,8 +376,6 @@ const FICHAS = {
       main:'Peitoral', second:'', img:'Butterfly', p:['chest'], s:[] },
     { sec:'peito', name:'Pullover', banco:'Pullover com Halter e Braços Flexionados', equip:'halteres', reps:['12','12','12','12'],
       main:'Peitoral', second:'dorsais, ombros, tríceps', img:'Bent-Arm_Dumbbell_Pullover', p:['chest'], s:['lats','shoulders','triceps'] },
-    { sec:'panturrilha', name:'Leg horizontal (panturrilha)', banco:'Press de Panturrilha na Máquina de Leg Press', equip:'máquina', reps:['20','20','20','20'],
-      main:'Panturrilhas', second:'', img:'Calf_Press_On_The_Leg_Press_Machine', p:['calves'], s:[] },
     { sec:'abdomen', name:'Infra', banco:'Abdominal Inverso', equip:'peso do corpo', reps:['15–20','15–20','15–20','15–20'],
       main:'Abdominais', second:'', img:'Reverse_Crunch', p:['abs'], s:[] }
   ]},
@@ -502,7 +502,7 @@ const LKEY = 'ficha-treino-cargas-v1';
 let LAST = {};
 try { LAST = JSON.parse(localStorage.getItem(LKEY)) || {}; } catch(e){ LAST = {}; }
 const saveLast = () => { try { localStorage.setItem(LKEY, JSON.stringify(LAST)); } catch(e){} };
-[['costas|Leg horizontal (panturrilha)', 'peito|Leg horizontal (panturrilha)'], ['costas|Infra', 'peito|Infra']].forEach(([a, b]) => {
+[['peito|Leg horizontal (panturrilha)', 'costas|Leg horizontal (panturrilha)'], ['costas|Infra', 'peito|Infra']].forEach(([a, b]) => {
   if (LAST[a] && !LAST[b]){ LAST[b] = LAST[a]; delete LAST[a]; saveLast(); }
 });
 const lkey = (i) => `${S.ficha}|${F().exercises[i].name}`;
