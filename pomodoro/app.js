@@ -8,14 +8,16 @@ import {
 } from './personagem.js?v=3';
 import { criarMesa, CENARIOS, CORES_ASSENTO } from './cenarios.js?v=3';
 import { criarBoneco } from './boneco.js?v=3';
-import { criarEmotes, criarPet, criarItem, miniatura, fotoChar, fotoNaFila, descartarObjeto } from './itens3d.js?v=3';
+import { criarEmotes, criarPet, criarItem, miniatura, fotoChar, fotoDe, fotoNaFila, descartarObjeto } from './itens3d.js?v=3';
 import {
   ITENS, ITEM, LIVROS, LIVRO, MS_POR_MOEDA, MS_LIVRO, CATEGORIAS_SNACK, EFEITOS,
   EQ_PADRAO, TOTAL_RECOMPENSAS, doSlot, normalizarEq, possui, precoDe, raridade
 } from './catalogo.js?v=3';
 import { ATRACOES, atracaoDaVez, criarAtracao } from './atracoes.js?v=3';
 import { criarMusica } from './musica.js?v=3';
-import { criarBackendFirebase, criarBackendLocal } from './sync.js?v=2';
+import { criarTelao, lerLink } from './telao.js?v=3';
+import { HUMORES, HUMOR, REACOES, REACAO, criarEmoji, criarReacao, criarHumores, criarReacoes } from './emojis.js?v=3';
+import { criarBackendFirebase, criarBackendLocal } from './sync.js?v=3';
 
 const $ = s => document.querySelector(s);
 const LS = {
@@ -39,6 +41,13 @@ const MSG_FOCO = 'Durante o pomodoro é hora de focar. Isso volta no intervalo.'
 const lim = (v, a, b, padrao) => { v = Math.round(Number(v)); return Number.isFinite(v) ? Math.min(b, Math.max(a, v)) : padrao; };
 const clonar = o => JSON.parse(JSON.stringify(o));
 const idCurto = () => Math.random().toString(36).slice(2, 10);
+const humorValido = h => (typeof h === 'string' && Object.hasOwn(HUMOR, h) ? h : '');
+const normalizarRe = r => (r && typeof r === 'object' && typeof r.k === 'string' && Object.hasOwn(REACAO, r.k) && Number(r.t) > 0 ? { k: r.k, t: Number(r.t) } : null);
+// Vídeo do telão: código do YouTube, quando começou (relógio da sala), de que segundo partiu e quem pôs.
+function normalizarVideo(v) {
+  if (!v || typeof v !== 'object' || !/^[\w-]{11}$/.test(String(v.id || ''))) return null;
+  return { id: String(v.id), t: Number(v.t) || 0, ini: Math.min(86400, Math.max(0, Math.floor(Number(v.ini) || 0))), u: String(v.u || '').slice(0, 64), n: String(v.n || '').slice(0, 20) };
+}
 
 const estado = {
   backend: null, usuario: null, salaId: '', sala: null, servidor: null,
@@ -47,6 +56,7 @@ const estado = {
   conta: null,  // minha conta (personagem, moedas, inventário); null até carregar
   at: null,     // o que meu personagem está fazendo: { k, v, t }
   ef: null,     // efeito de bebida: { t: 'acelerado' | 'zen', a: já valeu num pomodoro? }
+  re: null,     // minha última reação: { k, t }
   som: LS.get('pomo-som', true) !== false,
   avisos: LS.get('pomo-avisos', false) === true
 };
@@ -80,6 +90,7 @@ function normalizarConta(b) {
     v: 2, criado: Number(b.criado) || 0, nome: String(b.nome || '').slice(0, 20), char, inv, eq,
     focoMs: Math.max(0, Number(b.focoMs) || 0), pomos: natural(b.pomos), gasto: natural(b.gasto), bonus: natural(b.bonus),
     livros,
+    humor: humorValido(b.humor),
     tarefas: (Array.isArray(b.tarefas) ? b.tarefas : []).slice(0, 40)
       .map(t => ({ id: String((t && t.id) || '').slice(0, 12), txt: String((t && t.txt) || '').slice(0, 80), ok: !!(t && t.ok) }))
       .filter(t => t.id && t.txt),
@@ -181,7 +192,7 @@ function salaNova() {
   const cena = LS.get('pomo-cena', 'casa');
   return {
     v: 2, rev: 0, cena: CENAS.includes(cena) ? cena : 'casa', cfg: normalizarCfg(LS.get('pomo-cfg', null)),
-    timer: { status: 'idle', inicio: 0, acum: 0, seed: 0 }, seats: {}, chat: []
+    timer: { status: 'idle', inicio: 0, acum: 0, seed: 0 }, seats: {}, chat: [], video: null
   };
 }
 // Tudo o que vem da sala foi escrito por outras pessoas: validar antes de usar.
@@ -206,14 +217,15 @@ function normalizarSala(b) {
     seats: {},
     chat: (Array.isArray(b.chat) ? b.chat : []).slice(-25)
       .map(m => ({ i: String((m && m.i) || '').slice(0, 16), u: String((m && m.u) || '').slice(0, 64), n: String((m && m.n) || '').slice(0, 20), x: String((m && m.x) || '').slice(0, 140), t: Number(m && m.t) || 0 }))
-      .filter(m => m.i && m.u && m.x)
+      .filter(m => m.i && m.u && m.x),
+    video: normalizarVideo(b.video)
   };
   for (let i = 0; i < 4; i++) {
     const o = b.seats && b.seats[i];
     if (o && typeof o.uid === 'string' && o.uid) {
       s.seats[i] = {
         uid: o.uid, nome: String(o.nome || '').slice(0, 20), char: normalizarChar(o.char), eq: normalizarEq(o.eq),
-        at: normalizarAt(o.at), ef: normalizarEf(o.ef), seen: Number(o.seen) || 0
+        at: normalizarAt(o.at), ef: normalizarEf(o.ef), hu: humorValido(o.hu), re: normalizarRe(o.re), seen: Number(o.seen) || 0
       };
     }
   }
@@ -271,7 +283,7 @@ function focoTotal(s, t) {
 // ───────────────────────── Cena 3D ─────────────────────────
 
 const canvas = $('#cena');
-const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: 'high-performance' });
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -297,6 +309,13 @@ controles.zoomSpeed = 0.7;
 const mesa = criarMesa();
 cena.add(mesa.grupo);
 const emotes = criarEmotes(cena);
+const humores = criarHumores(cena), reacoes = criarReacoes(cena);
+// Telão: o vídeo do YouTube que a sala está passando. O volume é de cada um.
+const telao = criarTelao({
+  camada: $('#camada-telao'), camera, agora,
+  volume: lim(LS.get('pomo-telao-vol', 60), 0, 100, 60), mudo: LS.get('pomo-telao-mudo', false) === true,
+  aoMudar: () => renderMenuTelao(), aoFim: v => encerrarVideo(v), aoErro: (v, codigo) => aoErroVideo(v, codigo)
+});
 
 let cenario = null, cenaAtual = null;
 let atracao = null;   // profissional do intervalo longo que está em cena
@@ -308,11 +327,15 @@ function trocarCenario(id) {
   if (!CENARIOS[id]) id = 'casa';
   const primeira = !cenario;
   if (atracao) { atracao.descartar(); atracao = null; }
+  telao.anexar(null);
+  cinema = false;
   if (cenario) { cena.remove(cenario.grupo); descartarObjeto(cenario.grupo); }
   cenario = CENARIOS[id].criar();
   cenaAtual = id;
   cena.add(cenario.grupo);
   cena.fog = cenario.neblina;
+  telao.anexar(cenario.telao);
+  renderMenuTelao();
   mesa.tema(CENARIOS[id].tema);
   for (const o of bonecos) if (o) o.b.reiniciar();
   document.querySelectorAll('.cenario').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.id === id)));
@@ -332,7 +355,7 @@ function trocarCenario(id) {
 }
 
 // Câmera gira para mostrar de frente quem acabou de sentar.
-let giro = null;
+let giro = null, cinema = false;   // cinema: a câmera está na frente do telão
 function focarCamera(i) {
   const a = mesa.assentos[i];
   const de = new THREE.Spherical().setFromVector3(camera.position.clone().sub(controles.target));
@@ -378,6 +401,7 @@ function seguirCamera(dt) {
     vDesejo.x = (a[0] + b.x) * 0.22;
     vDesejo.z = (a[1] + b.z) * 0.22;
   }
+  if (cinema && cenario && cenario.telao) cenario.telao.tela.getWorldPosition(vDesejo);
   vDelta.copy(vDesejo).sub(controles.target).multiplyScalar(Math.min(1, dt * 2));
   controles.target.add(vDelta);
   camera.position.add(vDelta);
@@ -393,6 +417,7 @@ function redimensionar() {
   else camera.clearViewOffset();
   camera.updateProjectionMatrix();
   previa.dimensionar();
+  telao.redimensionar(w, h);
 }
 addEventListener('resize', redimensionar);
 
@@ -436,7 +461,12 @@ function posicionarRotulos() {
     rotulos[i].style.visibility = baloes[i].el.style.visibility = fora ? 'hidden' : 'visible';
     if (fora) continue;
     rotulos[i].style.transform = `translate(${x}px,${y}px) translate(-50%,-100%)`;
-    if (!baloes[i].el.hidden) baloes[i].el.style.transform = `translate(${x}px,${y}px) translate(-50%,-100%) translateY(-34px)`;
+    if (!baloes[i].el.hidden) {
+      // Com o humor à mostra, o balão sobe para não cobrir o emoji.
+      let sobe = 34;
+      if (humores.de(i)) { o.b.topo(vProj).y += 0.72; vProj.project(camera); sobe = Math.max(34, y - (-vProj.y * 0.5 + 0.5) * h + 4); }
+      baloes[i].el.style.transform = `translate(${x}px,${y}px) translate(-50%,-100%) translateY(${(-sobe).toFixed(1)}px)`;
+    }
   }
 }
 function mostrarBalao(i, texto) {
@@ -499,6 +529,7 @@ function aoSnapshot(bruto) {
       estado.quero = estado.meu;
       estado.at = o.at;
       estado.ef = o.ef;
+      estado.re = o.re;
       renderDoca();
     }
   }
@@ -554,7 +585,7 @@ function tentarVoltar() {
   sentar(i);
 }
 
-const meuAssento = t => ({ uid: uid(), nome: estado.conta.nome, char: estado.conta.char, eq: estado.conta.eq, at: estado.at, ef: estado.ef, seen: t });
+const meuAssento = t => ({ uid: uid(), nome: estado.conta.nome, char: estado.conta.char, eq: estado.conta.eq, at: estado.at, ef: estado.ef, hu: estado.conta.humor, re: estado.re, seen: t });
 let dicaObjetosVista = false;
 function sentar(i, depois) {
   if (!estado.usuario) return;
@@ -709,6 +740,7 @@ function entrarSala(id) {
   salaCarregada = false;
   ultimaChave = null;
   chatVisto = null;
+  videoVisto = null;
   quadro.feitos = null;
   $('#sala-nome').textContent = id;
   renderSala();
@@ -759,7 +791,13 @@ function renderSala() {
     const sou = !!o && o.uid === uid();
     if (sou) meu = i;
     if (!o) livres++;
+    const jaEstava = !!o && !!bonecos[i] && bonecos[i].uid === o.uid;
     sincronizarBoneco(i, o);
+    humores.definir(i, o ? o.hu : '');
+    if (o && o.re && o.re.t > (reVisto.get(o.uid) || 0)) {
+      reVisto.set(o.uid, o.re.t);
+      if (jaEstava && t - o.re.t < 8000) reacoes.soltar(o.re.k, bonecos[i].b.topo(vProj));
+    }
     const chip = chips[i];
     chip.dataset.estado = !o ? 'livre' : sou ? 'meu' : 'outro';
     chip.lastChild.textContent = !o ? 'Livre' : sou ? 'Você · sair' : (o.nome || 'Alguém');
@@ -771,6 +809,12 @@ function renderSala() {
     rotulos[i].classList.toggle('eu', sou);
   }
   estado.meu = meu;
+  telao.definir(estado.usuario ? s.video : null);
+  if (salaCarregada) {
+    const chave = s.video ? s.video.id + ':' + s.video.t : '';
+    if (videoVisto !== null && chave !== videoVisto && s.video && s.video.u !== uid()) toast(`${s.video.n || 'Alguém'} colocou um vídeo ${nomeTelao() === 'TV' ? 'na TV' : 'no telão'}.`);
+    videoVisto = chave;
+  }
   const pronto = !!estado.usuario && !!estado.conta && !!estado.conta.char;
   const dica = $('#dica');
   dica.hidden = !pronto || meu >= 0;
@@ -912,8 +956,8 @@ function tique() {
     $('#resumo').textContent = s.timer.status === 'idle' ? `Sessão de ${duracaoTexto(total)} · ajustar` : 'Zere para mudar os tempos';
     $('#resumo').disabled = s.timer.status !== 'idle';
     const emAndamento = c.fase === 'foco' || c.fase === 'pausa';
-    document.title = emAndamento ? `${texto.slice(0, 2)}:${texto.slice(2)} · ${c.fase === 'foco' ? 'Foco' : c.longa ? 'Pausa longa' : 'Pausa'} — Pomodoro`
-      : c.fase === 'fim' ? 'Concluído — Pomodoro' : 'Pomodoro — Tarelete';
+    document.title = emAndamento ? `${texto.slice(0, 2)}:${texto.slice(2)} · ${c.fase === 'foco' ? 'Foco' : c.longa ? 'Pausa longa' : 'Pausa'} — Pomotopia`
+      : c.fase === 'fim' ? 'Concluído — Pomotopia' : 'Pomotopia';
   }
   if (Math.floor(pend.ms / MS_POR_MOEDA) !== moedasPendVistas) { moedasPendVistas = Math.floor(pend.ms / MS_POR_MOEDA); renderConta(); }
   mesa.progresso(c.fase === 'fim' ? 1 : c.fase === 'ocioso' ? 0 : 1 - c.restante / c.duracao, c.fase);
@@ -968,7 +1012,7 @@ function anunciar(c, s) {
   if (estado.avisos && document.hidden && 'Notification' in window && Notification.permission === 'granted') {
     const corpo = c.fase === 'foco' ? `Foco ${c.indice + 1} de ${s.cfg.qtd}: hora de concentrar.`
       : c.fase === 'pausa' ? (c.longa ? `Pausa longa de ${s.cfg.longa} min: tem atração no cenário.` : `Pausa de ${s.cfg.pausa} min.`) : 'Sessão concluída!';
-    try { new Notification('Pomodoro', { body: corpo, tag: 'pomodoro' }); } catch { /* sem suporte */ }
+    try { new Notification('Pomotopia', { body: corpo, tag: 'pomodoro' }); } catch { /* sem suporte */ }
   }
 }
 
@@ -1030,7 +1074,7 @@ function avisosLigados() {
   renderLigas();
   $('#aviso-notif').hidden = true;
   toast('Avisos ligados: o navegador avisa quando a etapa mudar.');
-  try { new Notification('Pomodoro', { body: 'Avisos ligados. Você será avisado quando o foco ou a pausa terminar.', tag: 'pomodoro' }); } catch { /* sem suporte */ }
+  try { new Notification('Pomotopia', { body: 'Avisos ligados. Você será avisado quando o foco ou a pausa terminar.', tag: 'pomodoro' }); } catch { /* sem suporte */ }
 }
 // A pergunta "permitir notificações?" é do navegador e só aparece se o site ainda não foi bloqueado.
 async function pedirAvisos() {
@@ -1108,6 +1152,11 @@ function renderDoca() {
   botoesDoca.pet.setAttribute('aria-pressed', String(!!at && at.k === 'pet'));
   if (ITEM[eq.diversao]) botoesDoca.div.title = (botoesDoca.div.title ? botoesDoca.div.title + ' · ' : '') + ITEM[eq.diversao].nome;
   botoesDoca.voltar.hidden = !(sentado && at && !['ler', 'comer'].includes(at.k));
+  botoesDoca.humor.classList.toggle('ligado', !!estado.conta.humor);
+  botoesDoca.reagir.style.opacity = sentado ? '' : '.45';
+  botoesDoca.reagir.title = sentado ? '' : 'Sente à mesa primeiro';
+  if (!sentado) fecharMenuReagir();
+  renderMenuTelao();
 }
 function permitido(precisaAssento = true) {
   if (!estado.usuario || !estado.conta || !estado.conta.char) return false;
@@ -1314,6 +1363,9 @@ function fecharTudo() {
   fecharMenuPasseio();
   fecharMenuPet();
   fecharMenuDiv();
+  fecharMenuTelao();
+  fecharMenuHumor();
+  fecharMenuReagir();
   $('#painel-conta').hidden = true;
   $('#btn-conta').setAttribute('aria-expanded', 'false');
   if (!criando) fecharGuarda();
@@ -1329,6 +1381,16 @@ doca.addEventListener('click', e => {
   if (acao !== 'passear') fecharMenuPasseio();
   if (acao !== 'pet') fecharMenuPet();
   if (acao !== 'div') fecharMenuDiv();
+  if (acao !== 'telao') fecharMenuTelao();
+  if (acao !== 'humor') fecharMenuHumor();
+  if (acao !== 'reagir') fecharMenuReagir();
+  // Telão, humor e reações valem a qualquer hora, também durante o foco.
+  if (acao === 'telao') return void (menuTelao.hidden ? abrirMenuTelao() : fecharMenuTelao());
+  if (acao === 'humor') return void (menuHumor.hidden ? abrirMenuHumor() : fecharMenuHumor());
+  if (acao === 'reagir') {
+    if (estado.meu < 0) return void toast('Sente à mesa para reagir.');
+    return void (menuReagir.hidden ? abrirMenuReagir() : fecharMenuReagir());
+  }
   if (acao === 'voltar') { pedido = ''; return void definirAt(null); }
   if (acao === 'guarda') { if (permitido(false)) pedirJanela('guarda'); return; }
   if (!permitido()) return;
@@ -1806,7 +1868,8 @@ function renderStats() {
   if (p.hidden || !c) return;
   const dia = hojeTexto(), hoje = c.hoje.d === dia ? c.hoje : { p: 0, ms: 0 };
   const lidos = LIVROS.filter(l => lidoMs(l.id) >= MS_LIVRO).length;
-  $('#conta-nome').textContent = estado.backend.tipo === 'local' ? `${c.nome} · modo local` : (estado.usuario.nome || c.nome);
+  const login = estado.usuario.usuario;
+  $('#conta-nome').textContent = (login ? (c.nome && c.nome !== login ? `${c.nome} · @${login}` : '@' + login) : estado.usuario.nome || c.nome) + (estado.backend.tipo === 'local' ? ' · modo local' : '');
   const dl = $('#conta-stats');
   dl.textContent = '';
   const linhas = [
@@ -1844,6 +1907,9 @@ addEventListener('pointerdown', e => {
   if (!menuPasseio.hidden && !e.target.closest('#menu-passeio,#doca')) fecharMenuPasseio();
   if (!menuPet.hidden && !e.target.closest('#menu-pet,#doca')) fecharMenuPet();
   if (!menuDiv.hidden && !e.target.closest('#menu-div,#doca')) fecharMenuDiv();
+  if (!menuTelao.hidden && !e.target.closest('#menu-telao,#doca')) fecharMenuTelao();
+  if (!menuHumor.hidden && !e.target.closest('#menu-humor,#doca')) fecharMenuHumor();
+  if (!menuReagir.hidden && !e.target.closest('#menu-reagir,#doca')) fecharMenuReagir();
 });
 $('#btn-moedas-teste').onclick = () => mutarConta(c => { c.bonus += 100; });
 
@@ -1967,6 +2033,205 @@ addEventListener('hashchange', () => {
 });
 $('#btn-fechar-aviso').onclick = () => { $('#aviso-regras').hidden = true; };
 
+// ───────────────────────── Telão, humor e reações ─────────────────────────
+
+const menuTelao = $('#menu-telao'), menuHumor = $('#menu-humor'), menuReagir = $('#menu-reagir');
+const reVisto = new Map();   // uid → hora da última reação já mostrada
+let videoVisto = null, avisoSemSom = false, ultimaReacao = 0;
+const topoDe = (i, v) => (bonecos[i] ? bonecos[i].b.topo(v) : null);
+const nomeTelao = () => (cenario && cenario.telao ? cenario.telao.nome : 'Telão');
+// Códigos de erro do player do YouTube: 2 = link inválido; 100 = não existe ou é privado;
+// 101 e 150 = o dono não deixa passar fora do YouTube (vídeo inexistente também cai aqui).
+const SEM_VIDEO = 'Esse vídeo não pode passar aqui: é privado, não existe ou o dono só deixa ver no YouTube. Tente outro.';
+const ERROS_VIDEO = { 2: 'Esse link não é de um vídeo válido.', 100: SEM_VIDEO, 101: SEM_VIDEO, 150: SEM_VIDEO };
+
+// Põe o vídeo para a sala toda. O horário de início fica na sala: cada navegador calcula em que ponto está.
+function passarVideo(texto) {
+  const v = lerLink(texto);
+  if (!v) { toast('Cole o link de um vídeo do YouTube.'); return false; }
+  if (estado.meu < 0) { toast('Sente à mesa para passar um vídeo.'); return false; }
+  const video = { id: v.id, t: agora(), ini: v.ini, u: uid(), n: estado.conta.nome };
+  if (!mutar(s => { s.video = Object.assign({}, video); return s; })) return false;
+  olharTelao();
+  return true;
+}
+// A câmera dá a volta na mesa até a tela aparecer ao fundo.
+function olharTelao() {
+  if (cinema || !cenario || !cenario.telao) return;
+  const p = cenario.telao.tela.getWorldPosition(new THREE.Vector3());
+  const de = new THREE.Spherical().setFromVector3(camera.position.clone().sub(controles.target));
+  let d = Math.atan2(-p.x, -p.z) - de.theta;
+  d = Math.atan2(Math.sin(d), Math.cos(d));
+  giro = { t: 0, de, para: { radius: Math.max(de.radius, 7.5), phi: Math.min(de.phi, 1.3), theta: de.theta + d } };
+}
+function pararVideo() {
+  if (estado.meu < 0) return void toast('Sente à mesa para parar o vídeo.');
+  mutar(s => { if (!s.video) return undefined; s.video = null; return s; });
+}
+// O vídeo acabou (ou não pôde ser passado): a tela fica livre de novo.
+function encerrarVideo(v) {
+  mutar(s => { if (!s.video || s.video.id !== v.id || s.video.t !== v.t) return undefined; s.video = null; return s; });
+}
+function aoErroVideo(v, codigo) {
+  const meu = estado.sala.video && estado.sala.video.id === v.id && estado.sala.video.u === uid();
+  if (!meu || !ERROS_VIDEO[codigo]) return;
+  toast(ERROS_VIDEO[codigo]);
+  encerrarVideo(v);
+}
+
+// A câmera vai até a frente da tela (e volta para a mesa).
+function verTelao(on) {
+  cinema = !!on && !!cenario && !!cenario.telao;
+  const de = new THREE.Spherical().setFromVector3(camera.position.clone().sub(controles.target));
+  if (cinema) {
+    const tela = cenario.telao.tela, n = new THREE.Vector3(0, 0, 1);
+    tela.updateWorldMatrix(true, false);
+    n.transformDirection(tela.matrixWorld);
+    let d = Math.atan2(n.x, n.z) - de.theta;
+    d = Math.atan2(Math.sin(d), Math.cos(d));
+    giro = { t: 0, de, para: { radius: 4.6, phi: 1.42, theta: de.theta + d } };
+  } else {
+    giro = { t: 0, de, para: { radius: 6.6, phi: 1.2, theta: de.theta } };
+  }
+  renderMenuTelao();
+}
+
+const telaoUI = (() => {
+  const titulo = el('b', 'menu-titulo'), status = el('div', 'nota'), form = el('form', 'entrada');
+  const campo = el('input', '', null, { type: 'text', inputmode: 'url', placeholder: 'Cole o link do YouTube', 'aria-label': 'Link do vídeo no YouTube', autocomplete: 'off', spellcheck: 'false' });
+  form.append(campo, el('button', 'cheio', 'Passar', { type: 'submit' }));
+  const destravar = el('button', 'destaque'), perto = el('button', '', '', { 'aria-pressed': 'false' }), parar = el('button', '', 'Parar o vídeo');
+  const som = el('div', 'linha-som'), vol = el('input', '', null, { type: 'range', min: '0', max: '100', step: '1', 'aria-label': 'Volume do vídeo' });
+  const mudo = el('button', '', 'Mudo', { 'aria-pressed': 'false' });
+  som.append(el('span', '', 'Volume'), vol, mudo);
+  menuTelao.append(titulo, status, form, destravar, perto, parar, som, el('div', 'nota', 'O volume e o mudo valem só para você.'));
+  form.onsubmit = e => { e.preventDefault(); if (passarVideo(campo.value)) campo.value = ''; };
+  destravar.onclick = () => telao.retomar();   // um clique da pessoa é o que o navegador pede para soltar o som
+  perto.onclick = () => verTelao(!cinema);
+  parar.onclick = pararVideo;
+  vol.oninput = () => {
+    const v = Number(vol.value);
+    telao.volume(v);
+    LS.set('pomo-telao-vol', v);
+    if (v > 0 && telao.info.mudo) { telao.silenciar(false); LS.set('pomo-telao-mudo', false); }
+  };
+  mudo.onclick = () => { const m = !telao.info.mudo; telao.silenciar(m); LS.set('pomo-telao-mudo', m); };
+  return { titulo, status, destravar, perto, parar, vol, mudo };
+})();
+function renderMenuTelao() {
+  const i = telao.info, v = estado.sala ? estado.sala.video : null, nome = nomeTelao(), u = telaoUI;
+  botoesDoca.telao.textContent = nome;
+  botoesDoca.telao.classList.toggle('ligado', !!v);
+  if (!i.seguro) avisoSemSom = false;
+  else if (!avisoSemSom && !i.mudo) { avisoSemSom = true; toast(`O vídeo começou sem som. Abra “${nome}” para ligar.`); }
+  u.titulo.textContent = nome;
+  u.status.textContent = !v ? 'Cole o link de um vídeo do YouTube: ele passa aqui para a sala toda.'
+    : i.estado === 'erro' ? (ERROS_VIDEO[i.erro] || 'Não deu para passar esse vídeo neste navegador.')
+      : i.estado === 'fim' ? 'O vídeo acabou.'
+        : (i.titulo ? 'Passando: ' + i.titulo : 'Carregando o vídeo…') + (v.n ? ` · quem pôs: ${v.n}` : '');
+  u.destravar.hidden = !v || !((i.seguro && !i.mudo) || i.estado === 'pausado');
+  u.destravar.textContent = i.seguro ? 'Ligar o som do vídeo' : 'Continuar o vídeo';
+  u.parar.hidden = !v;
+  u.perto.setAttribute('aria-pressed', String(cinema));
+  u.perto.textContent = cinema ? 'Voltar a olhar a mesa' : nome === 'TV' ? 'Ver a TV de perto' : 'Ver o telão de perto';
+  u.vol.value = String(i.volume);
+  u.mudo.setAttribute('aria-pressed', String(i.mudo));
+}
+function fecharMenuTelao() {
+  menuTelao.hidden = true;
+  botoesDoca.telao.setAttribute('aria-expanded', 'false');
+}
+function abrirMenuTelao() {
+  if (!estado.conta || !estado.conta.char) return;
+  fecharMenuPasseio();
+  fecharMenuPet();
+  fecharMenuDiv();
+  fecharMenuHumor();
+  fecharMenuReagir();
+  renderMenuTelao();
+  menuTelao.hidden = false;
+  botoesDoca.telao.setAttribute('aria-expanded', 'true');
+}
+
+// Humor: fica na conta e aparece como um emoji em cima do personagem até a pessoa tirar.
+function definirHumor(id) {
+  id = humorValido(id);
+  if (!estado.conta || estado.conta.humor === id) return;
+  mutarConta(c => { c.humor = id; });
+  publicarAssento(true);
+  renderDoca();
+}
+// Botão com a foto do emoji 3D.
+function botaoEmoji(chave, nome, criar, centro, raio) {
+  const b = el('button', '', null, { title: nome }), img = new Image();
+  img.alt = '';
+  porFoto(img, so => fotoDe(chave, criar, centro, raio, so));
+  b.append(img, el('span', '', nome));
+  return b;
+}
+function fecharMenuHumor() {
+  menuHumor.hidden = true;
+  botoesDoca.humor.setAttribute('aria-expanded', 'false');
+}
+function abrirMenuHumor() {
+  fecharMenuPasseio();
+  fecharMenuPet();
+  fecharMenuDiv();
+  fecharMenuTelao();
+  fecharMenuReagir();
+  const atual = estado.conta.humor, grade = el('div', 'grade-emoji');
+  menuHumor.textContent = '';
+  menuHumor.appendChild(el('b', 'menu-titulo', 'Como você está?'));
+  for (const h of HUMORES) {
+    const b = botaoEmoji('humor-' + h.id, h.nome, () => criarEmoji(h.id), [0.3, 0.42, 0], 1.72);
+    b.setAttribute('aria-pressed', String(atual === h.id));
+    b.onclick = () => { definirHumor(atual === h.id ? '' : h.id); fecharMenuHumor(); };
+    grade.appendChild(b);
+  }
+  menuHumor.appendChild(grade);
+  if (atual) {
+    const tirar = el('button', 'destaque', 'Tirar o humor');
+    tirar.onclick = () => { definirHumor(''); fecharMenuHumor(); };
+    menuHumor.appendChild(tirar);
+  }
+  menuHumor.appendChild(el('div', 'nota', estado.meu < 0 ? 'Aparece em cima do seu personagem quando você sentar.' : 'Fica em cima do seu personagem até você tirar.'));
+  menuHumor.hidden = false;
+  botoesDoca.humor.setAttribute('aria-expanded', 'true');
+}
+
+// Reação: uma rajada de emojis que sobe de cima do personagem, para todos verem.
+function reagir(id) {
+  if (!Object.hasOwn(REACAO, id)) return;
+  if (estado.meu < 0) return void toast('Sente à mesa para reagir.');
+  const t = performance.now();
+  if (t - ultimaReacao < 700) return;
+  ultimaReacao = t;
+  estado.re = { k: id, t: agora() };
+  publicarAssento(true);
+}
+function fecharMenuReagir() {
+  menuReagir.hidden = true;
+  botoesDoca.reagir.setAttribute('aria-expanded', 'false');
+}
+function abrirMenuReagir() {
+  fecharMenuPasseio();
+  fecharMenuPet();
+  fecharMenuDiv();
+  fecharMenuTelao();
+  fecharMenuHumor();
+  if (!menuReagir.firstChild) {
+    const grade = el('div', 'grade-emoji');
+    for (const r of REACOES) {
+      const b = botaoEmoji('reacao-' + r.id, r.nome, () => criarReacao(r.id), [0, 0, 0], 1.45);
+      b.onclick = () => reagir(r.id);
+      grade.appendChild(b);
+    }
+    menuReagir.append(grade);
+  }
+  menuReagir.hidden = false;
+  botoesDoca.reagir.setAttribute('aria-expanded', 'true');
+}
+
 // ───────────────────────── Clique nas cadeiras e nos objetos ─────────────────────────
 
 const raio = new THREE.Raycaster(), ponteiro = new THREE.Vector2(), dicaObjeto = $('#dica-objeto');
@@ -1996,10 +2261,13 @@ function alvoEm(e) {
   if (u.pet !== undefined) return { pet: true };
   if (u.snack) return { snack: true };
   if (u.atracao) return { atracao: true };
+  if (u.telao) return { telao: true };
   return u.objeto ? { objeto: u.objeto } : { assento: u.assento };
 }
 function dicaDe(a) {
-  if (!a || estado.meu < 0 || !estado.conta) return '';
+  if (!a || !estado.conta) return '';
+  if (a.telao) return cenario.telao.nome + (estado.sala.video ? ': vídeo e volume' : ': passar um vídeo do YouTube');
+  if (estado.meu < 0) return '';
   const eq = estado.conta.eq;
   if (a.pet) return ITEM[eq.pet] ? 'Brincar com ' + ITEM[eq.pet].nome.toLowerCase() : '';
   if (a.snack) return ITEM[eq.snack] ? (ITEM[eq.snack].cat === 'bebida' ? 'Beber: ' : 'Comer: ') + ITEM[eq.snack].nome.toLowerCase() : '';
@@ -2013,7 +2281,7 @@ canvas.addEventListener('pointermove', e => {
   const txt = dicaDe(a);
   dicaObjeto.hidden = !txt;
   if (txt) {
-    dicaObjeto.textContent = txt + (podeBrincar() ? '' : ' · no intervalo');
+    dicaObjeto.textContent = txt + (podeBrincar() || a.telao ? '' : ' · no intervalo');
     dicaObjeto.style.transform = `translate(${e.clientX + 14}px,${e.clientY + 18}px)`;
   }
   canvas.style.cursor = (sobre >= 0 && mesa.assentos[sobre].livre) || txt ? 'pointer' : 'grab';
@@ -2030,6 +2298,7 @@ canvas.addEventListener('pointerup', e => {
   if (a.pet) { if (permitido()) abrirMenuPet(); return; }
   if (a.snack) return void comerSnack();
   if (a.atracao) return void usarAtracao();
+  if (a.telao) return void abrirMenuTelao();
   if (a.objeto) return void usarObjeto(a.objeto);
   const o = vivo(estado.sala.seats[a.assento], agora());
   if (!o) sentar(a.assento);
@@ -2050,11 +2319,14 @@ async function aoUsuario(u) {
     estado.sala = salaNova();
     estado.quero = -1;
     estado.conta = null;
-    estado.at = estado.ef = null;
+    estado.at = estado.ef = estado.re = null;
     contaBruta = null;
     criando = false;
     salaCarregada = false;
     for (const m of document.querySelectorAll('.fundo-modal')) m.hidden = m.id !== 'login';
+    if (!formLogin.isConnected) $('#login .cartao').insertBefore(formLogin, $('#login-erro'));
+    campoSenha.value = '';
+    $('#login-erro').hidden = true;
     $('#painel-conta').hidden = true;
     ultimoTexto = '';
     renderConta();
@@ -2062,6 +2334,7 @@ async function aoUsuario(u) {
     return;
   }
   $('#login').hidden = true;
+  if (formLogin.isConnected) formLogin.remove();
   estado.usuario = u;
   try { await estado.backend.acertarRelogio(u.uid); } catch (e) { tratarErro(e); }
   $('#btn-moedas-teste').hidden = estado.backend.tipo !== 'local';
@@ -2070,23 +2343,133 @@ async function aoUsuario(u) {
   entrarSala(idDaHash());
 }
 
-$('#btn-google').onclick = async () => {
-  const erro = $('#login-erro');
-  erro.hidden = true;
-  try {
-    await estado.backend.entrar();
-  } catch (e) {
-    if (e && (e.code === 'auth/popup-closed-by-user' || e.code === 'auth/cancelled-popup-request')) return;
-    erro.textContent = 'Não foi possível entrar: ' + (e && e.message ? e.message : e);
-    erro.hidden = false;
+// ── Ícone 3D da tela de entrada: o tomate-timer da Pomotopia, girando devagar.
+const modalLogin = $('#login');
+const iconeLogin = (() => {
+  const cv = $('#icone-login');
+  let r = null, c = null, cam = null, tomate = null, falhou = false;
+  function preparar() {
+    r = new THREE.WebGLRenderer({ canvas: cv, antialias: true, alpha: true });
+    r.setPixelRatio(Math.min(devicePixelRatio, 2));
+    r.toneMapping = THREE.NeutralToneMapping;
+    r.setSize(cv.clientWidth || 150, cv.clientHeight || 120, false);
+    c = new THREE.Scene();
+    c.add(new THREE.HemisphereLight('#fff6ea', '#c9a58a', 2.1));
+    const sol = new THREE.DirectionalLight('#ffffff', 2.4);
+    sol.position.set(1.6, 2.6, 3);
+    c.add(sol);
+    cam = new THREE.PerspectiveCamera(30, (cv.clientWidth || 150) / (cv.clientHeight || 120), 0.1, 20);
+    cam.position.set(0, 0.75, 3.5);
+    cam.lookAt(0, 0.04, 0);
+    const M = (cor, o) => new THREE.MeshStandardMaterial(Object.assign({ color: cor, roughness: 0.45 }, o));
+    const malha = (geo, mat, x = 0, y = 0, z = 0) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); return m; };
+    tomate = new THREE.Group();
+    const corpo = malha(new THREE.SphereGeometry(0.62, 40, 28), M('#e5402e', { roughness: 0.32 }));
+    corpo.scale.y = 0.86;
+    tomate.add(corpo);
+    // Faixa do timer, com os tracinhos dos minutos, e o ponteiro em cima.
+    tomate.add(malha(new THREE.CylinderGeometry(0.628, 0.628, 0.13, 48, 1, true), M('#fff7ea', { roughness: 0.6 })));
+    const tinta = M('#3a2a22', { roughness: 0.7 });
+    for (let i = 0; i < 24; i++) {
+      const a = (i / 24) * Math.PI * 2, grande = i % 2 === 0;
+      const traco = malha(new THREE.BoxGeometry(0.014, grande ? 0.075 : 0.04, 0.012), tinta, Math.sin(a) * 0.632, grande ? 0 : -0.016, Math.cos(a) * 0.632);
+      traco.rotation.y = a;
+      tomate.add(traco);
+    }
+    const ponteiro = malha(new THREE.ConeGeometry(0.045, 0.09, 3), M('#fff7ea', { roughness: 0.6 }), 0, 0.125, 0.585);
+    ponteiro.rotation.x = Math.PI;
+    tomate.add(ponteiro);
+    // Cabinho e folhas.
+    const verde = M('#3f9b4b', { roughness: 0.6 });
+    for (let i = 0; i < 6; i++) {
+      const a = (i / 6) * Math.PI * 2;
+      const f = malha(new THREE.ConeGeometry(0.11, 0.42, 5), verde, Math.cos(a) * 0.17, 0.5, Math.sin(a) * 0.17);
+      f.rotation.set(0, -a, -Math.PI / 2 + 0.38, 'YXZ');
+      f.scale.z = 0.4;
+      tomate.add(f);
+    }
+    tomate.add(malha(new THREE.CylinderGeometry(0.04, 0.055, 0.2, 8), verde, 0, 0.6, 0));
+    c.add(tomate);
+    const sombra = malha(new THREE.CircleGeometry(0.5, 32), new THREE.MeshBasicMaterial({ color: '#7a5a3a', transparent: true, opacity: 0.16 }), 0, -0.62, 0);
+    sombra.rotation.x = -Math.PI / 2;
+    c.add(sombra);
   }
+  return {
+    desenhar(t) {
+      if (falhou) return;
+      if (!r) { try { preparar(); } catch (e) { falhou = true; cv.hidden = true; return; } }
+      tomate.rotation.set(0.08, t * 0.7, 0.1);
+      tomate.position.y = Math.sin(t * 1.7) * 0.035;
+      r.render(c, cam);
+    }
+  };
+})();
+
+// ── Entrada por nome de usuário e senha
+// É um <form> de verdade, com os campos marcados (autocomplete) para o navegador ou o gerenciador
+// de senhas oferecer para salvar e preencher sozinho da próxima vez. O nome é único: quem decide
+// é a nuvem, que recusa criar uma conta com um nome que já existe.
+const formLogin = $('#form-login'), campoUsuario = $('#login-usuario'), campoSenha = $('#login-senha');
+let modoLogin = 'entrar';
+const ERROS_LOGIN = {
+  'auth/email-already-in-use': 'Esse nome de usuário já existe. Escolha outro — ou, se ele for seu, use a aba Entrar.',
+  'auth/invalid-credential': 'Usuário ou senha incorretos. Se ainda não tem conta, use a aba Criar conta.',
+  'auth/invalid-login-credentials': 'Usuário ou senha incorretos. Se ainda não tem conta, use a aba Criar conta.',
+  'auth/wrong-password': 'Usuário ou senha incorretos.',
+  'auth/user-not-found': 'Esse usuário não existe. Use a aba Criar conta.',
+  'auth/weak-password': 'A senha precisa ter pelo menos 6 caracteres.',
+  'auth/invalid-email': 'Nome de usuário inválido.',
+  'auth/too-many-requests': 'Muitas tentativas seguidas. Espere um pouco e tente de novo.',
+  'auth/network-request-failed': 'Sem conexão com a internet. Tente de novo.',
+  'auth/operation-not-allowed': 'A entrada por usuário e senha ainda não foi ligada no Firebase (Authentication → Método de login → E-mail/senha).'
 };
-$('#btn-local').onclick = () => { location.search = '?local'; };
+function definirModoLogin(m) {
+  modoLogin = m;
+  const criar = m === 'criar';
+  $('#aba-entrar').setAttribute('aria-selected', String(!criar));
+  $('#aba-criar').setAttribute('aria-selected', String(criar));
+  campoSenha.autocomplete = criar ? 'new-password' : 'current-password';
+  $('#btn-entrar').textContent = criar ? 'Criar conta' : 'Entrar';
+  $('#login-erro').hidden = true;
+}
+$('#aba-entrar').onclick = () => definirModoLogin('entrar');
+$('#aba-criar').onclick = () => definirModoLogin('criar');
+$('#login-mostrar').onchange = e => { campoSenha.type = e.target.checked ? 'text' : 'password'; };
+// Minúsculas e sem acento: "João" e "joao" são o mesmo usuário.
+const limparUsuario = v => v.trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+formLogin.addEventListener('submit', async e => {
+  e.preventDefault();
+  const erro = $('#login-erro'), botao = $('#btn-entrar');
+  const falha = msg => { erro.textContent = msg; erro.hidden = false; };
+  const usuario = limparUsuario(campoUsuario.value), senha = campoSenha.value;
+  erro.hidden = true;
+  if (!/^(?=.{3,20}$)[a-z0-9]+(?:[._-][a-z0-9]+)*$/.test(usuario)) return void falha('O nome de usuário tem de 3 a 20 caracteres, sem espaços: letras e números, e no meio pode ter ponto, traço ou _.');
+  if (senha.length < 6) return void falha('A senha precisa ter pelo menos 6 caracteres.');
+  if (!estado.backend || !estado.backend.entrarComSenha) return void falha('O login ainda está carregando. Tente de novo em instantes.');
+  campoUsuario.value = usuario;
+  botao.disabled = true;
+  try {
+    if (modoLogin === 'criar') await estado.backend.criarConta(usuario, senha);
+    else await estado.backend.entrarComSenha(usuario, senha);
+    // Onde o navegador tem essa API (Chrome, Edge...), pede para guardar o usuário e a senha.
+    // Nos demais, o próprio envio do formulário faz o navegador oferecer.
+    try {
+      if (window.PasswordCredential && navigator.credentials) navigator.credentials.store(new PasswordCredential({ id: usuario, password: senha, name: usuario })).catch(() => {});
+    } catch { /* quem decide é o navegador */ }
+    try { history.replaceState(history.state, '', location.href); } catch { /* idem */ }
+  } catch (err) {
+    falha(ERROS_LOGIN[err && err.code] || 'Não foi possível entrar: ' + (err && err.message ? err.message : err));
+    if (err && err.code === 'auth/email-already-in-use') { campoUsuario.focus(); campoUsuario.select(); }
+  } finally {
+    botao.disabled = false;
+  }
+});
+
 $('#btn-sair').onclick = async () => {
   estado.quero = -1;
   await descarregar();
   await sairDoAssento(estado.salaId);
-  if (estado.backend.tipo === 'local') { location.search = ''; return; }
+  if (estado.backend.tipo === 'local' && !estado.backend.comLogin) { location.search = ''; return; }
   estado.backend.sair();
 };
 addEventListener('pagehide', () => { anotarVolta(); descarregar(); if (estado.meu >= 0) sairDoAssento(estado.salaId); });
@@ -2118,6 +2501,8 @@ function simular(dt) {
     if (atracao.acabou) { atracao.descartar(); atracao = null; }
   }
   emotes.atualizar(dt);
+  humores.atualizar(t, dt, camera, topoDe);
+  reacoes.atualizar(dt, camera);
   musica.atualizar(volumesMusica());
 }
 function animar() {
@@ -2125,8 +2510,10 @@ function animar() {
   const dt = Math.min(relogio.getDelta(), 0.1);
   simular(dt);
   renderer.render(cena, camera);
+  telao.atualizar();
   posicionarRotulos();
   if (!modalGuarda.hidden) previa.desenhar(tCena, dt);
+  if (!modalLogin.hidden) iconeLogin.desenhar(tCena);
 }
 
 function ligarRelogio() {
@@ -2150,16 +2537,16 @@ async function iniciar() {
   if (new URLSearchParams(location.search).has('local')) {
     estado.backend = criarBackendLocal();
     // Para testar pelo console no modo local.
-    window.pomodoro = { estado, bonecos, pend, mutar, mutarConta, acoes, tique, calcular, agora, camera, controles, cenario: () => cenario, atracao: () => atracao, etapas, cena, mesa, renderer, usar: usarObjeto, usarDiversao, mudarEq, mudarChar, ITEM, ITENS, musica, volumesMusica, usarAtracao, brincarPet, abrirMenuPet, comerSnack, avancar: s => { for (let i = 0; i < s * 20; i++) simular(0.05); } };
+    window.pomodoro = { telao, humores, reacoes, reagir, definirHumor, passarVideo, pararVideo, verTelao, estado, bonecos, pend, mutar, mutarConta, acoes, tique, calcular, agora, camera, controles, cenario: () => cenario, atracao: () => atracao, etapas, cena, mesa, renderer, usar: usarObjeto, usarDiversao, mudarEq, mudarChar, ITEM, ITENS, musica, volumesMusica, usarAtracao, brincarPet, abrirMenuPet, comerSnack, avancar: s => { for (let i = 0; i < s * 20; i++) simular(0.05); } };
   } else {
     try {
       estado.backend = await criarBackendFirebase();
     } catch (e) {
       console.error(e);
       $('#login').hidden = false;
-      $('#login-erro').textContent = 'Não foi possível carregar o login. Verifique a conexão ou use o modo local.';
+      $('#login-erro').textContent = 'Não foi possível carregar o login. Verifique a conexão e recarregue a página.';
       $('#login-erro').hidden = false;
-      $('#btn-google').disabled = true;
+      $('#btn-entrar').disabled = true;
       return;
     }
   }

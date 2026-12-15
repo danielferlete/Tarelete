@@ -800,6 +800,144 @@ function instalarCantinho(pai, reg, altura, estilo, px, pz, ry, espelho) {
   return { lugares, pe: { pos: mundo(c.pe.x, c.pe.z), rot: ry } };
 }
 
+// ───────────────────────── Telão ─────────────────────────
+// Onde passa o vídeo da sala: TV (casa), tela de cinema ao ar livre (praia) ou tela com projetor
+// (montanha e lua). `tela` é o plano 16:9 em que o vídeo aparece — quem põe o vídeo ali é o app
+// (telao.js). A origem do grupo fica no chão e a tela olha para +z.
+// dyProj: quanto o chão debaixo do projetor está acima do chão debaixo da tela.
+function telao(tipo, w, dyProj = 0) {
+  const g = new THREE.Group(), h = w * 9 / 16;
+  const acesas = [];            // materiais que brilham mais quando há vídeo: [material, apagado, aceso]
+  let yc, lente = null, feixe = null, drone = null, led = null;
+  const tv = tipo === 'tv';
+  const tela = new THREE.Mesh(new THREE.PlaneGeometry(w, h), M(tv ? '#15171c' : tipo === 'lua' ? '#e9edf3' : '#f6f1e6', { roughness: tv ? 0.22 : 0.95 }));
+  tela.receiveShadow = !tv;
+  tela.userData.telao = true;
+  const brilha = (cor, apagado, aceso) => { const m = M(cor, { emissive: cor, emissiveIntensity: apagado, roughness: 0.4 }); acesas.push([m, apagado, aceso]); return m; };
+
+  if (tv) {
+    yc = 2.12;
+    const preto = M('#0e0f12', { roughness: 0.35 }), madeira = M('#8a5a3b', { roughness: 0.7 });
+    g.add(malha(caixa(w + 0.08, h + 0.08, 0.06), preto, 0, yc, 0.03, false));
+    tela.position.set(0, yc, 0.062);
+    led = malha(esf(0.014, 8, 6), B('#ff4d3d'), w / 2 - 0.08, yc - h / 2 - 0.018, 0.064, false);
+    g.add(led);
+    // Rack baixo com caixa de som
+    g.add(malha(caixa(1.3, 0.4, 0.4), madeira, 0, 0.32, 0.22), malha(caixa(1.36, 0.04, 0.44), M('#a06c45', { roughness: 0.6 }), 0, 0.54, 0.22));
+    for (const x of [-0.55, 0.55]) for (const z of [0.07, 0.37]) g.add(malha(cil(0.025, 0.02, 0.12, 8), preto, x, 0.06, z));
+    for (const x of [-0.325, 0.325]) g.add(malha(caixa(0.6, 0.3, 0.02), M('#7a4e31', { roughness: 0.7 }), x, 0.32, 0.425, false), malha(esf(0.018, 8, 6), M('#e8c35a', { metalness: 0.6, roughness: 0.3 }), x - Math.sign(x) * 0.24, 0.32, 0.44, false));
+    g.add(malha(caixa(0.95, 0.075, 0.1), M('#22252b', { roughness: 0.5 }), 0, 0.6, 0.2));
+  } else {
+    const praia = tipo === 'praia', lunar = tipo === 'lua';
+    const base = praia ? 0.95 : 0.9, px = w / 2 + (lunar ? 0.06 : 0.15), topo = base + h + 0.2;
+    yc = base + h / 2;
+    tela.position.set(0, yc, 0);
+    const mPoste = lunar ? M('#d9dde3', { metalness: 0.6, roughness: 0.3 }) : M(praia ? '#c9a05a' : '#6a4a30', { roughness: 0.8 });
+    // Moldura de pano (ou de metal, na lua) atrás da tela
+    g.add(malha(caixa(w + 0.12, h + 0.12, 0.02), lunar ? mPoste : M('#fbf7ef', { roughness: 1 }), 0, yc, -0.014));
+    for (const s of [-1, 1]) {
+      if (lunar) {
+        g.add(malha(cil(0.03, 0.03, base + 0.1, 8), mPoste, s * (w / 2 - 0.35), (base + 0.1) / 2 - 0.05, -0.03), malha(cil(0.24, 0.28, 0.05, 20), mPoste, s * (w / 2 - 0.35), 0.025, -0.03));
+      } else {
+        const r = praia ? 0.05 : 0.075;
+        g.add(malha(cil(r, r * 1.2, topo + 0.45, 8), mPoste, s * px, (topo + 0.45) / 2 - 0.3, 0));
+        // Cordas: prendem os cantos da tela aos postes e os postes ao chão
+        const mCorda = M('#8a6b3f', { roughness: 1 });
+        for (const y of [yc + h / 2, yc - h / 2]) g.add(haste([s * w / 2, y, 0], [s * px, y + (y > yc ? 0.1 : -0.06), 0], 0.012, mCorda));
+        for (const z of [-1.1, 1.1]) g.add(haste([s * px, topo, 0], [s * (px + 0.5), -0.05, z], 0.01, mCorda));
+      }
+    }
+    if (!lunar) g.add(gira(malha(cil(0.04, 0.04, px * 2 + 0.3, 8), mPoste, 0, topo, 0), 0, 0, Math.PI / 2));
+    if (praia) {
+      // Varal de luzinhas e duas caixas de som na areia
+      const cores = ['#ffd166', '#ff8fab', '#5fc3d6', '#fff6e6'];
+      for (let i = 0; i < 11; i++) {
+        const u = i / 10, x = (u - 0.5) * px * 2;
+        g.add(malha(esf(0.045, 8, 6), brilha(cores[i % 4], 0.9, 2.2), x, topo - 0.1 - Math.sin(u * Math.PI) * 0.12, 0.03, false));
+      }
+      for (const s of [-1, 1]) {
+        const cx = new THREE.Group();
+        cx.add(malha(caixa(0.3, 0.44, 0.26), M('#2b2622', { roughness: 0.6 }), 0, 0.22, 0), gira(malha(cil(0.09, 0.09, 0.02, 16), M('#55504a'), 0, 0.3, 0.135, false), Math.PI / 2), gira(malha(cil(0.05, 0.05, 0.02, 12), M('#55504a'), 0, 0.12, 0.135, false), Math.PI / 2));
+        cx.position.set(s * (w / 2 - 0.25), -0.03, 0.4);
+        cx.rotation.y = -s * 0.25;
+        g.add(cx);
+      }
+    } else {
+      // Projetor: num toco (montanha) ou num drone que paira (lua). Ele joga um feixe de luz na tela.
+      const zp = lunar ? 2.3 : 2.4, yp = lunar ? 2.85 : 0.7 + dyProj;
+      const cabeca = new THREE.Group();
+      cabeca.position.set(0, yp, zp);
+      const vidro = brilha(lunar ? '#aef6ff' : '#fff3c9', 0.15, 3);
+      lente = new THREE.Vector3(0, yp, zp - 0.2);
+      if (lunar) {
+        const corpo = malha(esf(0.22, 18, 12), M('#eef1f5', { roughness: 0.35, metalness: 0.3 }));
+        corpo.scale.y = 0.5;
+        const anel = gira(malha(new THREE.TorusGeometry(0.3, 0.02, 8, 28), brilha('#5ff0e6', 0.8, 2)), Math.PI / 2);
+        cabeca.add(corpo, anel, gira(malha(cil(0.06, 0.07, 0.1, 14), M('#3a4a6b'), 0, -0.02, -0.18), Math.PI / 2), gira(malha(cil(0.045, 0.045, 0.02, 14), vidro, 0, -0.02, -0.235, false), Math.PI / 2));
+        for (const s of [-1, 1]) cabeca.add(malha(cil(0.008, 0.008, 0.16, 5), M('#8d95a3'), s * 0.1, 0.14, 0.05, false), malha(esf(0.02, 8, 6), brilha('#ff6b6b', 1, 2), s * 0.1, 0.23, 0.05, false));
+        drone = { g: cabeca, anel, y: yp };
+        for (const m of [brilha('#5ff0e6', 0.7, 1.6)]) g.add(malha(caixa(w + 0.12, 0.03, 0.03), m, 0, yc + h / 2 + 0.075, 0), malha(caixa(w + 0.12, 0.03, 0.03), m, 0, yc - h / 2 - 0.075, 0));
+      } else {
+        const toco = malha(cil(0.24, 0.29, 0.55, 12), M('#6a4a30'), 0, 0.275 + dyProj, zp);
+        g.add(toco, malha(cil(0.225, 0.225, 0.012, 12), M('#c9a56b'), 0, 0.556 + dyProj, zp, false));
+        const cinza = M('#3a3f4b', { roughness: 0.5 });
+        cabeca.add(malha(caixa(0.4, 0.16, 0.3), cinza, 0, -0.04, 0), gira(malha(cil(0.065, 0.075, 0.1, 14), M('#22252b'), 0.08, -0.03, -0.19), Math.PI / 2), gira(malha(cil(0.05, 0.05, 0.02, 14), vidro, 0.08, -0.03, -0.245, false), Math.PI / 2), malha(caixa(0.12, 0.02, 0.1), M('#e5533d'), -0.1, 0.05, 0.04, false));
+        lente.set(0.08, yp - 0.03, zp - 0.25);
+      }
+      g.add(cabeca);
+      // Feixe: pirâmide da lente aos quatro cantos da tela
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(36), 3));
+      feixe = new THREE.Mesh(geo, B(lunar ? '#bff8ff' : '#fff1cf', { transparent: true, opacity: 0.07, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false }));
+      feixe.visible = false;
+      feixe.renderOrder = 4;
+      g.add(feixe);
+    }
+  }
+  g.add(tela);
+  // Claridade que a tela joga no que está em frente
+  const luz = new THREE.PointLight(tv ? '#cfe0ff' : '#fff3dc', 0, 7, 1.7);
+  luz.position.set(0, yc, 1.1);
+  g.add(luz);
+
+  const cantos = [[-1, 1], [1, 1], [1, -1], [-1, -1]].map(([sx, sy]) => [sx * w / 2, yc + sy * h / 2, 0.012]);
+  function apontarFeixe() {
+    const p = feixe.geometry.attributes.position;
+    for (let i = 0; i < 4; i++) {
+      const a = cantos[i], b = cantos[(i + 1) % 4];
+      p.setXYZ(i * 3, lente.x, lente.y, lente.z);
+      p.setXYZ(i * 3 + 1, a[0], a[1], a[2]);
+      p.setXYZ(i * 3 + 2, b[0], b[1], b[2]);
+    }
+    p.needsUpdate = true;
+  }
+  if (feixe) apontarFeixe();
+  let ligado = false;
+  return {
+    grupo: g, tela, w, h, nome: tv ? 'TV' : 'Telão',
+    ligar(on) {
+      ligado = !!on;
+      for (const [m, apagado, aceso] of acesas) m.emissiveIntensity = ligado ? aceso : apagado;
+      if (feixe) feixe.visible = ligado;
+      if (led) led.visible = !ligado;
+      luz.intensity = ligado ? (tv ? 5 : 7) : 0;
+    },
+    animar(t) {
+      if (drone) {
+        drone.g.position.y = drone.y + Math.sin(t * 1.7) * 0.05;
+        drone.g.rotation.y = Math.sin(t * 0.8) * 0.08;
+        drone.anel.rotation.z = t * 1.5;
+        lente.y = drone.g.position.y - 0.02;
+        if (ligado) apontarFeixe();
+      }
+      if (ligado) {
+        if (feixe) feixe.material.opacity = 0.06 + Math.sin(t * 23) * 0.008 + Math.sin(t * 7.3) * 0.01;
+        luz.intensity = (tv ? 5 : 7) * (0.86 + Math.sin(t * 3.1) * 0.08 + Math.sin(t * 11.7) * 0.06);
+      }
+    }
+  };
+}
+
 function casa() {
   const g = new THREE.Group();
   const r = rng(11);
@@ -861,7 +999,7 @@ function casa() {
   const varao = malha(cil(0.025, 0.025, 4.6, 8), M('#4a3526'), 0, 3.38, -4.84, false);
   varao.rotation.z = Math.PI / 2;
   pN.add(varao);
-  const p1 = planta(r, 1.5); p1.position.set(-3.9, 0, -4.2); p1.scale.setScalar(1.25); pN.add(p1);
+  const p1 = planta(r, 1.5); p1.position.set(-4.62, 0, -4.5); p1.scale.setScalar(0.85); pN.add(p1);
   const p2 = planta(r, 1.1); p2.position.set(-2.5, 0, -4.4); pN.add(p2);
   const pv = planta(r, 0.5); pv.position.set(1.15, 1.13, -4.76); pv.scale.setScalar(0.45); pN.add(pv);
 
@@ -998,6 +1136,10 @@ function casa() {
   reg.add({ id: 'vitrola', nome: 'Colocar um disco e dançar', pos: [3.65, 2.2], olhar: [5, 2.2], gesto: 'dancar', emote: ['♪', '#ffd166', 0.7], caixa: [0.8, 1.3, 0.8, 4.5, 0.65, 2.2], pai: pL });
   reg.add({ id: 'estante', nome: 'Folhear um livro da estante', pos: [4.02, -0.4], olhar: [5, -0.4], gesto: 'folhear', prop: 'livro', caixa: [0.5, 2.6, 2.2, 4.75, 1.3, -0.4], marca: [4.5, 2.85, -0.4], pai: pL });
   const dc = instalarCantinho(g, reg, () => 0, 'casa', -0.35, -4.25, 0, false);
+  const tl = telao('tv', 1.9);
+  tl.grupo.position.set(-3.45, 0, -4.97);
+  pN.add(tl.grupo);
+  reg.alvos.push(tl.tela);
 
   // Luzes
   g.add(new THREE.HemisphereLight('#ffe9cf', '#5b4636', 1.5));
@@ -1019,8 +1161,9 @@ function casa() {
     neblina: null,
     altura: () => 0,
     grav: 1,
-    objetos: reg.objetos, alvos: reg.alvos, quadro: qd, descanso: dc, palco: { pos: [-3.3, 3.5] },
+    objetos: reg.objetos, alvos: reg.alvos, quadro: qd, descanso: dc, telao: tl, palco: { pos: [-3.3, 3.5] },
     atualizar(t, dt, cam, ctx) {
+      tl.animar(t);
       const p = cam.position, em = ctx.ativos;
       gel.animar(em.has('geladeira'), dt, t);
       gr.animar(em.has('guarda'), dt, t);
@@ -1188,7 +1331,7 @@ function praia() {
   const e2 = espreguicadeira('#f2a03d'); e2.position.set(5.5, 0, -2.0); e2.rotation.y = 2.9; g.add(e2);
 
   // Pranchas fincadas na areia
-  for (const [x, z, cor, rz] of [[-4.4, -3.2, '#ff8fab', 0.12], [-4.95, -3.0, '#2a9d8f', -0.1]]) {
+  for (const [x, z, cor, rz] of [[-5.35, 2.0, '#ff8fab', 0.12], [-5.9, 2.2, '#2a9d8f', -0.1]]) {
     const p = malha(esf(1, 16, 12), M(cor, { roughness: 0.35 }), x, 0.95, z);
     p.scale.set(0.3, 1.15, 0.045);
     p.rotation.set(-0.12, 0.5, rz);
@@ -1266,6 +1409,11 @@ function praia() {
   reg.add({ id: 'prancha', nome: 'Surfar na areia', pos: [1.3, -4.4], rot: 0.5 + Math.PI / 2, gesto: 'surfar', elev: 0.1, caixa: [1.3, 0.5, 2.4, 1.3, 0.2, -4.4], marca: [1.3, 0.8, -4.4] });
   reg.add({ id: 'conchas', nome: 'Catar conchinhas', pos: [-1.6, -6.3], olhar: [-1.6, -9], base: 'joelhos', gesto: 'coletar', caixa: [3, 0.5, 1.4, -1.6, 0.1, -6.9], marca: [-1.6, 0.6, -6.6] });
   const dc = instalarCantinho(g, reg, altura, 'praia', -1.5, -5.55, 0.12, true);
+  const tl = telao('praia', 2.9);
+  tl.grupo.position.set(-5.2, altura(-5.2, -2.2), -2.2);
+  tl.grupo.rotation.y = 0.75;
+  g.add(tl.grupo);
+  reg.alvos.push(tl.tela);
 
   g.add(new THREE.HemisphereLight('#cfeaff', '#f3dfae', 1.55));
   g.add(sol('#fff1d6', 3.0, 5, 9, 6));
@@ -1275,8 +1423,9 @@ function praia() {
     neblina: new THREE.Fog('#c5ecff', 60, 190),
     altura,
     grav: 1,
-    objetos: reg.objetos, alvos: reg.alvos, quadro: qd, descanso: dc, palco: { pos: [-3.8, 3.8] },
+    objetos: reg.objetos, alvos: reg.alvos, quadro: qd, descanso: dc, telao: tl, palco: { pos: [-3.8, 3.8] },
     atualizar(t, dt, cam, ctx) {
+      tl.animar(t);
       const em = ctx.ativos;
       gel.animar(em.has('geladeira'), dt, t);
       gr.animar(em.has('guarda'), dt, t);
@@ -1367,6 +1516,7 @@ function montanha() {
   g.add(ceu('#3d6db3', '#ffd2a6', '#8ebf68', 190));
 
   const LAGO = { x: 11, z: -13, rx: 9, rz: 5.5 };
+  const TELAO = [3.2, -6.7, -0.3];   // x, z e giro do telão
   const noLago = (x, z) => Math.hypot((x - LAGO.x) / LAGO.rx, (z - LAGO.z) / LAGO.rz);
   const altura = (x, z) => {
     const d = Math.hypot(x, z);
@@ -1415,6 +1565,7 @@ function montanha() {
     if (Math.hypot(x + 5.2, z + 4.2) < 2.6 || Math.hypot(x - 5.2, z + 6.2) < 2.6) continue;
     const p = pinheiro(r);
     p.position.set(x, altura(x, z) - 0.1, z);
+    p.visible = Math.hypot(x - TELAO[0], z - TELAO[1]) > 3;   // nada de pinheiro atravessando o telão
     p.scale.setScalar(1.3 + r() * 1.5);
     p.rotation.y = r() * TAU;
     g.add(p);
@@ -1518,6 +1669,12 @@ function montanha() {
   reg.add({ id: 'flores', nome: 'Colher flores', pos: [-2.28, 2.1], olhar: [-2.7, 2.5], base: 'joelhos', gesto: 'coletar', caixa: [0.9, 0.5, 0.9, -2.7, 0.25, 2.5] });
   reg.add({ id: 'luneta', nome: 'Observar os picos', pos: [1.5, -3.72], olhar: [1.5, -6], gesto: 'espiar', caixa: [0.9, 1.4, 0.9, 1.5, 0.7, -4.35] });
   const dc = instalarCantinho(g, reg, altura, 'montanha', -1.0, -5.4, 0.08, false);
+  const yTelao = altura(TELAO[0], TELAO[1]);
+  const tl = telao('acampamento', 3.0, altura(TELAO[0] + Math.sin(TELAO[2]) * 2.4, TELAO[1] + Math.cos(TELAO[2]) * 2.4) - yTelao);
+  tl.grupo.position.set(TELAO[0], yTelao, TELAO[1]);
+  tl.grupo.rotation.y = TELAO[2];
+  g.add(tl.grupo);
+  reg.alvos.push(tl.tela);
 
   const disco = new THREE.Mesh(esf(8, 20, 14), B('#ffe6b8', { fog: false }));
   disco.position.set(-105, 62, 64);
@@ -1541,8 +1698,9 @@ function montanha() {
     neblina: new THREE.Fog('#ffd2a6', 50, 190),
     altura,
     grav: 1,
-    objetos: reg.objetos, alvos: reg.alvos, quadro: qd, descanso: dc, palco: { pos: [3.7, 3.8] },
+    objetos: reg.objetos, alvos: reg.alvos, quadro: qd, descanso: dc, telao: tl, palco: { pos: [3.7, 3.8] },
     atualizar(t, dt, cam, ctx) {
+      tl.animar(t);
       const em = ctx.ativos;
       gel.animar(em.has('geladeira'), dt, t);
       gr.animar(em.has('guarda'), dt, t);
@@ -1796,6 +1954,11 @@ function lua() {
   reg.add({ id: 'cratera', nome: 'Pular na cratera', pos: [CRATERA[0], CRATERA[1]], rot: 0, gesto: 'pular', caixa: [3.4, 0.5, 3.4, CRATERA[0], 0.1, CRATERA[1]], marca: [CRATERA[0], 0.9, CRATERA[1]] });
   reg.add({ id: 'modulo', nome: 'Acenar para a Terra', pos: [-5.0, -4.6], olhar: [-10, -15], gesto: 'acenar', caixa: [2.6, 3.0, 2.6, -6.8, 1.5, -6.2], marca: [-6.8, 3.4, -6.2] });
   const dc = instalarCantinho(g, reg, altura, 'lua', -2.6, -6.2, 0.39, false);
+  const tl = telao('lua', 3.0);
+  tl.grupo.position.set(-6.3, 0, -2.2);
+  tl.grupo.rotation.y = 0.95;
+  g.add(tl.grupo);
+  reg.alvos.push(tl.tela);
 
   g.add(new THREE.HemisphereLight('#b9c6ff', '#4a4d5c', 1.2));
   g.add(sol('#fff7ea', 3.3, 7, 9, 5));
@@ -1805,8 +1968,9 @@ function lua() {
     neblina: null,
     altura,
     grav: 0.4,
-    objetos: reg.objetos, alvos: reg.alvos, quadro: qd, descanso: dc, palco: { pos: [3.3, 2.6] },
+    objetos: reg.objetos, alvos: reg.alvos, quadro: qd, descanso: dc, telao: tl, palco: { pos: [3.3, 2.6] },
     atualizar(t, dt, cam, ctx) {
+      tl.animar(t);
       const em = ctx.ativos;
       gel.animar(em.has('geladeira'), dt, t);
       gr.animar(em.has('guarda'), dt, t);

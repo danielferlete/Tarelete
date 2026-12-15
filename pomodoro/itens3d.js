@@ -1235,6 +1235,25 @@ export function miniatura(id, base, soCache = false) {
   return url;
 }
 
+// Foto de um objeto qualquer (os emojis de humor e de reação). criar() devolve o objeto;
+// centro e raio dizem o que enquadrar. A foto fica guardada pela chave.
+export function fotoDe(chave, criar, centro, raio, soCache = false) {
+  chave = 'livre:' + chave;
+  if (miniaturas.has(chave)) return miniaturas.get(chave);
+  if (soCache) return '';
+  let url = '';
+  try {
+    if (!estudio) estudio = prepararEstudio();
+    const o = criar();
+    url = fotografar(o, new THREE.Vector3(centro[0], centro[1], centro[2]), raio, [0.13, 0.1, 1]);
+    descartarObjeto(o);
+  } catch (e) {
+    console.error(e);
+  }
+  miniaturas.set(chave, url);
+  return url;
+}
+
 // Preenche as imagens aos poucos, sem travar a tela: fazer() devolve o endereço da imagem.
 const fila = [];
 let rodando = false;
