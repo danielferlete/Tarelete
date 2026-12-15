@@ -54,11 +54,30 @@ a.pill:hover{background:#fff}
 #tempo{display:flex;justify-content:center;font-size:48px;font-weight:900;line-height:1;margin:3px 0 7px}
 #tempo span{display:inline-block;width:.62em;text-align:center}
 #tempo span.sep{width:.3em}
+#horas{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;margin:0 0 9px;padding:6px 4px 5px;border-radius:12px;background:rgba(255,255,255,.62);border:1px solid var(--borda)}
+#horas span{display:flex;flex-direction:column;align-items:center;gap:1px;min-width:0}
+#horas span[hidden]{display:none}
+#horas small{font-size:9px;font-weight:900;letter-spacing:.05em;text-transform:uppercase;color:var(--suave);white-space:nowrap}
+#horas b{font-size:15px;font-weight:900;font-variant-numeric:tabular-nums}
 #pontos{display:flex;justify-content:center;flex-wrap:wrap;gap:5px;min-height:11px;margin-bottom:10px}
 .ponto{position:relative;width:10px;height:10px;border-radius:50%;border:2px solid var(--tomate);background:transparent}
 .ponto.feito{background:var(--tomate)}
-.ponto.longa{margin-right:8px}
-.ponto.longa::after{content:"";position:absolute;right:-10px;top:1px;width:4px;height:4px;border-radius:50%;background:var(--folha)}
+.ponto.longa{margin-right:13px}
+.ponto.longa::after{content:"★";position:absolute;left:10px;top:-5px;font-size:12px;line-height:1;color:#e0a100}
+/* Pausa longa: é a que traz atração para o cenário, por isso o dourado */
+.chip-longa{display:flex;align-items:center;justify-content:center;gap:6px;width:100%;margin:0 0 9px;padding:5px 8px;border:1px solid #efca62;border-radius:11px;background:linear-gradient(180deg,#fff7dc,#ffe9a6);color:#644400;font-size:11.5px;font-weight:800;line-height:1.25;text-align:center}
+.chip-longa[hidden]{display:none}
+.chip-longa::before{content:"★";flex:none;color:#e0a100;font-size:13px}
+.chip-longa:disabled{opacity:1;cursor:default}
+.chip-longa:not(:disabled){text-decoration:underline;text-decoration-color:rgba(100,68,0,.35);text-underline-offset:2px}
+.chip-longa:not(:disabled):hover{filter:brightness(1.04)}
+.chip-longa[data-estado=agora]{background:linear-gradient(180deg,#ffe38f,#ffc93c);border-color:#e0a100;animation:brilho-longa 1.8s ease-in-out infinite}
+@keyframes brilho-longa{0%,100%{box-shadow:0 0 0 0 rgba(255,201,60,.55)}50%{box-shadow:0 0 0 6px rgba(255,201,60,0)}}
+.grupo-longa{display:flex;flex-direction:column;gap:5px;margin-top:3px;padding:8px 8px 7px;border-radius:13px;border:1px solid #efca62;background:linear-gradient(180deg,#fff9e3,#fff0c4)}
+.titulo-longa{display:flex;align-items:center;justify-content:space-between;gap:6px;font-size:12.5px;font-weight:900;text-align:left}
+.selo-longa{flex:none;padding:2px 8px;border-radius:999px;background:#ffc93c;color:#5c3d00;font-size:10px;font-weight:900;white-space:nowrap}
+.nota-longa{margin:0 0 2px;font-size:10.5px;line-height:1.3;font-weight:700;color:#7a5a12;text-align:left}
+.nota-longa b{font-weight:900;color:#5c3d00}
 .ponto.atual{animation:pulso 1.4s ease-in-out infinite}
 @keyframes pulso{50%{background:rgba(229,83,61,.45);transform:scale(1.25)}}
 .acoes{display:grid;grid-template-columns:1fr 1fr;gap:6px}
@@ -315,11 +334,17 @@ button.pill:hover{background:#fff}
 
 @media (max-width:1140px){
   #lado-esquerdo{display:contents}
-  #painel-timer{position:fixed;top:60px;left:50%;transform:translateX(-50%);width:min(430px,calc(100vw - 24px));padding:8px 12px;z-index:11;display:grid;grid-template-columns:auto 1fr;grid-template-areas:"fase pontos" "tempo acoes" "config config" "rodape rodape";gap:3px 12px;align-items:center;text-align:left}
+  #painel-timer{position:fixed;top:60px;left:50%;transform:translateX(-50%);width:min(430px,calc(100vw - 24px));padding:8px 12px;z-index:11;display:grid;grid-template-columns:auto 1fr;grid-template-areas:"fase pontos" "tempo acoes" "horas horas" "longa longa" "config config" "rodape rodape";gap:3px 12px;align-items:center;text-align:left}
   #fase{grid-area:fase}
   #pontos{grid-area:pontos;justify-content:flex-end;margin:0}
   #tempo{grid-area:tempo;font-size:38px;margin:0;justify-content:flex-start}
   .acoes{grid-area:acoes;display:flex;gap:6px}
+  #horas{grid-area:horas;margin:3px 0 0;padding:4px 6px}
+  #horas span{flex-direction:row;justify-content:center;align-items:baseline;gap:5px}
+  #horas b{font-size:13.5px}
+  .chip-longa{grid-area:longa;margin:3px 0 0;padding:5px 8px}
+  .grupo-longa{grid-column:1/-1;display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:0}
+  .titulo-longa,.nota-longa{grid-column:1/-1}
   .acoes .botao{padding:8px 10px;font-size:13px}
   .config{grid-area:config;display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:6px;padding-top:8px}
   .passo{display:block}
@@ -365,7 +390,7 @@ button.pill:hover{background:#fff}
   .detalhe div{flex:1 1 150px}
   .detalhe .botao,.detalhe .botao.principal{flex:1 1 100%;justify-content:center}
 }
-@media (prefers-reduced-motion:reduce){.ponto.atual{animation:none}}
+@media (prefers-reduced-motion:reduce){.ponto.atual,.chip-longa[data-estado=agora]{animation:none}}
 </style>
 <script type="importmap">
 {"imports":{
@@ -407,7 +432,13 @@ button.pill:hover{background:#fff}
 <section class="vidro" id="painel-timer" data-fase="ocioso" data-status="idle" data-config="aberto" aria-label="Timer">
   <div id="fase" aria-live="polite">Pronto para começar</div>
   <div id="tempo" role="timer" aria-label="Tempo restante"></div>
+  <div id="horas" aria-label="Horários">
+    <span><small>Agora</small><b id="hora-agora">--:--</b></span>
+    <span><small id="rotulo-etapa">Foco até</small><b id="hora-etapa">--:--</b></span>
+    <span><small id="rotulo-sessao">Sessão até</small><b id="hora-sessao">--:--</b></span>
+  </div>
   <div id="pontos" aria-hidden="true"></div>
+  <button class="chip-longa" id="chip-longa" type="button" hidden></button>
   <div class="acoes">
     <button class="botao principal" id="btn-principal" type="button">Iniciar</button>
     <button class="botao" id="btn-pular" type="button" title="Pular para a próxima etapa">Pular</button>
@@ -426,13 +457,17 @@ button.pill:hover{background:#fff}
       <label for="cfg-pausa">Pausa curta (min)</label>
       <div class="linha"><button type="button" data-d="-1" aria-label="Menos minutos de pausa">−</button><input id="cfg-pausa" type="number" inputmode="numeric" min="1" max="60" value="5"/><button type="button" data-d="1" aria-label="Mais minutos de pausa">+</button></div>
     </div>
-    <div class="passo" data-campo="longa" data-min="1" data-max="90" data-salto="5">
-      <label for="cfg-longa">Pausa longa (min)</label>
-      <div class="linha"><button type="button" data-d="-1" aria-label="Menos minutos de pausa longa">−</button><input id="cfg-longa" type="number" inputmode="numeric" min="1" max="90" value="15"/><button type="button" data-d="1" aria-label="Mais minutos de pausa longa">+</button></div>
-    </div>
-    <div class="passo" data-campo="cada" data-min="1" data-max="12" data-salto="1" title="A pausa longa (com atração no cenário) vem depois de quantos pomodoros">
-      <label for="cfg-cada">Longa a cada (pomodoros)</label>
-      <div class="linha"><button type="button" data-d="-1" aria-label="Pausa longa depois de menos pomodoros">−</button><input id="cfg-cada" type="number" inputmode="numeric" min="1" max="12" value="4"/><button type="button" data-d="1" aria-label="Pausa longa depois de mais pomodoros">+</button></div>
+    <div class="grupo-longa">
+      <div class="titulo-longa"><b>Pausa longa</b><span class="selo-longa">★ com atrações</span></div>
+      <p class="nota-longa">Mágico, palhaço, yoga, chef… <b id="nota-longa"></b></p>
+      <div class="passo" data-campo="longa" data-min="1" data-max="90" data-salto="5">
+        <label for="cfg-longa">Duração (min)</label>
+        <div class="linha"><button type="button" data-d="-1" aria-label="Menos minutos de pausa longa">−</button><input id="cfg-longa" type="number" inputmode="numeric" min="1" max="90" value="15"/><button type="button" data-d="1" aria-label="Mais minutos de pausa longa">+</button></div>
+      </div>
+      <div class="passo" data-campo="cada" data-min="1" data-max="12" data-salto="1" title="A pausa longa (com atração no cenário) vem depois de quantos pomodoros">
+        <label for="cfg-cada">A cada (pomodoros)</label>
+        <div class="linha"><button type="button" data-d="-1" aria-label="Pausa longa depois de menos pomodoros">−</button><input id="cfg-cada" type="number" inputmode="numeric" min="1" max="12" value="4"/><button type="button" data-d="1" aria-label="Pausa longa depois de mais pomodoros">+</button></div>
+      </div>
     </div>
   </div>
   <div class="rodape-timer">
@@ -593,6 +628,6 @@ button.pill:hover{background:#fff}
   </div>
 </div>
 
-<script type="module" src="pomodoro/app.js?v=3"></script>
+<script type="module" src="pomodoro/app.js?v=4"></script>
 </body>
 </html>

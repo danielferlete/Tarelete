@@ -832,6 +832,7 @@ let ultimaChave = null, ultimoTexto = '', faseAtual = 'ocioso', pausadoAtual = f
 const campos = { qtd: $('#cfg-qtd'), foco: $('#cfg-foco'), pausa: $('#cfg-pausa'), longa: $('#cfg-longa'), cada: $('#cfg-cada') };
 const podeBrincar = () => faseAtual !== 'foco';
 
+const hhmm = ms => { const d = new Date(ms); return String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'); };
 function duracaoTexto(min) {
   const h = Math.floor(min / 60), m = min % 60;
   return h ? `${h}h${m ? String(m).padStart(2, '0') : ''}` : `${m} min`;
@@ -923,12 +924,47 @@ function tique() {
   const texto = String(Math.floor(seg / 60)).padStart(2, '0') + String(seg % 60).padStart(2, '0');
   const rotulo = c.fase === 'ocioso' ? 'Pronto para começar'
     : c.fase === 'foco' ? `Foco ${c.indice + 1} de ${s.cfg.qtd}`
-    : c.fase === 'pausa' ? (c.longa ? 'Pausa longa' : 'Pausa') : 'Sessão concluída';
-  const assinatura = [texto, rotulo, c.pausado, c.feitos, s.cfg.qtd, s.cfg.foco, s.cfg.pausa, s.cfg.longa, s.cfg.cada, s.timer.status, !!estado.usuario].join('|');
+    : c.fase === 'pausa' ? (c.longa ? 'Pausa longa · com atração' : 'Pausa') : 'Sessão concluída';
+  // Horários no relógio: agora, quando acaba a etapa e quando acaba a sessão (parado: se começasse já).
+  const plano = etapas(s.cfg), corrido = s.timer.status === 'idle' ? 0 : Math.min(plano.total, decorrido(s.timer, t));
+  const hAgora = hhmm(t), hEtapa = c.fase === 'fim' ? '' : hhmm(t + c.restante);
+  const hSessao = hhmm(c.fase === 'fim' ? s.timer.inicio + plano.total - s.timer.acum : t + plano.total - corrido);
+  // Pausa longa: é a que traz atração. O aviso diz quando ela vem — ou chama para a atração, se já é ela.
+  const longas = plano.lista.filter(x => x.longa);
+  let chip = '', chipEstado = '';
+  if (c.fase === 'pausa' && c.longa) {
+    const naAtracao = !!estado.at && estado.at.k === 'atracao';
+    chip = naAtracao ? 'Aproveite a atração da pausa longa!' : atracaoAtiva() ? 'Pausa longa: ' + ATRACOES[atracao.id].nome.toLowerCase() : 'Pausa longa: tem atração no cenário';
+    chipEstado = naAtracao || !atracaoAtiva() ? 'vendo' : 'agora';
+  } else if (c.fase !== 'fim') {
+    const prox = longas.find(x => x.ini >= corrido);
+    if (prox) {
+      chip = c.fase === 'foco' && c.indice === prox.indice ? 'Depois deste foco: pausa longa com atração' : `Pausa longa com atração depois do ${prox.indice + 1}º pomodoro`;
+      chipEstado = 'vem';
+    } else if (s.timer.status === 'idle' && s.cfg.qtd > 1) {
+      chip = 'Incluir uma pausa longa com atração';
+      chipEstado = 'incluir';
+    }
+  }
+  const notaLonga = longas.length ? '' : s.cfg.qtd > 1 ? 'Nesta sessão não cai nenhuma: diminua “a cada”.' : 'Com 2 pomodoros ou mais já dá para ter uma.';
+  const assinatura = [texto, rotulo, c.pausado, c.feitos, s.cfg.qtd, s.cfg.foco, s.cfg.pausa, s.cfg.longa, s.cfg.cada, s.timer.status, !!estado.usuario, hAgora, hEtapa, hSessao, chip, chipEstado, notaLonga].join('|');
   if (assinatura !== ultimoTexto) {
     ultimoTexto = assinatura;
     for (let i = 0; i < 4; i++) digitos[i].textContent = texto[i];
     $('#fase').textContent = rotulo + (c.pausado ? ' · em espera' : '');
+    $('#hora-agora').textContent = hAgora;
+    $('#hora-etapa').textContent = hEtapa;
+    $('#hora-etapa').parentNode.hidden = !hEtapa;
+    $('#rotulo-etapa').textContent = c.fase === 'pausa' ? 'Pausa até' : 'Foco até';
+    $('#hora-sessao').textContent = hSessao;
+    $('#rotulo-sessao').textContent = c.fase === 'fim' ? 'Terminou às' : 'Sessão até';
+    $('#horas').title = c.fase === 'ocioso' ? 'Se a sessão começar agora' : c.pausado ? 'Se o timer for retomado agora' : '';
+    const chipLonga = $('#chip-longa');
+    chipLonga.hidden = !chip;
+    chipLonga.textContent = chip;
+    chipLonga.dataset.estado = chipEstado;
+    chipLonga.disabled = !estado.usuario || (chipEstado !== 'agora' && chipEstado !== 'incluir');
+    $('#nota-longa').textContent = notaLonga;
     $('#painel-timer').dataset.fase = c.fase;
     $('#painel-timer').dataset.status = s.timer.status;
     const pontos = $('#pontos');
@@ -1049,9 +1085,16 @@ document.querySelectorAll('.passo').forEach(p => {
   inp.onchange = () => aplicar(inp.value);
 });
 
+// Aviso da pausa longa: leva até a atração (se ela está em cena) ou põe uma pausa longa na sessão.
+$('#chip-longa').onclick = () => {
+  const modo = $('#chip-longa').dataset.estado;
+  if (modo === 'agora') usarAtracao();
+  else if (modo === 'incluir') definirCfg('cada', Math.max(1, Math.ceil(estado.sala.cfg.qtd / 2)));
+};
+
 // Os ajustes de tempo recolhem para sobrar mais cena (e somem enquanto o timer roda).
 const painelTimer = $('#painel-timer');
-painelTimer.dataset.config = innerWidth <= 1140 || innerHeight <= 700 ? 'fechado' : 'aberto';
+painelTimer.dataset.config = innerWidth <= 1140 || innerHeight <= 860 ? 'fechado' : 'aberto';
 $('#resumo').onclick = () => {
   const abrir = painelTimer.dataset.config !== 'aberto';
   painelTimer.dataset.config = abrir ? 'aberto' : 'fechado';
