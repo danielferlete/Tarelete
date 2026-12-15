@@ -76,8 +76,6 @@ a.pill:hover{background:#fff}
 .grupo-longa{display:flex;flex-direction:column;gap:5px;margin-top:3px;padding:8px 8px 7px;border-radius:13px;border:1px solid #efca62;background:linear-gradient(180deg,#fff9e3,#fff0c4)}
 .titulo-longa{display:flex;align-items:center;justify-content:space-between;gap:6px;font-size:12.5px;font-weight:900;text-align:left}
 .selo-longa{flex:none;padding:2px 8px;border-radius:999px;background:#ffc93c;color:#5c3d00;font-size:10px;font-weight:900;white-space:nowrap}
-.nota-longa{margin:0 0 2px;font-size:10.5px;line-height:1.3;font-weight:700;color:#7a5a12;text-align:left}
-.nota-longa b{font-weight:900;color:#5c3d00}
 .ponto.atual{animation:pulso 1.4s ease-in-out infinite}
 @keyframes pulso{50%{background:rgba(229,83,61,.45);transform:scale(1.25)}}
 .acoes{display:grid;grid-template-columns:1fr 1fr;gap:6px}
@@ -194,6 +192,9 @@ a.pill:hover{background:#fff}
 .cenario{width:auto;gap:8px;padding:5px 8px 5px 5px;border-radius:14px}
 .cenario i{width:32px;height:32px;border-radius:9px}
 .cenario[data-id=lua] i{background:radial-gradient(circle at 70% 28%,#4a90d9 0 15%,transparent 16%),radial-gradient(circle at 22% 20%,#fff 0 3%,transparent 4%),radial-gradient(circle at 42% 40%,#fff 0 2%,transparent 3%),linear-gradient(#0b0f24 0 62%,#b4b8c4 62%)}
+#btn-centralizar{display:flex;align-items:center;justify-content:center;gap:8px;padding:8px 12px;border-radius:14px;font-size:13px;font-weight:800;flex:none}
+#btn-centralizar:hover{background:#fff}
+#btn-centralizar svg{flex:none}
 #painel-chat{position:static;width:auto;min-height:0}
 #chat-lista{display:flex;flex-direction:column;gap:6px;overflow-y:auto;min-height:0;max-height:38dvh}
 .msg{font-size:13px;line-height:1.35;overflow-wrap:anywhere}
@@ -344,7 +345,7 @@ button.pill:hover{background:#fff}
   #horas b{font-size:13.5px}
   .chip-longa{grid-area:longa;margin:3px 0 0;padding:5px 8px}
   .grupo-longa{grid-column:1/-1;display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:0}
-  .titulo-longa,.nota-longa{grid-column:1/-1}
+  .titulo-longa{grid-column:1/-1}
   .acoes .botao{padding:8px 10px;font-size:13px}
   .config{grid-area:config;display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:6px;padding-top:8px}
   .passo{display:block}
@@ -354,6 +355,8 @@ button.pill:hover{background:#fff}
   #painel-tarefas{position:fixed;top:auto;left:12px;bottom:120px;width:min(300px,calc(100vw - 24px));max-height:calc(100dvh - 330px)}
   #lado-direito{display:contents}
   #cenarios{position:fixed;left:50%;bottom:120px;transform:translateX(-50%);display:flex;gap:6px;z-index:9}
+  #btn-centralizar{position:fixed;right:12px;bottom:172px;width:42px;height:42px;padding:0;border-radius:50%;z-index:9}
+  #btn-centralizar span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
   #painel-chat{position:fixed;right:12px;bottom:120px;width:min(300px,calc(100vw - 24px));max-height:calc(100dvh - 330px);z-index:9}
   .painel[data-aberto=false]{width:auto!important;border-radius:999px}
   .painel[data-aberto=false] .cabecalho{padding:10px 14px;gap:8px;font-size:13px}
@@ -407,7 +410,6 @@ button.pill:hover{background:#fff}
 <div id="dica-objeto" hidden></div>
 
 <header class="topo">
-  <a class="pill vidro" href="index.html" title="Voltar ao Tarelete" aria-label="Voltar ao Tarelete">←<span class="so-largo">&nbsp;Tarelete</span></a>
   <div class="espaco"></div>
   <div class="pill vidro">
     <small>Sala</small><span id="sala-nome">tarelete</span>
@@ -459,7 +461,6 @@ button.pill:hover{background:#fff}
     </div>
     <div class="grupo-longa">
       <div class="titulo-longa"><b>Pausa longa</b><span class="selo-longa">★ com atrações</span></div>
-      <p class="nota-longa">Mágico, palhaço, yoga, chef… <b id="nota-longa"></b></p>
       <div class="passo" data-campo="longa" data-min="1" data-max="90" data-salto="5">
         <label for="cfg-longa">Duração (min)</label>
         <div class="linha"><button type="button" data-d="-1" aria-label="Menos minutos de pausa longa">−</button><input id="cfg-longa" type="number" inputmode="numeric" min="1" max="90" value="15"/><button type="button" data-d="1" aria-label="Mais minutos de pausa longa">+</button></div>
@@ -495,6 +496,10 @@ button.pill:hover{background:#fff}
 
 <div id="lado-direito">
   <nav id="cenarios" aria-label="Cenário"></nav>
+  <button class="vidro" id="btn-centralizar" type="button" title="Voltar à visão geral da sala">
+    <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="6.5"/><circle cx="12" cy="12" r="1.7" fill="currentColor" stroke="none"/><path d="M12 2v3.5M12 18.5V22M2 12h3.5M18.5 12H22"/></svg>
+    <span>Recentralizar</span>
+  </button>
   <aside class="vidro painel" id="painel-chat" data-aberto="false" aria-label="Chat da sala" hidden>
     <button class="cabecalho" id="chat-cabecalho" type="button" aria-expanded="false"><span>Chat<b class="selo" id="chat-novas" hidden></b></span><span class="seta">▼</span></button>
     <div class="corpo">
@@ -628,6 +633,6 @@ button.pill:hover{background:#fff}
   </div>
 </div>
 
-<script type="module" src="pomodoro/app.js?v=4"></script>
+<script type="module" src="pomodoro/app.js?v=5"></script>
 </body>
 </html>
