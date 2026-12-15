@@ -5,21 +5,21 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import {
   criarPersonagem, normalizarChar, charAleatorio, PRESETS,
   PELES, CORES_CABELO, CORES_ROUPA, CORES_CALCA, CORES_OLHOS, CABELOS, OLHOS, BARBAS, MAQUIAGENS, MARCAS
-} from './personagem.js?v=17';
-import { criarMesa, CENARIOS, CORES_ASSENTO } from './cenarios.js?v=17';
-import { criarBoneco } from './boneco.js?v=17';
-import { criarEmotes, criarPet, criarItem, miniatura, fotoChar, fotoDe, fotoNaFila, descartarObjeto } from './itens3d.js?v=17';
+} from './personagem.js?v=20';
+import { criarMesa, CENARIOS, CORES_ASSENTO } from './cenarios.js?v=20';
+import { criarBoneco } from './boneco.js?v=20';
+import { criarEmotes, criarPet, criarItem, miniatura, fotoChar, fotoDe, fotoNaFila, descartarObjeto } from './itens3d.js?v=20';
 import {
   ITENS, ITEM, LIVROS, LIVRO, MS_POR_MOEDA, MS_LIVRO, CATEGORIAS_SNACK, EFEITOS,
   EQ_PADRAO, TOTAL_RECOMPENSAS, doSlot, normalizarEq, possui, precoDe, raridade
-} from './catalogo.js?v=17';
-import { ATRACOES, atracaoDaVez, criarAtracao } from './atracoes.js?v=17';
-import { criarMusica } from './musica.js?v=17';
-import { criarTelao, lerLink } from './telao.js?v=17';
-import { criarLousa } from './lousa.js?v=17';
-import { HUMORES, HUMOR, REACOES, REACAO, criarEmoji, criarReacao, criarHumores, criarReacoes, PREMIO } from './emojis.js?v=17';
-import { criarBackendFirebase, criarBackendLocal } from './sync.js?v=17';
-import { criarVoz } from './voz.js?v=17';
+} from './catalogo.js?v=20';
+import { ATRACOES, atracaoDaVez, criarAtracao } from './atracoes.js?v=20';
+import { criarMusica } from './musica.js?v=20';
+import { criarTelao, lerLink } from './telao.js?v=20';
+import { criarLousa } from './lousa.js?v=20';
+import { HUMORES, HUMOR, REACOES, REACAO, criarEmoji, criarReacao, criarHumores, criarReacoes, PREMIO } from './emojis.js?v=20';
+import { criarBackendFirebase, criarBackendLocal } from './sync.js?v=20';
+import { criarVoz } from './voz.js?v=20';
 
 const $ = s => document.querySelector(s);
 const LS = {
@@ -94,10 +94,12 @@ function normalizarConta(b) {
   const eq = normalizarEq(b.eq);
   for (const s of Object.keys(eq)) if (eq[s] && !possui(inv, eq[s])) eq[s] = EQ_PADRAO[s];
   const h = b.hoje && typeof b.hoje === 'object' ? b.hoje : {};
+  const pets = {};   // nome que a pessoa deu a cada pet
+  if (b.pets && typeof b.pets === 'object') for (const k of Object.keys(b.pets)) { const n = String(b.pets[k] || '').trim().slice(0, 14); if (n && ITEM[k] && ITEM[k].slot === 'pet') pets[k] = n; }
   return {
     v: 2, criado: Number(b.criado) || 0, nome: String(b.nome || '').slice(0, 20), char, inv, eq,
     focoMs: Math.max(0, Number(b.focoMs) || 0), pomos: natural(b.pomos), gasto: natural(b.gasto), bonus: natural(b.bonus),
-    livros,
+    livros, pets,
     humor: humorValido(b.humor),
     tarefas: (Array.isArray(b.tarefas) ? b.tarefas : []).slice(0, 40)
       .map(t => ({ id: String((t && t.id) || '').slice(0, 12), txt: String((t && t.txt) || '').slice(0, 80), ok: !!(t && t.ok), p: !!(t && t.p) }))
@@ -210,7 +212,8 @@ const AT_K = /^[a-z]{1,20}$/, AT_V = /^[a-z0-9]{0,20}$/;
 function normalizarAt(a) {
   if (!a || typeof a !== 'object' || typeof a.k !== 'string' || !AT_K.test(a.k)) return null;
   const at = { k: a.k, v: typeof a.v === 'string' && AT_V.test(a.v) ? a.v : '', t: Number(a.t) || 0 };
-  if (typeof a.s === 'string' && /^[0-3]$/.test(a.s)) at.s = a.s;   // atividade de mesa feita no sofá: em qual lugar
+  if (typeof a.s === 'string' && /^[0-3]$/.test(a.s)) at.s = a.s;
+  if (typeof a.d === 'string' && /^[0-3]$/.test(a.d)) at.d = a.d;   // brincando com o pet de quem está nesse assento   // atividade de mesa feita no sofá: em qual lugar
   return at;
 }
 const normalizarEf = e => (e && (e.t === 'acelerado' || e.t === 'zen') ? { t: e.t, a: e.a === true } : null);
@@ -244,7 +247,7 @@ function normalizarSala(b) {
     if (o && typeof o.uid === 'string' && o.uid) {
       s.seats[i] = {
         uid: o.uid, nome: String(o.nome || '').slice(0, 20), char: normalizarChar(o.char), eq: normalizarEq(o.eq),
-        at: normalizarAt(o.at), ef: normalizarEf(o.ef), hu: humorValido(o.hu), re: normalizarRe(o.re), dg: Math.max(0, Number(o.dg) || 0), seen: Number(o.seen) || 0
+        at: normalizarAt(o.at), ef: normalizarEf(o.ef), hu: humorValido(o.hu), re: normalizarRe(o.re), dg: Math.max(0, Number(o.dg) || 0), pn: String(o.pn || '').slice(0, 14), seen: Number(o.seen) || 0
       };
     }
   }
@@ -486,7 +489,7 @@ function sincronizarBoneco(i, o) {
   }
   if (!atual) {
     const b = criarBoneco({
-      pai: cena, mesa, assento: i, emotes, agora, modelo: () => modeloDe(i), vez: () => vezNoObjeto(i), cenario: () => cenario, atracao: () => (atracaoAtiva() ? atracao : null), char: o.char, eq: o.eq,
+      pai: cena, mesa, assento: i, emotes, agora, modelo: () => modeloDe(i), petDe: j => (bonecos[j] ? bonecos[j].b.petInfo : null), visitaPet: () => visitaAoPet(i), vez: () => vezNoObjeto(i), cenario: () => cenario, atracao: () => (atracaoAtiva() ? atracao : null), char: o.char, eq: o.eq,
       aoChegar: onde => { if (o.uid === uid()) aoChegar(onde); },
       aoComer: id => { if (o.uid === uid()) aoComer(id); }
     });
@@ -694,7 +697,7 @@ function tentarVoltar() {
   sentar(i);
 }
 
-const meuAssento = t => ({ uid: uid(), nome: estado.conta.nome, char: estado.conta.char, eq: estado.conta.eq, at: estado.at, ef: estado.ef, hu: estado.conta.humor, re: estado.re, dg: estado.dg || 0, seen: t });
+const meuAssento = t => ({ uid: uid(), nome: estado.conta.nome, char: estado.conta.char, eq: estado.conta.eq, at: estado.at, ef: estado.ef, hu: estado.conta.humor, re: estado.re, dg: estado.dg || 0, pn: estado.conta.pets[estado.conta.eq.pet] || '', seen: t });
 let dicaObjetosVista = false;
 function sentar(i, depois) {
   if (!estado.usuario) return;
@@ -1065,6 +1068,7 @@ function tique() {
   renderDigitando();
   variarSozinho();
   conferirRetrato();
+  conferirVisitaPet();
   const s = estado.sala;
   if (!s) return;
   const t = agora();
@@ -1346,9 +1350,9 @@ function renderDoca() {
   $('#painel-tarefas').hidden = $('#painel-chat').hidden = !pronto;
   if (!pronto) return;
   const sentado = estado.meu >= 0, livre = podeBrincar(), at = estado.at, eq = estado.conta.eq;
-  botoesDoca.pet.hidden = !ITEM[eq.pet];
+  botoesDoca.pet.hidden = !ITEM[eq.pet] && !petsDosOutros().length;   // sem pet, o botão serve para o pet dos colegas
   if (botoesDoca.pet.hidden) fecharMenuPet();
-  if (eq.diversao !== 'celular') fecharMenuDiv();
+  if (eq.diversao !== 'celular' && diversoesMinhas().length < 2) fecharMenuDiv();
   for (const k of ['guarda', 'geladeira', 'ler', 'div', 'pet', 'passear', 'voz']) {
     const bloqueado = !livre || (!sentado && k !== 'guarda');
     botoesDoca[k].style.opacity = bloqueado ? '.45' : '';
@@ -1458,6 +1462,8 @@ function fecharMenuPet() {
   menuPet.hidden = true;
   botoesDoca.pet.setAttribute('aria-expanded', 'false');
 }
+// Diversões que a pessoa já tem (o celular é de graça).
+const diversoesMinhas = () => doSlot('diversao').filter(it => tem(it.id));
 function fecharMenuDiv() {
   menuDiv.hidden = true;
   botoesDoca.div.setAttribute('aria-expanded', 'false');
@@ -1544,14 +1550,29 @@ function abrirMenuDiv() {
   fecharMenuPasseio();
   fecharMenuPet();
   menuDiv.textContent = '';
-  menuDiv.appendChild(el('b', 'menu-titulo', 'Celular'));
-  const at = estado.at, noDiv = !!at && at.k === 'div';
-  for (const [rotulo, modo] of [['Rolar a tela', ''], ['Ouvir música de fone e dançar', 'm']]) {
-    const b = el('button', '', rotulo, { 'aria-pressed': String(noDiv && (at.v === 'm') === (modo === 'm')) });
-    b.onclick = () => { fecharMenuDiv(); usarDiversao(modo); };
-    menuDiv.appendChild(b);
+  const at = estado.at, noDiv = !!at && at.k === 'div', atual = estado.conta.eq.diversao;
+  const minhas = diversoesMinhas();
+  menuDiv.appendChild(el('b', 'menu-titulo', minhas.length > 1 ? 'Diversão' : 'Celular'));
+  // Com mais de uma diversão desbloqueada, escolhe-se aqui mesmo; o celular tem dois usos.
+  for (const it of minhas) {
+    const usos = it.id === 'celular' ? [[minhas.length > 1 ? 'Celular: rolar a tela' : 'Rolar a tela', ''], [minhas.length > 1 ? 'Celular: música de fone e dançar' : 'Ouvir música de fone e dançar', 'm']] : [[it.nome, '']];
+    for (const [rotulo, modo] of usos) {
+      const ligado = noDiv && atual === it.id && (it.id !== 'celular' || (at.v === 'm') === (modo === 'm'));
+      const b = el('button', '', rotulo, { 'aria-pressed': String(ligado) });
+      b.onclick = () => {
+        fecharMenuDiv();
+        if (!permitido()) return;
+        if (!ligado) {
+          // Trocar de diversão no meio de outra: começa a nova em vez de só parar a antiga.
+          if (atual !== it.id) mudarEq('diversao', it.id);
+          if (estado.at && estado.at.k === 'div') estado.at = minhaVaga() && !ITEM[it.id].naMesa ? { k: 'descanso', v: minhaVaga(), t: agora() } : null;
+        }
+        usarDiversao(modo);
+      };
+      menuDiv.appendChild(b);
+    }
   }
-  const mais = el('button', 'menu-link', 'Outras diversões no guarda-roupa…');
+  const mais = el('button', 'menu-link', minhas.length > 1 ? 'Mais diversões no guarda-roupa…' : 'Outras diversões no guarda-roupa…');
   mais.onclick = () => { fecharMenuDiv(); abaGuarda = 'diversao'; pedirJanela('guarda'); };
   menuDiv.appendChild(mais);
   menuDiv.hidden = false;
@@ -1585,17 +1606,77 @@ function conferirAtracao(s, c) {
 function brincarPet(v) {
   if (!permitido()) return;
   pedido = '';
-  definirAt(estado.at && estado.at.k === 'pet' && estado.at.v === v ? null : { k: 'pet', v, t: agora() });
+  definirAt(estado.at && estado.at.k === 'pet' && estado.at.v === v && !estado.at.d ? null : { k: 'pet', v, t: agora() });
+}
+// Quem está fazendo carinho no pet do assento i: a posição da primeira visita que já chegou perto.
+function visitaAoPet(i) {
+  const seats = estado.sala ? estado.sala.seats : {};
+  for (let j = 0; j < 4; j++) {
+    const s = seats[j];
+    if (j !== i && s && s.at && s.at.k === 'pet' && s.at.d === String(i) && bonecos[j]) return bonecos[j].b.pos;
+  }
+  return null;
+}
+// Assentos dos colegas que têm pet.
+const petsDosOutros = () => [0, 1, 2, 3].filter(j => j !== estado.meu && estado.sala.seats[j] && ITEM[estado.sala.seats[j].eq.pet]);
+// Nome do pet de um assento: o que o dono deu ou, sem isso, o do catálogo.
+const nomePet = o => (o && ITEM[o.eq.pet] ? o.pn || ITEM[o.eq.pet].nome : '');
+// Carinho no pet de outra pessoa: qualquer um da mesa pode, todos em volta do bicho.
+function visitarPet(j) {
+  const o = estado.sala.seats[j];
+  if (!o || !ITEM[o.eq.pet] || !permitido()) return;
+  pedido = '';
+  fecharTudo();
+  const a = estado.at;
+  definirAt(a && a.k === 'pet' && a.d === String(j) ? null : { k: 'pet', v: 'carinho', d: String(j), t: agora() });
+}
+function conferirVisitaPet() {
+  const a = estado.at;
+  if (!a || a.k !== 'pet' || !a.d || estado.meu < 0) return;
+  const o = estado.sala.seats[Number(a.d)];
+  if (!o || !ITEM[o.eq.pet]) definirAt(null);
 }
 function abrirMenuPet() {
-  const eq = estado.conta.eq, it = ITEM[eq.pet];
-  if (!it) return;
+  const eq = estado.conta.eq, it = ITEM[eq.pet], outros = petsDosOutros();
+  if (!it && !outros.length) return;
   fecharMenuPasseio();
   fecharMenuDiv();
   menuPet.textContent = '';
-  menuPet.appendChild(el('b', 'menu-titulo', it.nome));
+  // Pets dos colegas: qualquer um da mesa pode fazer carinho.
+  const colegas = () => {
+    if (!outros.length) return;
+    menuPet.appendChild(el(it ? 'span' : 'b', it ? 'menu-rotulo' : 'menu-titulo', 'Pets dos colegas'));
+    for (const j of outros) {
+      const dono = estado.sala.seats[j], a = estado.at;
+      const b = el('button', '', `Fazer carinho em ${nomePet(dono)} · ${dono.nome || 'colega'}`, { 'aria-pressed': String(!!a && a.k === 'pet' && a.d === String(j)) });
+      b.onclick = () => { fecharMenuPet(); visitarPet(j); };
+      menuPet.appendChild(b);
+    }
+  };
+  if (!it) {
+    colegas();
+    menuPet.hidden = false;
+    botoesDoca.pet.setAttribute('aria-expanded', 'true');
+    return;
+  }
+  const meuNome = estado.conta.pets[eq.pet] || '';
+  menuPet.appendChild(el('b', 'menu-titulo', meuNome ? `${meuNome} · ${it.nome.toLowerCase()}` : it.nome));
+  // Nome do pet: aparece para todo mundo da mesa.
+  const fNome = el('form', 'entrada'), iNome = el('input', '', null, { type: 'text', maxlength: '14', placeholder: 'Dê um nome ao seu pet', 'aria-label': 'Nome do pet', autocomplete: 'off' });
+  const bNome = el('button', 'mini', 'Salvar', { type: 'submit' });
+  iNome.value = meuNome;
+  fNome.append(iNome, bNome);
+  fNome.onsubmit = e => {
+    e.preventDefault();
+    const n = iNome.value.trim().slice(0, 14), pet = eq.pet;
+    mutarConta(c => { if (n) c.pets[pet] = n; else delete c.pets[pet]; });
+    publicarAssento(true);
+    toast(n ? `Seu pet agora se chama ${n}.` : 'Seu pet ficou sem nome.');
+    abrirMenuPet();
+  };
+  menuPet.appendChild(fNome);
   const acao = (rotulo, v) => {
-    const b = el('button', '', rotulo, { 'aria-pressed': String(!!estado.at && estado.at.k === 'pet' && estado.at.v === v) });
+    const b = el('button', '', rotulo, { 'aria-pressed': String(!!estado.at && estado.at.k === 'pet' && estado.at.v === v && !estado.at.d) });
     b.onclick = () => { fecharMenuPet(); brincarPet(v); };
     menuPet.appendChild(b);
   };
@@ -1618,6 +1699,7 @@ function abrirMenuPet() {
       menuPet.appendChild(linha);
     }
   }
+  colegas();
   const mais = el('button', 'menu-link', 'Mais brinquedos, comidas e pets no guarda-roupa…');
   mais.onclick = () => { fecharMenuPet(); abaGuarda = 'pets'; pedirJanela('guarda'); };
   menuPet.appendChild(mais);
@@ -1702,7 +1784,7 @@ doca.addEventListener('click', e => {
   else if (acao === 'foto') posarParaFoto();
   else if (acao === 'voz') alternarVoz();
   else if (acao === 'mic') { if (voz) voz.alternarMudo(); }
-  else if (acao === 'div') { if (estado.conta.eq.diversao !== 'celular') usarDiversao(); else if (menuDiv.hidden) abrirMenuDiv(); else fecharMenuDiv(); }
+  else if (acao === 'div') { if (estado.conta.eq.diversao !== 'celular' && diversoesMinhas().length < 2) usarDiversao(); else if (menuDiv.hidden) abrirMenuDiv(); else fecharMenuDiv(); }
   else if (acao === 'pet') { if (menuPet.hidden) abrirMenuPet(); else fecharMenuPet(); }
   else if (acao === 'passear') { if (menuPasseio.hidden) abrirMenuPasseio(); else fecharMenuPasseio(); }
 });
@@ -2839,7 +2921,7 @@ function alvoEm(e) {
   const sentado = estado.meu >= 0, b = meuBoneco();
   const alvos = (sentado ? [] : mesa.alvos).concat(cenario ? cenario.alvos : []);
   if (sentado && b) {
-    if (b.alvoPet) alvos.push(b.alvoPet);
+    for (const o of bonecos) if (o && o.b.alvoPet) alvos.push(o.b.alvoPet);   // o meu pet e os dos outros
     if (b.alvoSnack) alvos.push(b.alvoSnack);
   }
   if (sentado && atracaoAtiva()) alvos.push(atracao.alvo);
@@ -2848,7 +2930,7 @@ function alvoEm(e) {
   const hit = hits.find(h => h.object.userData.pet !== undefined || h.object.userData.snack) || hits[0];
   if (!hit) return null;
   const u = hit.object.userData;
-  if (u.pet !== undefined) return { pet: true };
+  if (u.pet !== undefined) return { pet: u.pet };   // assento do dono
   if (u.snack) return { snack: true };
   if (u.atracao) return { atracao: true };
   if (u.telao) return { telao: true };
@@ -2861,7 +2943,11 @@ function dicaDe(a) {
   if (a.lousa) return 'Quadro branco: desenhar, colar post-its e deixar recados';
   if (estado.meu < 0) return '';
   const eq = estado.conta.eq;
-  if (a.pet) return ITEM[eq.pet] ? 'Brincar com ' + ITEM[eq.pet].nome.toLowerCase() : '';
+  if (a.pet !== undefined) {
+    const dono = estado.sala.seats[a.pet];
+    if (!dono || !ITEM[dono.eq.pet]) return '';
+    return a.pet === estado.meu ? 'Brincar com ' + nomePet(dono) : `Fazer carinho em ${nomePet(dono)}, pet de ${dono.nome || 'colega'}`;
+  }
   if (a.snack) return ITEM[eq.snack] ? (ITEM[eq.snack].cat === 'bebida' ? 'Beber: ' : 'Comer: ') + ITEM[eq.snack].nome.toLowerCase() : '';
   if (a.atracao) return atracaoAtiva() ? ATRACOES[atracao.id].nome : '';
   return a.objeto && cenario.objetos[a.objeto] ? cenario.objetos[a.objeto].nome : '';
@@ -2887,7 +2973,7 @@ canvas.addEventListener('pointerup', e => {
   if (moveu > 6 || !estado.usuario) return;
   const a = alvoEm(e);
   if (!a) return;
-  if (a.pet) { if (permitido()) abrirMenuPet(); return; }
+  if (a.pet !== undefined) { if (a.pet !== estado.meu) visitarPet(a.pet); else if (permitido()) abrirMenuPet(); return; }
   if (a.snack) return void comerSnack();
   if (a.atracao) return void usarAtracao();
   if (a.telao) return void abrirMenuTelao();
@@ -3136,7 +3222,7 @@ async function iniciar() {
   if (new URLSearchParams(location.search).has('local')) {
     estado.backend = criarBackendLocal();
     // Para testar pelo console no modo local.
-    window.pomodoro = { posarParaFoto, quemFotografa, adiantarVariar: ms => { ultimaAcao -= ms; }, removerPessoa, lousa, reagirMsg, lerLivro, comerSnack, mostrarPremio, abrirTarot, consultarTarot, quemLeTarot, telao, humores, reacoes, reagir, definirHumor, passarVideo, pararVideo, verTelao, estado, bonecos, pend, mutar, mutarConta, acoes, tique, calcular, agora, camera, controles, cenario: () => cenario, atracao: () => atracao, etapas, cena, mesa, renderer, usar: usarObjeto, usarDiversao, mudarEq, mudarChar, ITEM, ITENS, musica, volumesMusica, usarAtracao, brincarPet, abrirMenuPet, comerSnack, avancar: s => { for (let i = 0; i < s * 20; i++) simular(0.05); } };
+    window.pomodoro = { visitarPet, posarParaFoto, quemFotografa, adiantarVariar: ms => { ultimaAcao -= ms; }, removerPessoa, lousa, reagirMsg, lerLivro, comerSnack, mostrarPremio, abrirTarot, consultarTarot, quemLeTarot, telao, humores, reacoes, reagir, definirHumor, passarVideo, pararVideo, verTelao, estado, bonecos, pend, mutar, mutarConta, acoes, tique, calcular, agora, camera, controles, cenario: () => cenario, atracao: () => atracao, etapas, cena, mesa, renderer, usar: usarObjeto, usarDiversao, mudarEq, mudarChar, ITEM, ITENS, musica, volumesMusica, usarAtracao, brincarPet, abrirMenuPet, comerSnack, avancar: s => { for (let i = 0; i < s * 20; i++) simular(0.05); } };
   } else {
     try {
       estado.backend = await criarBackendFirebase();
