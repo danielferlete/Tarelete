@@ -354,6 +354,17 @@ function mao(m) {   // mão aberta: palma para +z, dedos para cima, polegar para
   return g;
 }
 const MODELOS = {
+  // Tarefa concluída: disco verde com o check branco (não aparece no menu de reações).
+  feito() {
+    const g = new THREE.Group(), branco = M('#ffffff', { roughness: 0.4, emissive: '#ffffff', emissiveIntensity: 0.25 });
+    const disco = malha(cil(1, 1, 0.22, 36), M('#22b866', { roughness: 0.35, emissive: '#0c7a3d', emissiveIntensity: 0.45 }));
+    disco.rotation.x = Math.PI / 2;
+    const curto = malha(caixa(0.52, 0.2, 0.12), branco, -0.34, -0.14, 0.14), longo = malha(caixa(1.02, 0.2, 0.12), branco, 0.16, 0.06, 0.14);
+    curto.rotation.z = -Math.PI / 4;
+    longo.rotation.z = Math.PI / 4;
+    g.add(disco, curto, longo);
+    return emGrupo(g);
+  },
   palmas() {
     const g = new THREE.Group(), m = M(AMARELO, { roughness: 0.5 });
     for (const s of [-1, 1]) {
@@ -515,6 +526,11 @@ export function criarReacoes(pai) {
         });
       }
     },
+    // Um só, grande e firme, subindo devagar (o check de tarefa concluída).
+    soltarUm(id, origem) {
+      if (!tem(MODELOS, id) || vivos.length > 60) return;
+      vivos.push({ id, o: null, espera: 0, t: 0, x: origem.x, y: origem.y + 0.42, z: origem.z, dx: 0, dz: 0, fase: 0, tam: 0.17, vy: 0.14, firme: true });
+    },
     atualizar(dt, camera) {
       for (let i = vivos.length - 1; i >= 0; i--) {
         const p = vivos[i];
@@ -529,9 +545,9 @@ export function criarReacoes(pai) {
         const k = p.t / VIDA;
         if (k >= 1) { pai.remove(p.o); vivos.splice(i, 1); continue; }
         const entra = Math.min(1, p.t / 0.25), pulo = 1 + 0.35 * Math.sin(entra * Math.PI), sai = k > 0.75 ? 1 - (k - 0.75) / 0.25 : 1;
-        p.o.position.set(p.x + p.dx * k + Math.sin(p.t * 3 + p.fase) * 0.05, p.y + p.vy * p.t, p.z + p.dz * k);
+        p.o.position.set(p.x + p.dx * k + (p.firme ? 0 : Math.sin(p.t * 3 + p.fase) * 0.05), p.y + p.vy * p.t, p.z + p.dz * k);
         p.o.lookAt(camera.position);
-        p.o.rotateZ(Math.sin(p.t * 4 + p.fase) * 0.25);
+        if (!p.firme) p.o.rotateZ(Math.sin(p.t * 4 + p.fase) * 0.25);
         p.o.scale.setScalar(p.tam * entra * pulo * sai + 0.0001);
         if (p.maoE) {   // palmas: as mãos batem
           const a = Math.abs(Math.sin(p.t * 9 + p.fase)) * 0.22;

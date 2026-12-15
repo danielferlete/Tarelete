@@ -12,6 +12,7 @@ const SERVIDORES = [{ urls: ['stun:stun.l.google.com:19302', 'stun:stun1.l.googl
 const TENTATIVAS = 3;
 const ESPERA_LIGACAO = 20000;
 const VELHO = 12 * 3600000;
+const TOLERANCIA = 6000;
 
 const normalizar = bruto => {
   const d = bruto && typeof bruto === 'object' ? bruto : {};
@@ -120,7 +121,7 @@ export function criarVoz({ backend, meuUid, valido, aoMudar, aoAvisar, falso = f
   }
   function novoPar(u, s, n, tent) {
     const pc = new RTCPeerConnection({ iceServers: SERVIDORES });
-    const par = { uid: u, s, n, tent, pc, estado: 'ligando', falando: false, respondido: false, morto: false, audio: null, medidor: null, relogio: 0 };
+    const par = { uid: u, s, n, tent, pc, estado: 'ligando', falando: false, respondido: false, morto: false, sumiu: 0, audio: null, medidor: null, relogio: 0 };
     pares.set(u, par);
     fluxo.getTracks().forEach(tr => pc.addTrack(tr, fluxo));
     pc.ontrack = e => {
@@ -154,7 +155,8 @@ export function criarVoz({ backend, meuUid, valido, aoMudar, aoAvisar, falso = f
     } else if (par.estado !== 'falhou') {
       clearTimeout(par.relogio);
       par.estado = 'falhou';
-      if (ofertante) aoAvisar('rede');
+      // Só avisa de rede bloqueada se a pessoa chegou a responder (senão ela só fechou a aba).
+      if (ofertante && par.respondido) aoAvisar('rede');
     }
     mudou();
   }
@@ -199,8 +201,15 @@ export function criarVoz({ backend, meuUid, valido, aoMudar, aoAvisar, falso = f
       gravar(x => { x.p[eu] = { s: sessao, t: backend.agora() }; }).then(() => { marcando = false; });
     }
     const vivos = Object.keys(d.p).filter(u => u !== eu && valido(u));
+    // Quem saiu da voz (ou voltou com outra sessão) perde a ligação. Um sumiço rápido não derruba:
+    // só fecha depois de alguns segundos sem a pessoa.
+    const t = Date.now();
     for (const par of [...pares.values()]) {
-      if (!vivos.includes(par.uid) || d.p[par.uid].s !== par.s) fecharPar(par);
+      const esta = vivos.includes(par.uid);
+      if (esta && d.p[par.uid].s !== par.s) { fecharPar(par); continue; }
+      if (esta) { par.sumiu = 0; continue; }
+      if (!par.sumiu) { par.sumiu = t; setTimeout(conferir, TOLERANCIA + 200); }
+      else if (t - par.sumiu >= TOLERANCIA) fecharPar(par);
     }
     if (!d.p[eu] || d.p[eu].s !== sessao) return void mudou();
     for (const u of vivos) {
@@ -222,7 +231,7 @@ export function criarVoz({ backend, meuUid, valido, aoMudar, aoAvisar, falso = f
   }
 
   // Sobrou uma presença minha de outra vez (aba fechada no meio da voz): apaga.
-  let limpando = false;
+  let limpando = false, visto = false;
   function limparOrfa() {
     const eu = meuUid();
     if (!eu || !doc.p[eu] || ativo || entrando || limpando) return;
@@ -250,8 +259,8 @@ export function criarVoz({ backend, meuUid, valido, aoMudar, aoAvisar, falso = f
       if (id === salaId) return;
       if (ativo || entrando) this.sair();
       if (cancelar) cancelar();
-      salaId = id; doc = normalizar(null);
-      cancelar = id ? backend.assinar(idDoc(), bruto => { doc = normalizar(bruto); if (ativo) conferir(); else { limparOrfa(); mudou(); } }, e => console.warn('voz: sem acesso', e)) : null;
+      salaId = id; doc = normalizar(null); visto = false;
+      cancelar = id ? backend.assinar(idDoc(), bruto => { doc = normalizar(bruto); const primeiro = !visto; visto = true; if (ativo) conferir(); else { if (primeiro) limparOrfa(); mudou(); } }, e => console.warn('voz: sem acesso', e)) : null;
       mudou();
     },
     // Liga o microfone e entra na voz. Devolve '' se deu certo, ou o motivo da falha.

@@ -5,20 +5,20 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import {
   criarPersonagem, normalizarChar, charAleatorio, PRESETS,
   PELES, CORES_CABELO, CORES_ROUPA, CORES_CALCA, CORES_OLHOS, CABELOS, OLHOS, BARBAS, MAQUIAGENS, MARCAS
-} from './personagem.js?v=11';
-import { criarMesa, CENARIOS, CORES_ASSENTO } from './cenarios.js?v=11';
-import { criarBoneco } from './boneco.js?v=11';
-import { criarEmotes, criarPet, criarItem, miniatura, fotoChar, fotoDe, fotoNaFila, descartarObjeto } from './itens3d.js?v=11';
+} from './personagem.js?v=13';
+import { criarMesa, CENARIOS, CORES_ASSENTO } from './cenarios.js?v=13';
+import { criarBoneco } from './boneco.js?v=13';
+import { criarEmotes, criarPet, criarItem, miniatura, fotoChar, fotoDe, fotoNaFila, descartarObjeto } from './itens3d.js?v=13';
 import {
   ITENS, ITEM, LIVROS, LIVRO, MS_POR_MOEDA, MS_LIVRO, CATEGORIAS_SNACK, EFEITOS,
   EQ_PADRAO, TOTAL_RECOMPENSAS, doSlot, normalizarEq, possui, precoDe, raridade
-} from './catalogo.js?v=11';
-import { ATRACOES, atracaoDaVez, criarAtracao } from './atracoes.js?v=11';
-import { criarMusica } from './musica.js?v=11';
-import { criarTelao, lerLink } from './telao.js?v=11';
-import { HUMORES, HUMOR, REACOES, REACAO, criarEmoji, criarReacao, criarHumores, criarReacoes, PREMIO } from './emojis.js?v=11';
-import { criarBackendFirebase, criarBackendLocal } from './sync.js?v=11';
-import { criarVoz } from './voz.js?v=11';
+} from './catalogo.js?v=13';
+import { ATRACOES, atracaoDaVez, criarAtracao } from './atracoes.js?v=13';
+import { criarMusica } from './musica.js?v=13';
+import { criarTelao, lerLink } from './telao.js?v=13';
+import { HUMORES, HUMOR, REACOES, REACAO, criarEmoji, criarReacao, criarHumores, criarReacoes, PREMIO } from './emojis.js?v=13';
+import { criarBackendFirebase, criarBackendLocal } from './sync.js?v=13';
+import { criarVoz } from './voz.js?v=13';
 
 const $ = s => document.querySelector(s);
 const LS = {
@@ -43,7 +43,7 @@ const lim = (v, a, b, padrao) => { v = Math.round(Number(v)); return Number.isFi
 const clonar = o => JSON.parse(JSON.stringify(o));
 const idCurto = () => Math.random().toString(36).slice(2, 10);
 const humorValido = h => (typeof h === 'string' && Object.hasOwn(HUMOR, h) ? h : '');
-const normalizarRe = r => (r && typeof r === 'object' && typeof r.k === 'string' && Object.hasOwn(REACAO, r.k) && Number(r.t) > 0 ? { k: r.k, t: Number(r.t) } : null);
+const normalizarRe = r => (r && typeof r === 'object' && typeof r.k === 'string' && (Object.hasOwn(REACAO, r.k) || r.k === 'feito') && Number(r.t) > 0 ? { k: r.k, t: Number(r.t) } : null);
 // Vídeo do telão: código do YouTube, quando começou (relógio da sala), de que segundo partiu e quem pôs.
 function normalizarVideo(v) {
   if (!v || typeof v !== 'object' || !/^[\w-]{11}$/.test(String(v.id || ''))) return null;
@@ -202,7 +202,9 @@ function salaNova() {
 const AT_K = /^[a-z]{1,20}$/, AT_V = /^[a-z0-9]{0,20}$/;
 function normalizarAt(a) {
   if (!a || typeof a !== 'object' || typeof a.k !== 'string' || !AT_K.test(a.k)) return null;
-  return { k: a.k, v: typeof a.v === 'string' && AT_V.test(a.v) ? a.v : '', t: Number(a.t) || 0 };
+  const at = { k: a.k, v: typeof a.v === 'string' && AT_V.test(a.v) ? a.v : '', t: Number(a.t) || 0 };
+  if (typeof a.s === 'string' && /^[0-3]$/.test(a.s)) at.s = a.s;   // atividade de mesa feita no sofá: em qual lugar
+  return at;
 }
 const normalizarEf = e => (e && (e.t === 'acelerado' || e.t === 'zen') ? { t: e.t, a: e.a === true } : null);
 function normalizarSala(b) {
@@ -445,7 +447,7 @@ function sincronizarBoneco(i, o) {
   }
   if (!atual) {
     const b = criarBoneco({
-      pai: cena, mesa, assento: i, emotes, cenario: () => cenario, atracao: () => (atracaoAtiva() ? atracao : null), char: o.char, eq: o.eq,
+      pai: cena, mesa, assento: i, emotes, vez: () => vezNoObjeto(i), cenario: () => cenario, atracao: () => (atracaoAtiva() ? atracao : null), char: o.char, eq: o.eq,
       aoChegar: onde => { if (o.uid === uid()) aoChegar(onde); },
       aoComer: id => { if (o.uid === uid()) aoComer(id); }
     });
@@ -453,6 +455,27 @@ function sincronizarBoneco(i, o) {
   }
   atual.b.definir({ char: o.char, eq: o.eq, at: o.at, efeito: o.ef ? o.ef.t : '' });
   mesa.ocupar(i, true);
+}
+
+// Quatro lugares em cada objeto do cenário: quem chega primeiro fica no ponto principal e os
+// outros pegam, na ordem de chegada, o primeiro lugar vago. O lugar não muda enquanto a ação durar.
+const vezes = new Map();   // assento → { k, t, n }
+function vezNoObjeto(i) {
+  const seats = estado.sala ? estado.sala.seats : {}, eu = seats[i];
+  if (!eu || !eu.at) return 0;
+  const k = eu.at.k;
+  const mesmos = [0, 1, 2, 3].filter(j => seats[j] && seats[j].at && seats[j].at.k === k).sort((a, b) => (seats[a].at.t - seats[b].at.t) || a - b);
+  const usadas = new Set();
+  for (const j of mesmos) { const r = vezes.get(j); if (r && r.k === k && r.t === seats[j].at.t) usadas.add(r.n); }
+  for (const j of mesmos) {
+    const r = vezes.get(j);
+    if (r && r.k === k && r.t === seats[j].at.t) continue;
+    let n = 0;
+    while (usadas.has(n) && n < 3) n++;
+    usadas.add(n);
+    vezes.set(j, { k, t: seats[j].at.t, n });
+  }
+  return vezes.get(i).n;
 }
 
 const rotulos = [], baloes = [];
@@ -679,7 +702,14 @@ function publicarAssento(jaVai) {
   clearTimeout(assentoTimer);
   if (jaVai) enviar(); else assentoTimer = setTimeout(enviar, 350);
 }
+// Atividades de mesa que também valem sentado no sofá do cantinho.
+const ehDeMesa = at => !!at && (at.k === 'ler' || at.k === 'comer' || at.k === 'tarot' || (at.k === 'div' && !!ITEM[estado.conta.eq.diversao] && !!ITEM[estado.conta.eq.diversao].naMesa));
+// Em qual lugar do cantinho estou sentado ('' = não estou lá).
+const minhaVaga = () => { const a = estado.at; return !a ? '' : a.k === 'descanso' ? a.v : a.s || ''; };
 function definirAt(at) {
+  // Quem está no sofá e começa a ler, lanchar ou abrir o tarot continua no sofá.
+  const vaga = minhaVaga();
+  if (at && vaga && !at.s && ehDeMesa(at) && cenario && cenario.descanso) at.s = vaga;
   estado.at = at;
   publicarAssento(true);
   renderDoca();
@@ -813,7 +843,7 @@ function renderSala() {
     humores.definir(i, o ? o.hu : '');
     if (o && o.re && o.re.t > (reVisto.get(o.uid) || 0)) {
       reVisto.set(o.uid, o.re.t);
-      if (jaEstava && t - o.re.t < 8000) reacoes.soltar(o.re.k, bonecos[i].b.topo(vProj));
+      if (jaEstava && t - o.re.t < 8000) { if (o.re.k === 'feito') reacoes.soltarUm('feito', bonecos[i].b.topo(vProj)); else reacoes.soltar(o.re.k, bonecos[i].b.topo(vProj)); }
     }
     const chip = chips[i];
     chip.dataset.estado = !o ? 'livre' : sou ? 'meu' : 'outro';
@@ -881,7 +911,7 @@ function creditar(s, c, t) {
 // A leitura só anda com a pausa correndo: parado, em foco, em espera ou com a sessão concluída, não conta.
 function contarLeitura(c, t) {
   const at = estado.at, b = meuBoneco();
-  if (!at || at.k !== 'ler' || !LIVRO[at.v] || c.fase !== 'pausa' || c.pausado || !b || b.onde !== 'assento' || !tUltimoTique) return;
+  if (!at || at.k !== 'ler' || !LIVRO[at.v] || c.fase !== 'pausa' || c.pausado || !b || (b.onde !== 'assento' && b.onde !== 'descanso') || !tUltimoTique) return;
   const antes = lidoMs(at.v);
   if (antes >= MS_LIVRO) return;
   pend.livros[at.v] = (pend.livros[at.v] || 0) + Math.max(0, Math.min(t - tUltimoTique, 60000));
@@ -1197,7 +1227,7 @@ function renderDoca() {
   botoesDoca.div.setAttribute('aria-pressed', String(!!at && at.k === 'div'));
   botoesDoca.pet.setAttribute('aria-pressed', String(!!at && at.k === 'pet'));
   if (ITEM[eq.diversao]) botoesDoca.div.title = (botoesDoca.div.title ? botoesDoca.div.title + ' · ' : '') + ITEM[eq.diversao].nome;
-  botoesDoca.voltar.hidden = !(sentado && at && !['ler', 'comer'].includes(at.k));
+  botoesDoca.voltar.hidden = !(sentado && at && (!!at.s || !['ler', 'comer'].includes(at.k)));
   // Alguém abriu o tarot na mesa: quem está na pausa pode pedir uma consulta.
   const cartomante = sentado && livre ? quemLeTarot() : -1;
   botoesDoca.tarot.hidden = cartomante < 0;
@@ -1212,7 +1242,7 @@ function renderDoca() {
   renderMenuTelao();
 }
 // ── Voz nos intervalos (áudio direto entre os navegadores; ver voz.js)
-let voz = null, querVoz = false;
+let voz = null, querVoz = false, semAssento = 0;
 const MSG_VOZ = {
   suporte: 'Este navegador não tem chamada de voz.',
   permissao: 'Libere o microfone para este site no navegador e tente de novo.',
@@ -1224,7 +1254,7 @@ const noAssento = u => { for (let i = 0; i < 4; i++) { const o = estado.sala && 
 let avisoRede = 0;
 function iniciarVoz(falso) {
   voz = criarVoz({
-    backend: estado.backend, meuUid: uid, valido: u => !!noAssento(u), aoMudar: renderVoz, falso,
+    backend: estado.backend, meuUid: uid, valido: u => !!vivo(noAssento(u), agora()), aoMudar: renderVoz, falso,
     aoAvisar: () => {
       if (Date.now() - avisoRede < 60000) return;
       avisoRede = Date.now();
@@ -1247,11 +1277,16 @@ function alternarVoz() {
 // A voz só fica aberta com a pessoa sentada e fora do foco; no intervalo seguinte ela volta sozinha.
 function conferirVoz() {
   if (!voz) return;
-  const pode = estado.meu >= 0 && podeBrincar();
+  // O foco fecha a voz na hora. Já o assento pode "piscar" numa oscilação da rede: só fecha se
+  // a pessoa continuar sem assento por alguns segundos (levantar da mesa fecha direto).
+  const sentado = estado.meu >= 0 || estado.quero >= 0;
+  if (sentado) semAssento = 0;
+  else if (!semAssento) { semAssento = Date.now(); setTimeout(conferirVoz, 6200); }
+  const pode = podeBrincar() && (sentado || Date.now() - semAssento < 6000);
   if (!pode && (voz.ativo || voz.entrando)) {
     voz.sair();
-    if (estado.meu >= 0) toast('Foco: a voz fechou e volta no intervalo.');
-  } else if (pode && querVoz && !voz.ativo && !voz.entrando) ligarVoz(true);
+    if (sentado) toast('Foco: a voz fechou e volta no intervalo.');
+  } else if (pode && sentado && querVoz && !voz.ativo && !voz.entrando) ligarVoz(true);
   else voz.conferir();
   renderVoz();
 }
@@ -1339,9 +1374,11 @@ function vagaLivre() {
     const o = estado.sala.seats[i];
     if (!o || i === estado.meu || !o.at) continue;
     const emPe = o.at.k === 'div' && ITEM[o.eq.diversao] && ITEM[o.eq.diversao].emPe;
-    if (o.at.k === 'descanso' || (o.at.k === 'div' && !emPe)) ocupadas.add(o.at.v);
+    if (o.at.s) ocupadas.add(o.at.s);
+    else if (o.at.k === 'descanso' || (o.at.k === 'div' && !emPe)) ocupadas.add(o.at.v);
   }
   const at = estado.at;
+  if (at && at.s && !ocupadas.has(at.s)) return at.s;
   if (at && (at.k === 'descanso' || at.k === 'div') && /^[0-3]$/.test(at.v) && !ocupadas.has(at.v)) return at.v;   // já estou sentado lá
   const vagas = ['0', '1', '2', '3'].filter(v => !ocupadas.has(v));
   return vagas.length ? vagas[Math.floor(Math.random() * vagas.length)] : String(Math.max(0, estado.meu));
@@ -1358,7 +1395,7 @@ function usarObjeto(id) {
 function usarDiversao(modo = '') {
   pedido = '';
   const at = estado.at, fone = modo === 'm' && estado.conta.eq.diversao === 'celular';
-  if (at && at.k === 'div' && (at.v === 'm') === fone) return void definirAt(null);
+  if (at && at.k === 'div' && (at.v === 'm') === fone) return void fimDaAtividade();
   const it = ITEM[estado.conta.eq.diversao], naMesa = !!it && !!it.naMesa;
   definirAt({ k: 'div', v: fone ? 'm' : naMesa ? '' : vagaLivre(), t: agora() });
   if (it && it.id === 'tarot') return void abrirTarot('');
@@ -1467,9 +1504,14 @@ function aoComer(id) {
     toast(`${it.nome}: ${EFEITOS[it.efeito].toLowerCase()} no próximo pomodoro.`);
   }
   mutarConta(c => { if (c.eq.snack === id) c.eq.snack = ''; });
-  definirAt(null);
+  fimDaAtividade();
 }
 
+// Acabou a atividade de mesa: quem estava no sofá continua sentado lá.
+function fimDaAtividade() {
+  const s = estado.at && estado.at.s;
+  definirAt(s && podeBrincar() ? { k: 'descanso', v: s, t: agora() } : null);
+}
 function encerrarAtividades() {
   pedido = '';
   fecharTudo();
@@ -1507,7 +1549,12 @@ doca.addEventListener('click', e => {
     if (estado.meu < 0) return void toast('Sente à mesa para reagir.');
     return void (menuReagir.hidden ? abrirMenuReagir() : fecharMenuReagir());
   }
-  if (acao === 'voltar') { pedido = ''; return void definirAt(null); }
+  if (acao === 'voltar') {
+    pedido = '';
+    const a = estado.at;
+    if (a && a.s) { estado.at = null; return void definirAt({ k: a.k, v: a.v, t: a.t }); }   // continua lendo/lanchando, agora na mesa
+    return void definirAt(null);
+  }
   if (acao === 'guarda') { if (permitido(false)) pedirJanela('guarda'); return; }
   if (!permitido()) return;
   if (acao === 'geladeira') pedirJanela('geladeira');
@@ -1937,7 +1984,7 @@ let livroVisto = '';
 function lerLivro(id) {
   modalLeitor.hidden = true;
   pedido = '';
-  definirAt(id ? { k: 'ler', v: id, t: agora() } : null);
+  if (id) definirAt({ k: 'ler', v: id, t: agora() }); else fimDaAtividade();
 }
 function renderLeitor() {
   if (modalLeitor.hidden || !estado.conta) return;
@@ -2053,6 +2100,8 @@ function renderTarefas() {
     cx.checked = t.ok;
     cx.onchange = () => {
       if (cx.checked && !t.p) toast(`Tarefa concluída: +${BONUS_TAREFA} moedas!`);
+      // Todo mundo vê um check subir em cima de quem concluiu.
+      if (cx.checked && estado.meu >= 0) { estado.re = { k: 'feito', t: agora() }; publicarAssento(true); }
       mutarConta(k => {
         const a = k.tarefas.find(x => x.id === t.id);
         if (!a) return;
@@ -2456,7 +2505,7 @@ function abrirTarot(cartomante) {
 }
 function fecharTarot() {
   modalTarot.hidden = true;
-  if (estado.at && estado.at.k === 'tarot') definirAt(null);   // a consulta acaba; quem abriu o baralho continua com ele na mesa
+  if (estado.at && estado.at.k === 'tarot') fimDaAtividade();   // a consulta acaba; quem abriu o baralho continua com ele na mesa
 }
 function consultarTarot() {
   const i = quemLeTarot();
@@ -2818,7 +2867,7 @@ async function iniciar() {
   if (new URLSearchParams(location.search).has('local')) {
     estado.backend = criarBackendLocal();
     // Para testar pelo console no modo local.
-    window.pomodoro = { mostrarPremio, abrirTarot, consultarTarot, quemLeTarot, telao, humores, reacoes, reagir, definirHumor, passarVideo, pararVideo, verTelao, estado, bonecos, pend, mutar, mutarConta, acoes, tique, calcular, agora, camera, controles, cenario: () => cenario, atracao: () => atracao, etapas, cena, mesa, renderer, usar: usarObjeto, usarDiversao, mudarEq, mudarChar, ITEM, ITENS, musica, volumesMusica, usarAtracao, brincarPet, abrirMenuPet, comerSnack, avancar: s => { for (let i = 0; i < s * 20; i++) simular(0.05); } };
+    window.pomodoro = { lerLivro, comerSnack, mostrarPremio, abrirTarot, consultarTarot, quemLeTarot, telao, humores, reacoes, reagir, definirHumor, passarVideo, pararVideo, verTelao, estado, bonecos, pend, mutar, mutarConta, acoes, tique, calcular, agora, camera, controles, cenario: () => cenario, atracao: () => atracao, etapas, cena, mesa, renderer, usar: usarObjeto, usarDiversao, mudarEq, mudarChar, ITEM, ITENS, musica, volumesMusica, usarAtracao, brincarPet, abrirMenuPet, comerSnack, avancar: s => { for (let i = 0; i < s * 20; i++) simular(0.05); } };
   } else {
     try {
       estado.backend = await criarBackendFirebase();

@@ -2,9 +2,9 @@
 // busca o snack na geladeira e come quando clicam nele, marca o quadro de pomodoros, descansa
 // no cantinho, brinca com o pet e participa da atração do intervalo longo.
 import * as THREE from 'three';
-import { criarPersonagem } from './personagem.js?v=11';
-import { criarItem, criarPet, criarLivro, criarProp, criarTarot, descartarObjeto } from './itens3d.js?v=11';
-import { ITEM, LIVRO, normalizarEq } from './catalogo.js?v=11';
+import { criarPersonagem } from './personagem.js?v=13';
+import { criarItem, criarPet, criarLivro, criarProp, criarTarot, descartarObjeto } from './itens3d.js?v=13';
+import { ITEM, LIVRO, normalizarEq } from './catalogo.js?v=13';
 
 const ANEL = 2.05;    // raio do caminho em volta da mesa
 const OBST = 1.9;     // mesa + cadeiras: ninguém atravessa
@@ -101,12 +101,19 @@ export function criarBoneco(o) {
   // Em qual dos quatro lugares do cantinho sentar: quem escolhe é quem clicou (at.v).
   const vaga = () => { const n = at ? parseInt(at.v, 10) : NaN; return n >= 0 && n < 4 ? n : o.assento; };
 
+  // Sentado no cantinho com uma atividade de mesa (ler, lanche, tarot): at.s diz em qual lugar.
+  const noSofa = () => (at && /^[0-3]$/.test(at.s || '') && o.cenario().descanso ? 'descanso' + at.s : 'assento');
+  const sentadoAqui = () => !!aqui && (aqui.id === 'assento' || (aqui.ref === 'descanso' && aqui.base === 'sentado'));
+  // Quatro lugares em cada objeto: o primeiro que chega fica no ponto de sempre, os outros ao lado e atrás.
+  const AO_REDOR = [[0, 0], [0.82, 0.16], [-0.82, 0.16], [0, 0.86]];
+
   function lugar(id) {
     if (id === 'assento') return { id, pos: SENTADO, rot: a.rot, base: 'sentado', hip: 0.58, chegada: 'lado', elev: 0 };
     const c = o.cenario();
     if (id === 'quadro') {
       const q = c.quadro.grupo, r = q.rotation.y;
-      return { id, pos: [q.position.x + Math.sin(r) * 0.6, q.position.z + Math.cos(r) * 0.6], rot: r + Math.PI, base: 'pe', gesto: 'escrever', elev: 0 };
+      const lado = (o.assento - 1.5) * 0.3;   // cada assento escreve num pedaço do quadro
+      return { id, pos: [q.position.x + Math.sin(r) * 0.6 + Math.cos(r) * lado, q.position.z + Math.cos(r) * 0.6 - Math.sin(r) * lado], rot: r + Math.PI, base: 'pe', gesto: 'escrever', elev: 0 };
     }
     if (id.startsWith('descanso') && c.descanso) {
       if (id === 'descansoPe') {
@@ -139,6 +146,20 @@ export function criarBoneco(o) {
     const r = d.olhar ? Math.atan2(d.olhar[0] - d.pos[0], d.olhar[1] - d.pos[1]) : d.rot || 0;
     const senta = d.base === 'sentado' || d.base === 'chao';
     const chegada = d.chegada || (senta ? [d.pos[0] + Math.sin(r) * 0.55, d.pos[1] + Math.cos(r) * 0.55] : null);
+    const vez = o.vez ? o.vez() : 0;
+    if (vez > 0) {
+      // O lugar principal está ocupado. De pé ou de joelhos: ao lado, olhando para o mesmo ponto.
+      // Móvel de sentar (rede, jipe, tronco): os outros ficam em pé em volta, de frente para ele.
+      const [dl, dt] = AO_REDOR[vez % 4];
+      if (senta) {
+        const c0 = chegada, f = Math.atan2(d.pos[0] - c0[0], d.pos[1] - c0[1]);
+        const pos = [c0[0] + Math.cos(f) * dl - Math.sin(f) * (dt + 0.1), c0[1] - Math.sin(f) * dl - Math.cos(f) * (dt + 0.1)];
+        return { id, pos, rot: Math.atan2(d.pos[0] - pos[0], d.pos[1] - pos[1]), base: 'pe', gesto: 'emPe', elev: 0 };
+      }
+      const pos = [d.pos[0] + Math.cos(r) * dl - Math.sin(r) * dt, d.pos[1] - Math.sin(r) * dl - Math.cos(r) * dt];
+      const r2 = d.olhar ? Math.atan2(d.olhar[0] - pos[0], d.olhar[1] - pos[1]) : r;
+      return { id, pos, rot: r2, base: d.base || 'pe', hip: d.hip, gesto: d.gesto, chegada: null, elev: 0, emote: d.emote, prop: d.prop };
+    }
     return { id, pos: d.pos, rot: r, base: d.base || 'pe', hip: d.hip, gesto: d.gesto, chegada, elev: d.elev || 0, emote: d.emote, prop: d.prop };
   }
   aqui = lugar('assento');
@@ -151,7 +172,7 @@ export function criarBoneco(o) {
     const c = o.cenario();
     switch (at.k) {
       case 'geladeira': return (at.v && pegou === chaveAt()) || !c.objetos.geladeira ? 'assento' : 'geladeira';
-      case 'div': return !c.descanso || ITEM[divId()].naMesa ? 'assento' : ITEM[divId()].emPe || comFone() ? 'descansoPe' : 'descanso' + vaga();
+      case 'div': return ITEM[divId()].naMesa ? noSofa() : !c.descanso ? 'assento' : ITEM[divId()].emPe || comFone() ? 'descansoPe' : 'descanso' + vaga();
       case 'descanso': return c.descanso ? 'descanso' + vaga() : 'assento';
       case 'atracao': { const atr = o.atracao && o.atracao(); return atr && atr.id === at.v ? 'atracao' : 'assento'; }
       case 'pet':
@@ -159,8 +180,8 @@ export function criarBoneco(o) {
         if (at.v === 'correr') return 'petcorrer';
         if (!petNoChao()) return 'petcarinho';
         return at.v === 'comer' ? 'petcomer' : at.v === 'buscar' ? 'petbuscar' : 'petcarinho';
-      case 'ler': case 'comer': return 'assento';
-      default: return c.objetos[at.k] ? at.k : 'assento';
+      case 'ler': case 'comer': return noSofa();
+      default: return c.objetos[at.k] ? at.k : noSofa();
     }
   }
 
@@ -263,7 +284,15 @@ export function criarBoneco(o) {
   }
   function gestoAqui() {
     if (aqui.id === 'assento') return gestoSentado();
-    if (aqui.ref === 'descanso') return at && at.k === 'div' ? (comFone() ? 'dancar' : divId()) : aqui.gesto;
+    if (aqui.ref === 'descanso') {
+      // No sofá também dá para ler, lanchar e abrir o tarot.
+      if (aqui.base === 'sentado') {
+        if (divNaMesa()) return 'folhear';
+        if (at && at.k === 'ler' && LIVRO[at.v]) return 'ler';
+        if (comendo()) return 'comer';
+      }
+      return at && at.k === 'div' ? (comFone() ? 'dancar' : divId()) : aqui.gesto;
+    }
     if (aqui.id === 'petbuscar') return !busca || busca.fase === 'arma' || busca.fase === 'voo' ? 'arremessar' : 'chamar';
     return aqui.gesto;
   }
@@ -390,7 +419,7 @@ export function criarBoneco(o) {
           if (!tarefa.feito && tarefa.t > 1.5) { tarefa.feito = true; tarefa.cb(); o.emotes.soltar('✓', cabecaNoMundo(V), '#7ef0a0', 0.26); }
           if (tarefa.t > 2.5) tarefa = null;
         }
-        if (aqui.id === 'assento' && comendo()) {
+        if (sentadoAqui() && comendo()) {
           tComer += dt;
           if (tComer >= MORDIDA * MORDIDAS) { comido = chaveAt(); o.emotes.soltar('♥', cabecaNoMundo(V, 0.3), '#ff8fab', 0.2); if (o.aoComer) o.aoComer(at.v); }
         }
@@ -440,7 +469,7 @@ export function criarBoneco(o) {
       st.hip = aqui.hip;
       st.gesto = gestoAqui();
       st.dormindo = st.gesto === 'dormir';
-      if (st.gesto === 'comer' && aqui.id === 'assento') st.desde = tComer;
+      if (st.gesto === 'comer' && sentadoAqui()) st.desde = tComer;
       if (st.gesto === 'arremessar') st.lance = lance();
       if (aqui.sinc) { const atr = o.atracao && o.atracao(); if (atr) st.sinc = atr.tempo; }
     }
@@ -455,7 +484,7 @@ export function criarBoneco(o) {
     let chave = '';
     if (estado === 'lugar') {
       if (aqui.id === 'assento') { if (st.gesto === 'ler') chave = 'livro:' + at.v; }
-      else if (aqui.ref === 'descanso') { if (at && at.k === 'div') chave = comFone() ? 'prop:fone' : 'item:' + divId(); }
+      else if (aqui.ref === 'descanso') { if (st.gesto === 'ler') chave = 'livro:' + at.v; else if (at && at.k === 'div') chave = comFone() ? 'prop:fone' : 'item:' + divId(); }
       else if (aqui.prop) chave = 'prop:' + aqui.prop;
     }
     if (chave !== chaveMao) segurar(chave);
@@ -468,8 +497,9 @@ export function criarBoneco(o) {
     // Só é comido quando clicam nele; a cada mordida fica menor.
     const sn = mesa.snack;
     if (sn) {
-      const mordendo = estado === 'lugar' && st.gesto === 'comer' && aqui.id === 'assento';
-      const mordida = mordendo && pers.gole > 0.3;
+      const mordendo = estado === 'lugar' && st.gesto === 'comer' && sentadoAqui();
+      // No sofá não tem mesa para apoiar: o lanche fica na mão do começo ao fim.
+      const mordida = mordendo && (pers.gole > 0.3 || aqui.id !== 'assento');
       const u = sn.userData;
       if (u.escala0 === undefined) u.escala0 = sn.scale.x;
       const dadas = at && at.k === 'comer' ? Math.min(MORDIDAS, Math.floor((tComer + 0.9) / MORDIDA)) : 0;
@@ -482,7 +512,7 @@ export function criarBoneco(o) {
         sn.position.set(0, pai === a.ancoraSnack ? 0 : -0.05, pai === a.ancoraSnack ? 0 : 0.03);
         sn.quaternion.identity();
       }
-      if (pai !== a.ancoraSnack) firmar(sn, mordida ? -0.5 * pers.gole : 0);
+      if (pai !== a.ancoraSnack) firmar(sn, mordendo ? -0.5 * pers.gole : 0);
       if (u.animar) u.animar(t);
     }
     // Tarot: a tiragem fica aberta na mesa enquanto a pessoa estiver com ela.
