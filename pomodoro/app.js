@@ -1,36 +1,164 @@
-// Pomodoro em grupo: liga a cena 3D, o timer compartilhado, os assentos e o editor de personagem.
+// Pomodoro em grupo: cena 3D, timer compartilhado, conta com moedas e itens,
+// atividades do intervalo (guarda-roupa, geladeira, leitor, cenário), tarefas e chat.
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import {
   criarPersonagem, normalizarChar, charAleatorio, PRESETS,
-  PELES, CORES_CABELO, CORES_ROUPA, CORES_CALCA, CABELOS, ACESSORIOS
-} from './personagem.js';
-import { criarMesa, CENARIOS, CORES_ASSENTO } from './cenarios.js';
-import { criarBackendFirebase, criarBackendLocal } from './sync.js';
+  PELES, CORES_CABELO, CORES_ROUPA, CORES_CALCA, CORES_OLHOS, CABELOS, OLHOS
+} from './personagem.js?v=2';
+import { criarMesa, CENARIOS, CORES_ASSENTO } from './cenarios.js?v=2';
+import { criarBoneco } from './boneco.js?v=2';
+import { criarEmotes, criarPet, criarItem, miniatura, descartarObjeto } from './itens3d.js?v=2';
+import {
+  ITENS, ITEM, LIVROS, LIVRO, PRECO, MS_POR_MOEDA, MS_LIVRO, CATEGORIAS_SNACK, EFEITOS,
+  EQ_PADRAO, TOTAL_RECOMPENSAS, doSlot, normalizarEq, possui
+} from './catalogo.js?v=2';
+import { criarBackendFirebase, criarBackendLocal } from './sync.js?v=2';
 
 const $ = s => document.querySelector(s);
 const LS = {
   get(k, padrao) { try { const v = localStorage.getItem(k); return v === null ? padrao : JSON.parse(v); } catch { return padrao; } },
   set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* armazenamento cheio ou bloqueado */ } }
 };
+// Cria um elemento: el('button', 'classe', 'texto', { atributos })
+function el(tag, classe, texto, attrs) {
+  const e = document.createElement(tag);
+  if (classe) e.className = classe;
+  if (texto != null) e.textContent = texto;
+  if (attrs) for (const k in attrs) e.setAttribute(k, attrs[k]);
+  if (tag === 'button' && !(attrs && attrs.type)) e.type = 'button';
+  return e;
+}
 
 const EXPIRA = 150000;  // assento sem sinal por esse tempo é considerado livre
 const BATIDA = 30000;   // intervalo do sinal de presença
 const CENAS = Object.keys(CENARIOS);
+const MSG_FOCO = 'Durante o pomodoro é hora de focar. Isso volta no intervalo.';
 const lim = (v, a, b, padrao) => { v = Math.round(Number(v)); return Number.isFinite(v) ? Math.min(b, Math.max(a, v)) : padrao; };
 const clonar = o => JSON.parse(JSON.stringify(o));
+const idCurto = () => Math.random().toString(36).slice(2, 10);
 
 const estado = {
   backend: null, usuario: null, salaId: '', sala: null, servidor: null,
-  meu: -1,    // assento onde estou, segundo a sala
-  quero: -1,  // assento que pedi (o sinal de presença tenta mantê-lo)
-  char: normalizarChar(LS.get('pomo-char', PRESETS[0])),
-  nome: String(LS.get('pomo-nome', '') || ''),
+  meu: -1,      // assento onde estou, segundo a sala
+  quero: -1,    // assento que pedi (o sinal de presença tenta mantê-lo)
+  conta: null,  // minha conta (personagem, moedas, inventário); null até carregar
+  at: null,     // o que meu personagem está fazendo: { k, v, t }
+  ef: null,     // efeito de bebida: { t: 'acelerado' | 'zen', a: já valeu num pomodoro? }
   som: LS.get('pomo-som', true) !== false,
   avisos: LS.get('pomo-avisos', false) === true
 };
 const agora = () => (estado.backend ? estado.backend.agora() : Date.now());
 const uid = () => (estado.usuario ? estado.usuario.uid : '');
+
+// ───────────────────────── Conta: personagem, moedas e inventário ─────────────────────────
+
+const hojeTexto = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+const natural = v => Math.max(0, Math.floor(Number(v) || 0));
+
+function normalizarConta(b) {
+  b = b && typeof b === 'object' ? b : {};
+  const inv = {}, livros = {};
+  if (b.inv && typeof b.inv === 'object') for (const k of Object.keys(b.inv)) if (b.inv[k] === true && (ITEM[k] || LIVRO[k])) inv[k] = true;
+  if (b.livros && typeof b.livros === 'object') for (const k of Object.keys(b.livros)) if (LIVRO[k]) livros[k] = Math.min(MS_LIVRO, Math.max(0, Number(b.livros[k]) || 0));
+  const char = b.char ? normalizarChar(b.char) : null;
+  if (char && !possui(inv, char.acessorio)) char.acessorio = 'nenhum';
+  const eq = normalizarEq(b.eq);
+  for (const s of Object.keys(eq)) if (eq[s] && !possui(inv, eq[s])) eq[s] = EQ_PADRAO[s];
+  const h = b.hoje && typeof b.hoje === 'object' ? b.hoje : {};
+  return {
+    v: 2, criado: Number(b.criado) || 0, nome: String(b.nome || '').slice(0, 20), char, inv, eq,
+    focoMs: Math.max(0, Number(b.focoMs) || 0), pomos: natural(b.pomos), gasto: natural(b.gasto), bonus: natural(b.bonus),
+    livros,
+    tarefas: (Array.isArray(b.tarefas) ? b.tarefas : []).slice(0, 40)
+      .map(t => ({ id: String((t && t.id) || '').slice(0, 12), txt: String((t && t.txt) || '').slice(0, 80), ok: !!(t && t.ok) }))
+      .filter(t => t.id && t.txt),
+    hoje: { d: String(h.d || ''), p: natural(h.p), ms: Math.max(0, Number(h.ms) || 0) }
+  };
+}
+
+// Foco, pomodoros e leitura ainda não gravados na conta (vão em lotes).
+const pend = { ms: 0, pomos: 0, livros: {} };
+const moedasDe = c => Math.floor(c.focoMs / MS_POR_MOEDA) + c.bonus - c.gasto;
+const moedas = () => (estado.conta ? Math.floor((estado.conta.focoMs + pend.ms) / MS_POR_MOEDA) + estado.conta.bonus - estado.conta.gasto : 0);
+const tem = id => !!estado.conta && possui(estado.conta.inv, id);
+const lidoMs = id => (estado.conta ? Math.min(MS_LIVRO, (estado.conta.livros[id] || 0) + (pend.livros[id] || 0)) : 0);
+const lidoPct = id => Math.floor((lidoMs(id) / MS_LIVRO) * 100);
+
+let contaBruta = null, contaPend = 0, contaFila = Promise.resolve(), cancelarConta = null, criando = false;
+function aplicarConta() {
+  const primeira = !estado.conta;
+  estado.conta = normalizarConta(contaBruta);
+  if (!estado.conta.nome) estado.conta.nome = primeiroNome(estado.usuario && estado.usuario.nome) || 'Convidado';
+  // O personagem foi criado em outro aparelho enquanto esta tela ainda pedia a criação.
+  if (criando && estado.conta.char) { criando = false; modalGuarda.hidden = true; }
+  renderConta();
+  if (primeira) {
+    if (!estado.conta.char) abrirCriacao();
+    renderSala();
+  }
+}
+function aoConta(bruto) {
+  contaBruta = bruto;
+  if (contaPend === 0 || !estado.conta) aplicarConta();
+  tentarVoltar();
+}
+// Aplica a mudança na hora e grava em transação. fn(conta) altera a conta recebida.
+function mutarConta(fn) {
+  if (!estado.usuario || !estado.conta) return Promise.resolve(false);
+  fn(estado.conta);
+  renderConta();
+  const id = 'u-' + uid();
+  contaPend++;
+  const p = contaFila.then(() => estado.backend.transacao(id, bruto => { const c = normalizarConta(bruto); fn(c); return c; }))
+    .then(() => true, e => { tratarErro(e); return false; })
+    .then(ok => { contaPend--; if (!ok && contaPend === 0) aplicarConta(); return ok; });
+  contaFila = p;
+  return p;
+}
+function descarregar() {
+  if (!estado.conta || (!pend.ms && !pend.pomos && !Object.keys(pend.livros).length)) return Promise.resolve();
+  const lote = { ms: pend.ms, pomos: pend.pomos, livros: pend.livros }, dia = hojeTexto();
+  pend.ms = 0; pend.pomos = 0; pend.livros = {};
+  return mutarConta(c => {
+    c.focoMs += lote.ms;
+    c.pomos += lote.pomos;
+    if (c.hoje.d !== dia) c.hoje = { d: dia, p: 0, ms: 0 };
+    c.hoje.ms += lote.ms;
+    c.hoje.p += lote.pomos;
+    for (const k in lote.livros) c.livros[k] = Math.min(MS_LIVRO, (c.livros[k] || 0) + lote.livros[k]);
+  }).then(ok => {
+    if (ok) return;
+    pend.ms += lote.ms; pend.pomos += lote.pomos;
+    for (const k in lote.livros) pend.livros[k] = (pend.livros[k] || 0) + lote.livros[k];
+  });
+}
+
+let comprando = false;
+async function comprar(id, nome) {
+  if (comprando || !estado.conta) return false;
+  comprando = true;
+  await descarregar();
+  let ok = false, novo;
+  const tx = contaFila.then(() => estado.backend.transacao('u-' + uid(), bruto => {
+    const c = normalizarConta(bruto);
+    ok = false;
+    if (possui(c.inv, id)) { ok = true; return undefined; }
+    if (moedasDe(c) < PRECO) return undefined;
+    c.gasto += PRECO;
+    c.inv[id] = true;
+    ok = true;
+    return c;
+  }));
+  contaFila = tx.catch(() => {});
+  try { novo = await tx; } catch (e) { tratarErro(e); ok = false; }
+  comprando = false;
+  if (!ok) { toast('Moedas insuficientes: cada minuto de foco vale 1 moeda.'); return false; }
+  if (novo) { contaBruta = novo; if (contaPend === 0) aplicarConta(); else { estado.conta.inv[id] = true; estado.conta.gasto += PRECO; renderConta(); } }
+  tocar('moeda');
+  toast(`Desbloqueado: ${nome}`);
+  return true;
+}
 
 // ───────────────────────── Estado da sala ─────────────────────────
 
@@ -41,27 +169,41 @@ function normalizarCfg(c) {
 function salaNova() {
   const cena = LS.get('pomo-cena', 'casa');
   return {
-    v: 1, cena: CENAS.includes(cena) ? cena : 'casa', cfg: normalizarCfg(LS.get('pomo-cfg', null)),
-    timer: { status: 'idle', inicio: 0, acum: 0 }, seats: {}
+    v: 2, rev: 0, cena: CENAS.includes(cena) ? cena : 'casa', cfg: normalizarCfg(LS.get('pomo-cfg', null)),
+    timer: { status: 'idle', inicio: 0, acum: 0 }, seats: {}, chat: []
   };
 }
+// Tudo o que vem da sala foi escrito por outras pessoas: validar antes de usar.
+const AT_K = /^[a-z]{1,20}$/, AT_V = /^[a-z0-9]{0,20}$/;
+function normalizarAt(a) {
+  if (!a || typeof a !== 'object' || typeof a.k !== 'string' || !AT_K.test(a.k)) return null;
+  return { k: a.k, v: typeof a.v === 'string' && AT_V.test(a.v) ? a.v : '', t: Number(a.t) || 0 };
+}
+const normalizarEf = e => (e && (e.t === 'acelerado' || e.t === 'zen') ? { t: e.t, a: e.a === true } : null);
 function normalizarSala(b) {
   if (!b || typeof b !== 'object') return salaNova();
   const t = b.timer || {};
   const s = {
-    v: 1,
+    v: 2,
+    rev: Math.max(0, Math.floor(Number(b.rev) || 0)),
     cena: CENAS.includes(b.cena) ? b.cena : 'casa',
     cfg: normalizarCfg(b.cfg),
     timer: {
       status: ['idle', 'running', 'paused'].includes(t.status) ? t.status : 'idle',
       inicio: Number(t.inicio) || 0, acum: Math.max(0, Number(t.acum) || 0)
     },
-    seats: {}
+    seats: {},
+    chat: (Array.isArray(b.chat) ? b.chat : []).slice(-25)
+      .map(m => ({ i: String((m && m.i) || '').slice(0, 16), u: String((m && m.u) || '').slice(0, 64), n: String((m && m.n) || '').slice(0, 20), x: String((m && m.x) || '').slice(0, 140), t: Number(m && m.t) || 0 }))
+      .filter(m => m.i && m.u && m.x)
   };
   for (let i = 0; i < 4; i++) {
     const o = b.seats && b.seats[i];
     if (o && typeof o.uid === 'string' && o.uid) {
-      s.seats[i] = { uid: o.uid, nome: String(o.nome || '').slice(0, 20), char: normalizarChar(o.char), seen: Number(o.seen) || 0 };
+      s.seats[i] = {
+        uid: o.uid, nome: String(o.nome || '').slice(0, 20), char: normalizarChar(o.char), eq: normalizarEq(o.eq),
+        at: normalizarAt(o.at), ef: normalizarEf(o.ef), seen: Number(o.seen) || 0
+      };
     }
   }
   return s;
@@ -84,6 +226,15 @@ function calcular(s, t) {
   if (r < F) return { fase: 'foco', indice: k, restante: F - r, duracao: F, feitos: k, pausado };
   return { fase: 'pausa', indice: k, restante: ciclo - r, duracao: P, feitos: k + 1, pausado };
 }
+// Quanto tempo de foco a sessão já teve (as pausas não contam).
+function focoTotal(s, t) {
+  const tm = s.timer;
+  if (tm.status === 'idle') return 0;
+  const F = s.cfg.foco * 60000, ciclo = F + s.cfg.pausa * 60000, N = s.cfg.qtd;
+  const e = Math.min(N * F + (N - 1) * (ciclo - F), tm.acum + (tm.status === 'running' ? Math.max(0, t - tm.inicio) : 0));
+  const k = Math.floor(e / ciclo);
+  return k * F + Math.min(F, e - k * ciclo);
+}
 
 // ───────────────────────── Cena 3D ─────────────────────────
 
@@ -97,40 +248,42 @@ renderer.toneMapping = THREE.NeutralToneMapping;
 const cena = new THREE.Scene();
 cena.background = new THREE.Color('#1c1a22');
 const camera = new THREE.PerspectiveCamera(44, 1, 0.1, 600);
-camera.position.set(1.2, 2.3, 5.1);
+camera.position.set(1.5, 2.7, 6.2);
+const CENTRO = new THREE.Vector3(0, 1.0, 0);
 const controles = new OrbitControls(camera, canvas);
-controles.target.set(0, 1.05, 0);
+controles.target.copy(CENTRO);
 controles.enableDamping = true;
 controles.dampingFactor = 0.08;
 controles.enablePan = false;
-controles.minDistance = 3.6;
-controles.maxDistance = 6.6;
-controles.minPolarAngle = 0.55;
-controles.maxPolarAngle = 1.48;
+controles.minDistance = 3.4;
+controles.maxDistance = 12;
+controles.minPolarAngle = 0.5;
+controles.maxPolarAngle = 1.5;
 controles.rotateSpeed = 0.6;
-controles.zoomSpeed = 0.6;
+controles.zoomSpeed = 0.7;
 
 const mesa = criarMesa();
 cena.add(mesa.grupo);
+const emotes = criarEmotes(cena);
 
 let cenario = null, cenaAtual = null;
-function descartar(obj) {
-  obj.traverse(o => {
-    if (o.geometry) o.geometry.dispose();
-    const ms = Array.isArray(o.material) ? o.material : o.material ? [o.material] : [];
-    ms.forEach(m => { if (m.map) m.map.dispose(); m.dispose(); });
-  });
-}
+const bonecos = [null, null, null, null];   // { uid, b }
+const meuBoneco = () => (estado.meu >= 0 && bonecos[estado.meu] ? bonecos[estado.meu].b : null);
+
 function trocarCenario(id) {
   if (!CENARIOS[id]) id = 'casa';
   const primeira = !cenario;
-  if (cenario) { cena.remove(cenario.grupo); descartar(cenario.grupo); }
+  if (cenario) { cena.remove(cenario.grupo); descartarObjeto(cenario.grupo); }
   cenario = CENARIOS[id].criar();
   cenaAtual = id;
   cena.add(cenario.grupo);
   cena.fog = cenario.neblina;
   mesa.tema(CENARIOS[id].tema);
+  for (const o of bonecos) if (o) o.b.reiniciar();
   document.querySelectorAll('.cenario').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.id === id)));
+  fecharMenuPasseio();
+  // O objeto em que eu estava ficou no cenário antigo.
+  if (estado.at && !['ler', 'div'].includes(estado.at.k)) queueMicrotask(() => { pedido = ''; definirAt(null); });
   if (!primeira) {
     const veu = $('#veu');
     veu.style.transition = 'none';
@@ -148,7 +301,7 @@ function focarCamera(i) {
   const de = new THREE.Spherical().setFromVector3(camera.position.clone().sub(controles.target));
   let d = Math.atan2(-a.pos.x, -a.pos.z) + 0.5 - de.theta;
   d = Math.atan2(Math.sin(d), Math.cos(d));
-  giro = { t: 0, de, para: { radius: 5.4, phi: 1.33, theta: de.theta + d } };
+  giro = { t: 0, de, para: { radius: Math.max(de.radius, 6.2), phi: 1.3, theta: de.theta + d } };
 }
 controles.addEventListener('start', () => { giro = null; });
 function avancarGiro(dt) {
@@ -158,47 +311,48 @@ function avancarGiro(dt) {
   camera.position.setFromSpherical(new THREE.Spherical(m('radius'), m('phi'), m('theta'))).add(controles.target);
   if (giro.t >= 1) giro = null;
 }
-
-// Prévia do personagem no painel
-const previa = (() => {
-  const cv = $('#previa');
-  const r = new THREE.WebGLRenderer({ canvas: cv, antialias: true, alpha: true });
-  r.setPixelRatio(Math.min(devicePixelRatio, 2));
-  r.toneMapping = THREE.NeutralToneMapping;
-  const c = new THREE.Scene();
-  c.add(new THREE.HemisphereLight('#fff6ea', '#b9a48f', 1.8));
-  const d = new THREE.DirectionalLight('#ffffff', 2.2);
-  d.position.set(1.5, 2.5, 3);
-  c.add(d);
-  const cam = new THREE.PerspectiveCamera(27, 1, 0.1, 20);
-  cam.position.set(0, 1.16, 2.25);
-  cam.lookAt(0, 1.06, 0.03);
-  const p = criarPersonagem(estado.char, { busto: true });
-  c.add(p.grupo);
-  return {
-    p,
-    dimensionar() {
-      const w = cv.clientWidth, h = cv.clientHeight;
-      if (!w || !h) return;
-      r.setSize(w, h, false);
-      cam.aspect = w / h;
-      cam.updateProjectionMatrix();
-    },
-    desenhar(t, dt) {
-      p.grupo.rotation.y = Math.sin(t * 0.7) * 0.45;
-      p.atualizar(t, dt, 'ocioso');
-      r.render(c, cam);
+// Objeto do mesmo lado da câmera ficaria colado na lente: ela dá a volta até vê-lo de frente.
+function enquadrar(pos) {
+  if (Math.hypot(pos[0], pos[1]) < 1.6) return;
+  const de = new THREE.Spherical().setFromVector3(camera.position.clone().sub(controles.target));
+  let d = Math.atan2(-pos[0], -pos[1]) - de.theta;
+  d = Math.atan2(Math.sin(d), Math.cos(d));
+  if (Math.abs(d) < 1.2) return;
+  giro = { t: 0, de, para: { radius: Math.max(de.radius, 6.6), phi: Math.min(de.phi, 1.22), theta: de.theta + d - Math.sign(d) * 0.8 } };
+}
+// Quando meu personagem sai da mesa, a câmera desliza um pouco na direção dele.
+const vDesejo = new THREE.Vector3(), vDelta = new THREE.Vector3();
+let enquadrado = null;
+function seguirCamera(dt) {
+  const b = meuBoneco();
+  vDesejo.copy(CENTRO);
+  if (!b || (!b.emMovimento && b.onde === 'assento')) {
+    // De volta à mesa: se a câmera ficou nas costas do personagem, dá a volta.
+    if (enquadrado && b && estado.meu >= 0) {
+      const a = mesa.assentos[estado.meu].pos;
+      enquadrar([a.x * 3, a.z * 3]);
     }
-  };
-})();
+    enquadrado = null;
+  }
+  if (b && (b.emMovimento || b.onde !== 'assento')) {
+    const a = b.alvo;
+    const chave = a[0].toFixed(1) + ',' + a[1].toFixed(1);
+    if (chave !== enquadrado) { enquadrado = chave; enquadrar(a); }
+    vDesejo.x = (a[0] + b.x) * 0.22;
+    vDesejo.z = (a[1] + b.z) * 0.22;
+  }
+  vDelta.copy(vDesejo).sub(controles.target).multiplyScalar(Math.min(1, dt * 2));
+  controles.target.add(vDelta);
+  camera.position.add(vDelta);
+}
 
 function redimensionar() {
   const w = innerWidth, h = innerHeight;
   renderer.setSize(w, h, false);
   camera.aspect = w / h;
-  camera.fov = w < h ? 56 : 44;
+  camera.fov = w < h ? 58 : 44;
   // Desce a cena na tela: o topo fica coberto pelo painel do timer.
-  camera.setViewOffset(w, h, 0, -Math.round(h * (w <= 1140 ? 0.11 : 0.08)), w, h);
+  camera.setViewOffset(w, h, 0, -Math.round(h * (w <= 1140 ? 0.09 : 0.07)), w, h);
   camera.updateProjectionMatrix();
   previa.dimensionar();
 }
@@ -206,45 +360,52 @@ addEventListener('resize', redimensionar);
 
 // ───────────────────────── Personagens nos assentos ─────────────────────────
 
-const bonecos = [null, null, null, null];
 function sincronizarBoneco(i, o) {
-  const b = bonecos[i];
-  if (!o) {
-    if (b) { mesa.assentos[i].ancora.remove(b.p.grupo); b.p.descartar(); bonecos[i] = null; }
-    mesa.ocupar(i, false);
-    return;
+  let atual = bonecos[i];
+  if (!o || (atual && atual.uid !== o.uid)) {
+    if (atual) { atual.b.descartar(); bonecos[i] = atual = null; }
+    if (!o) { mesa.ocupar(i, false); return; }
   }
-  const json = JSON.stringify(o.char);
-  if (!b || b.uid !== o.uid) {
-    if (b) { mesa.assentos[i].ancora.remove(b.p.grupo); b.p.descartar(); }
-    const p = criarPersonagem(o.char);
-    mesa.assentos[i].ancora.add(p.grupo);
-    bonecos[i] = { uid: o.uid, json, p };
-  } else if (b.json !== json) {
-    b.p.definir(o.char);
-    b.json = json;
+  if (!atual) {
+    const b = criarBoneco({
+      pai: cena, mesa, assento: i, emotes, cenario: () => cenario, char: o.char, eq: o.eq,
+      aoChegar: onde => { if (o.uid === uid()) aoChegar(onde); }
+    });
+    atual = bonecos[i] = { uid: o.uid, b };
   }
+  atual.b.definir({ char: o.char, eq: o.eq, at: o.at, efeito: o.ef ? o.ef.t : '' });
   mesa.ocupar(i, true);
 }
 
-const rotulos = mesa.assentos.map(() => {
-  const d = document.createElement('div');
-  d.className = 'rotulo';
-  d.hidden = true;
-  $('#rotulos').appendChild(d);
-  return d;
-});
-const pontoRotulo = mesa.assentos.map(a => a.pos.clone().setY(1.66));
+const rotulos = [], baloes = [];
+for (let i = 0; i < 4; i++) {
+  const r = el('div', 'rotulo'), b = el('div', 'balao');
+  r.hidden = b.hidden = true;
+  $('#rotulos').append(r, b);
+  rotulos.push(r);
+  baloes.push({ el: b, timer: 0 });
+}
 const vProj = new THREE.Vector3();
 function posicionarRotulos() {
   const w = innerWidth, h = innerHeight;
   for (let i = 0; i < 4; i++) {
-    if (rotulos[i].hidden) continue;
-    vProj.copy(pontoRotulo[i]).project(camera);
+    const o = bonecos[i];
+    if (!o) continue;
+    o.b.topo(vProj).project(camera);
     const fora = vProj.z > 1;
-    rotulos[i].style.visibility = fora ? 'hidden' : 'visible';
-    if (!fora) rotulos[i].style.transform = `translate(${((vProj.x * 0.5 + 0.5) * w).toFixed(1)}px,${((-vProj.y * 0.5 + 0.5) * h).toFixed(1)}px) translate(-50%,-100%)`;
+    const x = ((vProj.x * 0.5 + 0.5) * w).toFixed(1), y = ((-vProj.y * 0.5 + 0.5) * h).toFixed(1);
+    rotulos[i].style.visibility = baloes[i].el.style.visibility = fora ? 'hidden' : 'visible';
+    if (fora) continue;
+    rotulos[i].style.transform = `translate(${x}px,${y}px) translate(-50%,-100%)`;
+    if (!baloes[i].el.hidden) baloes[i].el.style.transform = `translate(${x}px,${y}px) translate(-50%,-100%) translateY(-34px)`;
   }
+}
+function mostrarBalao(i, texto) {
+  const b = baloes[i];
+  b.el.textContent = texto;
+  b.el.hidden = false;
+  clearTimeout(b.timer);
+  b.timer = setTimeout(() => { b.el.hidden = true; }, 4500 + texto.length * 55);
 }
 
 // ───────────────────────── Sala: leitura e escrita ─────────────────────────
@@ -261,54 +422,128 @@ function tratarErro(e) {
 }
 
 let cfgPendente = null, cfgTimer = 0;
-let primeiroSnapshot = true;
+let primeiroSnapshot = true, salaCarregada = false;
+// Toda gravação na sala passa por aqui: `rev` sobe a cada escrita e diz quais mudanças uma foto já contém.
+function gravarSala(salaId, fn) {
+  return estado.backend.transacao(salaId, bruto => {
+    const r = fn(bruto);
+    if (r !== undefined) r.rev = Math.max(0, Math.floor(Number(bruto && bruto.rev) || 0)) + 1;
+    return r;
+  });
+}
+
+// Mudanças minhas ainda não confirmadas. São reaplicadas por cima de cada foto que chega do servidor,
+// para a tela não voltar atrás por um instante (o que dispararia som e troca de fase à toa).
+let pendentes = [];
+function rebasear() {
+  let s = estado.servidor ? clonar(estado.servidor) : salaNova();
+  const rev = estado.servidor ? estado.servidor.rev : -1;
+  pendentes = pendentes.filter(p => !(p.rev && rev >= p.rev));
+  for (const p of pendentes) {
+    const r = p.fn(clonar(s), p.t);
+    if (r !== undefined) s = r;
+  }
+  if (cfgPendente) s.cfg = Object.assign({}, cfgPendente);
+  estado.sala = s;
+}
+
 function aoSnapshot(bruto) {
   estado.servidor = bruto ? normalizarSala(bruto) : null;
-  estado.sala = estado.servidor ? clonar(estado.servidor) : salaNova();
-  if (cfgPendente) estado.sala.cfg = Object.assign({}, cfgPendente);
+  rebasear();
+  salaCarregada = true;
   renderSala();
   if (primeiroSnapshot) {
     primeiroSnapshot = false;
-    if (estado.meu >= 0) estado.quero = estado.meu; // recarreguei a página e continuo sentado
+    if (estado.meu >= 0) {
+      // Continuo sentado (outra aba ou volta rápida): retoma o que estava fazendo.
+      const o = estado.sala.seats[estado.meu];
+      estado.quero = estado.meu;
+      estado.at = o.at;
+      estado.ef = o.ef;
+      renderDoca();
+    }
   }
+  tentarVoltar();
 }
+
 function restaurar() {
-  estado.sala = estado.servidor ? clonar(estado.servidor) : salaNova();
+  rebasear();
   renderSala();
 }
 
 // Aplica a mudança na hora (otimista) e confirma em transação no servidor.
 // fn(sala, agora) devolve a sala alterada, ou undefined se a mudança não vale mais.
+// Precisa dar o mesmo resultado se for aplicada duas vezes (ela é refeita sobre as fotos que chegam).
 function mutar(fn, aoRecusar) {
   if (!estado.usuario) return false;
-  const local = fn(clonar(estado.sala), agora());
+  const t0 = agora();
+  const local = fn(clonar(estado.sala), t0);
   if (local === undefined) { if (aoRecusar) aoRecusar(); return false; }
+  const p = { fn, t: t0, rev: 0 }, sala = estado.salaId;
+  const tirar = () => { pendentes = pendentes.filter(x => x !== p); };
+  pendentes.push(p);
   estado.sala = local;
+  gravarSala(sala, bruto => fn(normalizarSala(bruto), agora()))
+    .then(r => {
+      if (sala !== estado.salaId) return;
+      if (r === undefined) { tirar(); restaurar(); if (aoRecusar) aoRecusar(); return; }
+      p.rev = r.rev;
+      if (estado.servidor && estado.servidor.rev >= p.rev) restaurar();
+    })
+    .catch(e => { tirar(); tratarErro(e); if (sala === estado.salaId) restaurar(); });
   renderSala();
-  estado.backend.transacao(estado.salaId, bruto => fn(normalizarSala(bruto), agora()))
-    .then(r => { if (r === undefined) { restaurar(); if (aoRecusar) aoRecusar(); } })
-    .catch(e => { tratarErro(e); restaurar(); });
   return true;
 }
 
+// Recarregar a página não é sair da mesa: o assento fica anotado na aba e é retomado ao voltar.
+function anotarVolta() {
+  try {
+    if (estado.meu >= 0) sessionStorage.setItem('pomo-volta', JSON.stringify({ sala: estado.salaId, i: estado.meu, ef: estado.ef, t: Date.now() }));
+  } catch { /* sem armazenamento */ }
+}
+let voltaTentada = false;
+function tentarVoltar() {
+  // Uma vez só, quando a página abre: depois disso a anotação é a da próxima saída.
+  if (voltaTentada || !salaCarregada || !estado.conta || !estado.conta.char) return;
+  voltaTentada = true;
+  let v = null;
+  try { v = JSON.parse(sessionStorage.getItem('pomo-volta')); sessionStorage.removeItem('pomo-volta'); } catch { /* sem armazenamento */ }
+  if (!v || v.sala !== estado.salaId || !(Date.now() - v.t < 600000) || estado.meu >= 0 || estado.quero >= 0) return;
+  const i = Number(v.i);
+  if (!(i >= 0 && i < 4) || vivo(estado.sala.seats[i], agora())) return;
+  estado.ef = normalizarEf(v.ef);
+  sentar(i);
+}
+
+const meuAssento = t => ({ uid: uid(), nome: estado.conta.nome, char: estado.conta.char, eq: estado.conta.eq, at: estado.at, ef: estado.ef, seen: t });
+let dicaObjetosVista = false;
 function sentar(i, depois) {
   if (!estado.usuario) return;
+  if (!estado.conta) return void toast('Carregando sua conta…');
+  if (!estado.conta.char) return void abrirCriacao();
   const eu = uid();
   estado.quero = i;
+  estado.at = null;
   const ok = mutar((s, t) => {
     limpar(s, t);
     if (s.seats[i] && s.seats[i].uid !== eu) return undefined;
     for (const k of Object.keys(s.seats)) if (s.seats[k].uid === eu) delete s.seats[k];
     // Mesa vazia com sessão antiga terminada: começa do zero.
     if (!Object.keys(s.seats).length && calcular(s, t).fase === 'fim') s.timer = { status: 'idle', inicio: 0, acum: 0 };
-    s.seats[i] = { uid: eu, nome: estado.nome, char: estado.char, seen: t };
-    return depois ? depois(s, t) : s;
+    s.seats[i] = meuAssento(t);
+    const r = depois ? depois(s, t) : s;
+    return r === undefined ? s : r;
   }, () => { estado.quero = -1; toast('Esse assento acabou de ser ocupado.'); });
-  if (ok) focarCamera(i);
+  if (!ok) return;
+  focarCamera(i);
+  if (!dicaObjetosVista && podeBrincar()) { dicaObjetosVista = true; toast('Antes de começar e nos intervalos, clique nos objetos do cenário.'); }
 }
 function levantar() {
   const eu = uid();
   estado.quero = -1;
+  estado.at = null;
+  pedido = '';
+  descarregar();
   mutar(s => {
     for (const k of Object.keys(s.seats)) if (s.seats[k].uid === eu) delete s.seats[k];
     return s;
@@ -317,7 +552,7 @@ function levantar() {
 function sairDoAssento(salaId) {
   const eu = uid();
   if (!eu || !estado.backend) return Promise.resolve();
-  return estado.backend.transacao(salaId, bruto => {
+  return gravarSala(salaId, bruto => {
     if (!bruto) return undefined;
     const s = normalizarSala(bruto);
     let mudou = false;
@@ -329,22 +564,48 @@ function sairDoAssento(salaId) {
 // Sinal de presença: renova meu assento e tira quem sumiu.
 function batida() {
   const i = estado.quero, eu = uid();
-  if (i < 0 || !eu) return;
+  if (i < 0 || !eu || !estado.conta || !estado.conta.char) return;
   let perdido = false;
-  estado.backend.transacao(estado.salaId, bruto => {
+  gravarSala(estado.salaId, bruto => {
     perdido = false;
     const s = normalizarSala(bruto), t = agora();
     limpar(s, t);
     if (s.seats[i] && s.seats[i].uid !== eu) { perdido = true; return undefined; }
-    s.seats[i] = { uid: eu, nome: estado.nome, char: estado.char, seen: t };
+    s.seats[i] = meuAssento(t);
     return s;
   }).then(() => {
     if (perdido && estado.quero === i) { estado.quero = -1; toast('Seu assento foi ocupado enquanto você estava fora.'); }
   }).catch(tratarErro);
 }
 
+// Leva para o meu assento o que mudou na conta (nome, personagem, itens) e a atividade atual.
+let assentoTimer = 0;
+function publicarAssento(jaVai) {
+  const enviar = () => {
+    const i = estado.meu, eu = uid();
+    if (i < 0 || !estado.conta || !estado.conta.char) return;
+    mutar((s, t) => {
+      if (!s.seats[i] || s.seats[i].uid !== eu) return undefined;
+      s.seats[i] = meuAssento(t);
+      return s;
+    });
+  };
+  clearTimeout(assentoTimer);
+  if (jaVai) enviar(); else assentoTimer = setTimeout(enviar, 350);
+}
+function definirAt(at) {
+  estado.at = at;
+  publicarAssento(true);
+  renderDoca();
+}
+
 const acoes = {
-  iniciar: (s, t) => { s.timer = { status: 'running', inicio: t, acum: 0 }; return s; },
+  iniciar: (s, t) => {
+    const f = calcular(s, t).fase;
+    if (f !== 'ocioso' && f !== 'fim') return undefined;
+    s.timer = { status: 'running', inicio: t, acum: 0 };
+    return s;
+  },
   pausar: (s, t) => {
     if (s.timer.status !== 'running') return undefined;
     s.timer = { status: 'paused', inicio: 0, acum: s.timer.acum + Math.max(0, t - s.timer.inicio) };
@@ -385,7 +646,7 @@ function definirCfg(campo, v) {
   clearTimeout(cfgTimer);
   cfgTimer = setTimeout(() => {
     const c = cfgPendente;
-    estado.backend.transacao(estado.salaId, bruto => {
+    gravarSala(estado.salaId, bruto => {
       const s = normalizarSala(bruto);
       if (s.timer.status !== 'idle') return undefined;
       s.cfg = Object.assign({}, c);
@@ -399,38 +660,43 @@ function entrarSala(id) {
   if (cancelarAssinatura) { sairDoAssento(estado.salaId); cancelarAssinatura(); }
   estado.salaId = id;
   estado.servidor = null;
+  pendentes = [];
   estado.sala = salaNova();
   estado.quero = -1;
+  estado.at = null;
   cfgPendente = null;
   primeiroSnapshot = true;
+  salaCarregada = false;
   ultimaChave = null;
+  chatVisto = null;
+  quadro.feitos = null;
   $('#sala-nome').textContent = id;
   renderSala();
   cancelarAssinatura = estado.backend.assinar(id, aoSnapshot, tratarErro);
 }
+// Nomes de sala começados por "u-" são reservados para as contas.
 function idDaHash() {
   const m = /sala=([a-z0-9-]{1,24})/i.exec(location.hash);
-  return m ? m[1].toLowerCase() : 'tarelete';
+  const id = m ? m[1].toLowerCase() : 'tarelete';
+  return id.startsWith('u-') ? 'sala-' + id.slice(2) : id;
 }
 
 // ───────────────────────── Interface ─────────────────────────
 
 let toastTimer = 0;
 function toast(msg) {
-  const el = $('#toast');
-  el.textContent = msg;
-  el.classList.add('visivel');
+  const t = $('#toast');
+  t.textContent = msg;
+  t.classList.add('visivel');
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => el.classList.remove('visivel'), 3200);
+  toastTimer = setTimeout(() => t.classList.remove('visivel'), 3400);
 }
 
 // Assentos
 const chips = mesa.assentos.map((a, i) => {
-  const b = document.createElement('button');
-  b.type = 'button';
-  b.className = 'assento';
+  const b = el('button', 'assento');
   b.style.setProperty('--cor', CORES_ASSENTO[i]);
-  b.innerHTML = '<i></i><b></b>';
+  b.append(el('i'), el('b'));
   b.onclick = () => cliqueAssento(i);
   $('#assentos').appendChild(b);
   return b;
@@ -445,6 +711,7 @@ function cliqueAssento(i) {
 
 function renderSala() {
   const s = estado.sala, t = agora();
+  if (!s) return;
   if (s.cena !== cenaAtual) trocarCenario(s.cena);
   let meu = -1, livres = 0;
   for (let i = 0; i < 4; i++) {
@@ -459,13 +726,17 @@ function renderSala() {
     chip.title = !o ? 'Sentar aqui' : sou ? 'Levantar da mesa' : (o.nome || '');
     chip.disabled = !estado.usuario;
     rotulos[i].hidden = !o;
+    if (!o) baloes[i].el.hidden = true;
     rotulos[i].textContent = o ? (o.nome || 'Alguém') : '';
     rotulos[i].classList.toggle('eu', sou);
   }
   estado.meu = meu;
+  const pronto = !!estado.usuario && !!estado.conta && !!estado.conta.char;
   const dica = $('#dica');
-  dica.hidden = !estado.usuario || meu >= 0;
+  dica.hidden = !pronto || meu >= 0;
   dica.textContent = livres ? 'Clique numa cadeira para sentar' : 'Mesa cheia — crie uma nova sala';
+  renderChat();
+  renderDoca();
   tique();
 }
 
@@ -473,21 +744,90 @@ function renderSala() {
 const elTempo = $('#tempo');
 elTempo.innerHTML = '<span></span><span></span><span class="sep">:</span><span></span><span></span>';
 const digitos = [...elTempo.querySelectorAll('span:not(.sep)')];
-let ultimaChave = null, ultimoTexto = '', modo3d = 'ocioso', fase3d = 'ocioso', festaAte = 0;
+let ultimaChave = null, ultimoTexto = '', faseAtual = 'ocioso', pausadoAtual = false;
 const campos = { qtd: $('#cfg-qtd'), foco: $('#cfg-foco'), pausa: $('#cfg-pausa') };
+const podeBrincar = () => faseAtual !== 'foco';
 
 function duracaoTexto(min) {
   const h = Math.floor(min / 60), m = min % 60;
   return h ? `${h}h${m ? String(m).padStart(2, '0') : ''}` : `${m} min`;
 }
 
+// Moedas: 1 por minuto de foco sentado à mesa. Um pulo de etapa não rende nada,
+// porque o crédito nunca passa do tempo que realmente correu no relógio.
+let credito = { foco: null, t: 0, sala: '', feitos: 0, acumulado: 0 }, tUltimoTique = 0, tUltimaDescarga = 0;
+function creditar(s, c, t) {
+  const sentado = (estado.quero >= 0 || estado.meu >= 0) && !!estado.conta;
+  const total = focoTotal(s, t);
+  if (!sentado || credito.foco === null || credito.sala !== estado.salaId) {
+    credito = { foco: sentado ? total : null, t, sala: estado.salaId, feitos: c.feitos, acumulado: 0 };
+    return;
+  }
+  const ganho = Math.max(0, Math.min(total - credito.foco, t - credito.t + 1000));
+  if (total < credito.foco) credito.acumulado = 0;
+  credito.foco = total;
+  credito.t = t;
+  if (ganho > 0) { pend.ms += ganho; credito.acumulado += ganho; }
+  // Pomodoro concluído só conta para quem ficou nele quase inteiro.
+  const F = s.cfg.foco * 60000;
+  for (let i = credito.feitos; i < c.feitos; i++) {
+    if (credito.acumulado >= F * 0.9) { pend.pomos++; credito.acumulado = Math.max(0, credito.acumulado - F); }
+    else credito.acumulado = 0;
+  }
+  credito.feitos = c.feitos;
+}
+function contarLeitura(c, t) {
+  const at = estado.at, b = meuBoneco();
+  if (!at || at.k !== 'ler' || !LIVRO[at.v] || c.fase === 'foco' || !b || b.onde !== 'assento' || !tUltimoTique) return;
+  const antes = lidoMs(at.v);
+  if (antes >= MS_LIVRO) return;
+  pend.livros[at.v] = (pend.livros[at.v] || 0) + Math.max(0, Math.min(t - tUltimoTique, 60000));
+  if (lidoMs(at.v) >= MS_LIVRO) { toast(`Você terminou “${LIVRO[at.v].titulo}”.`); tocar('moeda'); descarregar(); }
+}
+
+// Quadro de pomodoros: quando um termina, alguém da mesa vai lá marcar.
+const quadro = { feitos: null, mostrado: 0 };
+function conferirQuadro(s, c) {
+  if (!salaCarregada || !cenario) return;
+  if (quadro.feitos === null || c.feitos < quadro.feitos) { quadro.feitos = quadro.mostrado = c.feitos; }
+  else if (c.feitos > quadro.feitos) {
+    const valor = quadro.feitos = c.feitos;
+    const ocupados = [0, 1, 2, 3].filter(i => bonecos[i]);
+    const marcar = () => { quadro.mostrado = Math.max(quadro.mostrado, valor); tocar('marca'); };
+    if (ocupados.length && c.fase !== 'foco') bonecos[ocupados[(valor - 1) % ocupados.length]].b.marcarQuadro(marcar);
+    else marcar();
+  }
+  cenario.quadro.definir(Math.min(quadro.mostrado, c.feitos), s.cfg.qtd);
+}
+
 function tique() {
   const s = estado.sala;
   if (!s) return;
-  const c = calcular(s, agora());
+  const t = agora();
+  const c = calcular(s, t);
   const chave = c.fase + c.indice;
   if (ultimaChave !== null && chave !== ultimaChave && c.fase !== 'ocioso') anunciar(c, s);
   ultimaChave = chave;
+
+  // Regras do pomodoro: nada de passeio, lanche ou guarda-roupa enquanto o foco roda.
+  const mudouFase = faseAtual !== c.fase;
+  faseAtual = c.fase;
+  pausadoAtual = c.pausado;
+  if (mudouFase) {
+    if (c.fase === 'foco') encerrarAtividades();
+    else descarregar();
+    renderDoca();
+  }
+  if (estado.meu >= 0 && estado.ef) {
+    if (c.fase === 'foco' && !estado.ef.a) { estado.ef = { t: estado.ef.t, a: true }; publicarAssento(true); }
+    else if (c.fase !== 'foco' && estado.ef.a) { estado.ef = null; publicarAssento(true); }
+  }
+  creditar(s, c, t);
+  contarLeitura(c, t);
+  tUltimoTique = t;
+  if (t - tUltimaDescarga > 60000) { tUltimaDescarga = t; descarregar(); }
+  conferirQuadro(s, c);
+  for (const o of bonecos) if (o) o.b.definirFase(c.fase, c.pausado);
 
   const seg = Math.ceil(c.restante / 1000);
   const texto = String(Math.floor(seg / 60)).padStart(2, '0') + String(seg % 60).padStart(2, '0');
@@ -504,7 +844,7 @@ function tique() {
     const pontos = $('#pontos');
     if (pontos.childElementCount !== s.cfg.qtd) {
       pontos.textContent = '';
-      for (let i = 0; i < s.cfg.qtd; i++) pontos.appendChild(Object.assign(document.createElement('span'), { className: 'ponto' }));
+      for (let i = 0; i < s.cfg.qtd; i++) pontos.appendChild(el('span', 'ponto'));
     }
     [...pontos.children].forEach((p, i) => {
       p.classList.toggle('feito', i < c.feitos);
@@ -528,12 +868,10 @@ function tique() {
     document.title = emAndamento ? `${texto.slice(0, 2)}:${texto.slice(2)} · ${c.fase === 'foco' ? 'Foco' : 'Pausa'} — Pomodoro`
       : c.fase === 'fim' ? 'Concluído — Pomodoro' : 'Pomodoro — Tarelete';
   }
-
-  fase3d = c.fase;
-  modo3d = c.fase === 'fim' ? (performance.now() < festaAte ? 'festa' : 'ocioso')
-    : c.pausado || c.fase === 'ocioso' ? 'ocioso' : c.fase;
+  if (Math.floor(pend.ms / MS_POR_MOEDA) !== moedasPendVistas) { moedasPendVistas = Math.floor(pend.ms / MS_POR_MOEDA); renderConta(); }
   mesa.progresso(c.fase === 'fim' ? 1 : c.fase === 'ocioso' ? 0 : 1 - c.restante / c.duracao, c.fase);
 }
+let moedasPendVistas = 0;
 
 // Som e avisos
 let audio = null;
@@ -541,25 +879,28 @@ addEventListener('pointerdown', () => {
   if (!audio) { try { audio = new (window.AudioContext || window.webkitAudioContext)(); } catch { audio = null; } }
   if (audio && audio.state === 'suspended') audio.resume();
 });
+const SONS = {
+  pausa: [[659.25, 783.99, 1046.5], 0.17, 0.9, 0.2], foco: [[783.99, 659.25, 523.25], 0.17, 0.9, 0.2], fim: [[523.25, 659.25, 783.99, 1046.5], 0.17, 0.9, 0.2],
+  msg: [[880, 1174.66], 0.09, 0.28, 0.13], moeda: [[987.77, 1318.51], 0.08, 0.4, 0.14], marca: [[1318.51], 0.1, 0.22, 0.1]
+};
 function tocar(tipo) {
-  if (!estado.som || !audio) return;
-  const notas = tipo === 'pausa' ? [659.25, 783.99, 1046.5] : tipo === 'foco' ? [783.99, 659.25, 523.25] : [523.25, 659.25, 783.99, 1046.5];
+  if (!estado.som || !audio || !SONS[tipo]) return;
+  const [notas, passo, dur, vol] = SONS[tipo];
   notas.forEach((f, i) => {
     const o = audio.createOscillator(), g = audio.createGain();
-    const t0 = audio.currentTime + i * 0.17;
+    const t0 = audio.currentTime + i * passo;
     o.type = 'sine';
     o.frequency.value = f;
     g.gain.setValueAtTime(0.0001, t0);
-    g.gain.linearRampToValueAtTime(0.2, t0 + 0.02);
-    g.gain.exponentialRampToValueAtTime(0.001, t0 + 0.9);
+    g.gain.linearRampToValueAtTime(vol, t0 + 0.02);
+    g.gain.exponentialRampToValueAtTime(0.001, t0 + dur);
     o.connect(g).connect(audio.destination);
     o.start(t0);
-    o.stop(t0 + 1);
+    o.stop(t0 + dur + 0.1);
   });
 }
 function anunciar(c, s) {
   tocar(c.fase);
-  if (c.fase === 'fim') festaAte = performance.now() + 9000;
   if (estado.avisos && document.hidden && 'Notification' in window && Notification.permission === 'granted') {
     const corpo = c.fase === 'foco' ? `Foco ${c.indice + 1} de ${s.cfg.qtd}: hora de concentrar.`
       : c.fase === 'pausa' ? `Pausa de ${s.cfg.pausa} min.` : 'Sessão concluída!';
@@ -579,7 +920,12 @@ $('#btn-principal').onclick = () => {
   if (precisaSentar()) return;
   mutar(c.pausado ? acoes.retomar : acoes.pausar);
 };
-$('#btn-pular').onclick = () => { if (!precisaSentar()) mutar(acoes.pular); };
+$('#btn-pular').onclick = () => {
+  if (precisaSentar()) return;
+  // Pula só a etapa que estava na tela: dois cliques (ou duas pessoas) não pulam duas.
+  const c0 = calcular(estado.sala, agora()), chave = c0.fase + c0.indice;
+  mutar((s, t) => { const c = calcular(s, t); return c.fase + c.indice === chave ? acoes.pular(s, t) : undefined; });
+};
 $('#btn-reiniciar').onclick = () => { if (!precisaSentar()) mutar(acoes.zerar); };
 
 document.querySelectorAll('.passo').forEach(p => {
@@ -627,22 +973,20 @@ $('#btn-avisos').onclick = async () => {
 renderLigas();
 
 addEventListener('keydown', e => {
+  if (e.code === 'Escape') { fecharTudo(); return; }
   if (e.code !== 'Space' || e.repeat) return;
   const alvo = e.target;
   if (alvo && (alvo.tagName === 'INPUT' || alvo.tagName === 'BUTTON' || alvo.tagName === 'A')) return;
+  if (document.querySelector('.fundo-modal:not([hidden])')) return;
   e.preventDefault();
   $('#btn-principal').click();
 });
 
 // Cenários
 for (const id of CENAS) {
-  const b = document.createElement('button');
-  b.type = 'button';
-  b.className = 'cenario vidro';
+  const b = el('button', 'cenario vidro', null, { 'aria-pressed': 'false', title: 'Cenário: ' + CENARIOS[id].nome });
   b.dataset.id = id;
-  b.setAttribute('aria-pressed', 'false');
-  b.innerHTML = '<i></i>';
-  b.appendChild(document.createTextNode(CENARIOS[id].nome));
+  b.append(el('i'), document.createTextNode(CENARIOS[id].nome));
   b.onclick = () => {
     LS.set('pomo-cena', id);
     if (!estado.usuario) { estado.sala.cena = id; renderSala(); return; }
@@ -651,99 +995,645 @@ for (const id of CENAS) {
   $('#cenarios').appendChild(b);
 }
 
-// Editor de personagem
-const editores = [
-  ['pele', 'Pele', PELES], ['corCabelo', 'Cor do cabelo', CORES_CABELO],
-  ['camisa', 'Roupa', CORES_ROUPA], ['calca', 'Calça', CORES_CALCA]
-];
-for (const [campo, rotulo, cores] of editores) {
-  cores.forEach((c, i) => {
-    const b = document.createElement('button');
-    b.type = 'button';
-    b.className = 'amostra';
-    b.style.background = c;
-    b.dataset.valor = c;
-    b.setAttribute('aria-label', `${rotulo} ${i + 1}`);
-    b.onclick = () => mudarChar({ [campo]: c });
-    $('#ed-' + campo).appendChild(b);
-  });
-}
-for (const [campo, lista] of [['cabelo', CABELOS], ['acessorio', ACESSORIOS]]) {
-  for (const [id, nome] of lista) {
-    const b = document.createElement('button');
-    b.type = 'button';
-    b.className = 'opcao';
-    b.dataset.valor = id;
-    b.textContent = nome;
-    b.onclick = () => mudarChar({ [campo]: id });
-    $('#ed-' + campo).appendChild(b);
+// ───────────────────────── Atividades do intervalo ─────────────────────────
+
+const doca = $('#doca'), menuPasseio = $('#menu-passeio');
+const botoesDoca = Object.fromEntries([...doca.querySelectorAll('.acao')].map(b => [b.dataset.acao, b]));
+let pedido = '', pedidoTimer = 0;   // janela (guarda-roupa ou geladeira) que abre quando o personagem chegar lá
+
+function renderDoca() {
+  const pronto = !!estado.usuario && !!estado.conta && !!estado.conta.char;
+  doca.hidden = !pronto;
+  $('#painel-tarefas').hidden = $('#painel-chat').hidden = !pronto;
+  if (!pronto) return;
+  const sentado = estado.meu >= 0, livre = podeBrincar(), at = estado.at;
+  for (const k of ['guarda', 'geladeira', 'ler', 'div', 'passear']) {
+    const bloqueado = !livre || (!sentado && k !== 'guarda');
+    botoesDoca[k].style.opacity = bloqueado ? '.45' : '';
+    botoesDoca[k].title = !livre ? MSG_FOCO : !sentado && k !== 'guarda' ? 'Sente à mesa primeiro' : '';
   }
+  botoesDoca.ler.setAttribute('aria-pressed', String(!!at && at.k === 'ler'));
+  botoesDoca.div.setAttribute('aria-pressed', String(!!at && at.k === 'div'));
+  if (ITEM[estado.conta.eq.diversao]) botoesDoca.div.title = (botoesDoca.div.title ? botoesDoca.div.title + ' · ' : '') + ITEM[estado.conta.eq.diversao].nome;
+  botoesDoca.voltar.hidden = !(sentado && at && !['ler', 'div'].includes(at.k));
 }
-PRESETS.forEach((p, i) => {
-  const b = document.createElement('button');
-  b.type = 'button';
-  b.className = 'preset';
-  b.style.setProperty('--pele', p.pele);
-  b.style.setProperty('--cab', p.cabelo === 'careca' ? 'transparent' : p.corCabelo);
-  b.style.setProperty('--cam', p.camisa);
-  b.setAttribute('aria-label', `Personagem pronto ${i + 1}`);
-  b.innerHTML = '<i></i>';
-  b.onclick = () => mudarChar(p);
-  $('#presets').appendChild(b);
+function permitido(precisaAssento = true) {
+  if (!estado.usuario || !estado.conta || !estado.conta.char) return false;
+  if (!podeBrincar()) { toast(MSG_FOCO); return false; }
+  if (precisaAssento && estado.meu < 0) { toast('Sente à mesa primeiro.'); return false; }
+  return true;
+}
+function fecharMenuPasseio() {
+  menuPasseio.hidden = true;
+  botoesDoca.passear.setAttribute('aria-expanded', 'false');
+}
+function abrirMenuPasseio() {
+  menuPasseio.textContent = '';
+  for (const id of Object.keys(cenario.objetos)) {
+    if (id === 'geladeira' || id === 'guarda') continue;
+    const b = el('button', '', cenario.objetos[id].nome, { 'aria-pressed': String(!!estado.at && estado.at.k === id) });
+    b.onclick = () => { fecharMenuPasseio(); usarObjeto(id); };
+    menuPasseio.appendChild(b);
+  }
+  menuPasseio.hidden = false;
+  botoesDoca.passear.setAttribute('aria-expanded', 'true');
+}
+
+// O personagem anda até o móvel e só então a janela abre.
+function pedirJanela(qual) {
+  const b = meuBoneco();
+  if (!b) return void (qual === 'guarda' ? abrirGuarda() : toast('Sente à mesa primeiro.'));
+  if (b.onde === qual) return void (qual === 'guarda' ? abrirGuarda() : abrirGeladeira());
+  pedido = qual;
+  definirAt({ k: qual, v: '', t: agora() });
+  toast(qual === 'guarda' ? `Indo até: ${cenario.objetos.guarda.nome.toLowerCase()}…` : `Indo até: ${cenario.objetos.geladeira.nome.toLowerCase()}…`);
+  clearTimeout(pedidoTimer);
+  pedidoTimer = setTimeout(() => aoChegar(qual), 8000);
+}
+function aoChegar(onde) {
+  if (onde === pedido && estado.at && estado.at.k === onde) {
+    pedido = '';
+    clearTimeout(pedidoTimer);
+    if (onde === 'guarda') abrirGuarda(); else abrirGeladeira();
+  }
+  // Voltou da geladeira com o snack: ele já está na mesa.
+  if (onde === 'assento' && estado.at && estado.at.k === 'geladeira') definirAt(null);
+}
+function usarObjeto(id) {
+  if (!permitido()) return;
+  if (id === 'geladeira' || id === 'guarda') return void pedirJanela(id);
+  pedido = '';
+  definirAt(estado.at && estado.at.k === id ? null : { k: id, v: '', t: agora() });
+}
+function encerrarAtividades() {
+  pedido = '';
+  fecharTudo();
+  if (estado.at) definirAt(null);
+}
+function fecharTudo() {
+  fecharMenuPasseio();
+  $('#painel-conta').hidden = true;
+  $('#btn-conta').setAttribute('aria-expanded', 'false');
+  if (!criando) fecharGuarda();
+  fecharGeladeira();
+  $('#modal-leitor').hidden = true;
+}
+
+doca.addEventListener('click', e => {
+  const b = e.target.closest('.acao');
+  if (!b) return;
+  const acao = b.dataset.acao;
+  if (acao !== 'passear') fecharMenuPasseio();
+  if (acao === 'voltar') { pedido = ''; return void definirAt(null); }
+  if (acao === 'guarda') { if (permitido(false)) pedirJanela('guarda'); return; }
+  if (!permitido()) return;
+  if (acao === 'geladeira') pedirJanela('geladeira');
+  else if (acao === 'ler') abrirLeitor();
+  else if (acao === 'div') { pedido = ''; definirAt(estado.at && estado.at.k === 'div' ? null : { k: 'div', v: '', t: agora() }); }
+  else if (acao === 'passear') { if (menuPasseio.hidden) abrirMenuPasseio(); else fecharMenuPasseio(); }
 });
-$('#ed-barba').onclick = () => mudarChar({ barba: !estado.char.barba });
-$('#btn-aleatorio').onclick = () => mudarChar(charAleatorio());
+document.querySelectorAll('.fundo-modal').forEach(f => f.addEventListener('pointerdown', e => {
+  if (e.target !== f) return;
+  if (f.id === 'modal-guarda') { if (!criando) fecharGuarda(); }
+  else if (f.id === 'modal-geladeira') fecharGeladeira();
+  else if (f.id === 'modal-leitor') f.hidden = true;
+}));
+$('#modal-guarda [data-fechar]').onclick = () => fecharGuarda();
+$('#modal-geladeira [data-fechar]').onclick = () => fecharGeladeira();
+$('#modal-leitor [data-fechar]').onclick = () => { $('#modal-leitor').hidden = true; };
 
-function renderEditor() {
-  for (const campo of ['pele', 'corCabelo', 'camisa', 'calca', 'cabelo', 'acessorio']) {
-    $('#ed-' + campo).querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.valor === estado.char[campo])));
+// ── Cartões de item: usados no guarda-roupa e na geladeira
+function cartaoItem(it, equipado, atual) {
+  const meuItem = tem(it.id);
+  const b = el('button', 'item', null, { 'aria-current': String(atual === it.id) });
+  b.dataset.id = it.id;
+  b.dataset.estado = equipado ? 'equipado' : meuItem ? 'tenho' : 'bloqueado';
+  const img = new Image();
+  img.alt = '';
+  img.src = miniatura(it.id);
+  b.append(img, el('b', '', it.nome));
+  if (!meuItem) { const p = el('small'); p.append(el('i', 'moeda'), String(PRECO)); b.appendChild(p); }
+  b.setAttribute('aria-label', it.nome + (equipado ? ' (em uso)' : meuItem ? '' : ` — bloqueado, ${PRECO} moedas`));
+  return b;
+}
+function cartaoVazio(nome, equipado) {
+  const b = el('button', 'item');
+  b.dataset.id = '';
+  b.dataset.estado = equipado ? 'equipado' : 'tenho';
+  b.append(el('span', 'vago', '—'), el('b', '', nome));
+  return b;
+}
+// Painel com a descrição do item e, se estiver bloqueado, o botão de compra.
+function mostrarDetalhe(caixa, it, opc) {
+  caixa.textContent = '';
+  if (!it) { caixa.hidden = true; return; }
+  caixa.hidden = false;
+  const meuItem = tem(it.id);
+  caixa.dataset.estado = meuItem ? 'tenho' : 'bloqueado';
+  if (opc.capa) { const c = el('span', 'capa'); c.style.setProperty('--cor', meuItem ? it.cor : '#3a3530'); caixa.appendChild(c); }
+  else { const img = new Image(); img.alt = ''; img.src = miniatura(it.id); caixa.appendChild(img); }
+  const txt = el('div');
+  txt.append(el('b', '', it.nome || it.titulo), el('p', '', it.desc || (it.autor ? 'de ' + it.autor : '')));
+  if (it.efeito) txt.appendChild(el('span', 'efeito', 'Efeito no próximo pomodoro: ' + EFEITOS[it.efeito].toLowerCase()));
+  caixa.appendChild(txt);
+  if (meuItem) {
+    if (opc.acao) { const b = el('button', 'botao principal', opc.acao); b.onclick = opc.aoUsar; caixa.appendChild(b); }
+    return;
   }
-  $('#ed-barba').setAttribute('aria-pressed', String(estado.char.barba));
+  const falta = PRECO - moedas();
+  const b = el('button', 'botao principal');
+  if (falta > 0) { b.textContent = `Faltam ${falta} moedas`; b.disabled = true; b.title = `Mais ${falta} min de foco`; }
+  else { b.append('Desbloquear · ', el('i', 'moeda'), ' ' + PRECO); b.onclick = async () => { b.disabled = true; if (await comprar(it.id, it.nome || it.titulo)) opc.aoComprar(); else b.disabled = false; }; }
+  caixa.appendChild(b);
 }
 
-let charTimer = 0;
-function publicarPerfil() {
-  LS.set('pomo-char', estado.char);
-  LS.set('pomo-nome', estado.nome);
-  const i = estado.meu, eu = uid();
-  if (i >= 0 && estado.sala.seats[i] && estado.sala.seats[i].uid === eu) {
-    estado.sala.seats[i].char = estado.char;
-    estado.sala.seats[i].nome = estado.nome;
-    renderSala();
+// ───────────────────────── Guarda-roupa ─────────────────────────
+
+const modalGuarda = $('#modal-guarda');
+const ABAS = [['aparencia', 'Aparência'], ['acessorio', 'Acessórios'], ['pets', 'Pets'], ['diversao', 'Diversão'], ['mesa', 'Mesa']];
+let abaGuarda = 'aparencia', itemGuarda = '', rascunho = null;
+const charAtual = () => (criando ? rascunho : estado.conta.char);
+
+// Prévia de corpo inteiro: arraste para girar.
+const previa = (() => {
+  const cv = $('#previa');
+  let r = null, c = null, cam = null, p = null, pet = null, item = null, giro = 0.3, arrasto = null, chave = '', balanco = 1;
+  const base = new THREE.Group();
+  function preparar() {
+    r = new THREE.WebGLRenderer({ canvas: cv, antialias: true, alpha: true });
+    r.setPixelRatio(Math.min(devicePixelRatio, 2));
+    r.toneMapping = THREE.NeutralToneMapping;
+    c = new THREE.Scene();
+    c.add(base);
+    c.add(new THREE.HemisphereLight('#fff6ea', '#b9a48f', 1.9));
+    const d = new THREE.DirectionalLight('#ffffff', 2.2);
+    d.position.set(1.5, 2.5, 3);
+    c.add(d);
+    const sombra = new THREE.Mesh(new THREE.CircleGeometry(0.42, 32), new THREE.MeshBasicMaterial({ color: '#7a5a3a', transparent: true, opacity: 0.16 }));
+    sombra.rotation.x = -Math.PI / 2;
+    sombra.position.y = 0.002;
+    c.add(sombra);
+    cam = new THREE.PerspectiveCamera(28, 1, 0.1, 30);
+    cam.position.set(0, 0.84, 3.35);
+    cam.lookAt(0, 0.66, 0);
   }
-  clearTimeout(charTimer);
-  charTimer = setTimeout(() => {
-    if (!estado.usuario) return;
-    estado.backend.salvarPerfil(eu, { char: estado.char, nome: estado.nome }).catch(() => {});
-    if (estado.meu < 0) return;
-    const j = estado.meu;
-    mutar(s => {
-      if (!s.seats[j] || s.seats[j].uid !== eu) return undefined;
-      s.seats[j].char = estado.char;
-      s.seats[j].nome = estado.nome;
-      return s;
-    });
-  }, 450);
-}
+  cv.addEventListener('pointerdown', e => { arrasto = e.clientX; cv.setPointerCapture(e.pointerId); });
+  cv.addEventListener('pointermove', e => { if (arrasto === null) return; giro += (e.clientX - arrasto) * 0.012; arrasto = e.clientX; });
+  cv.addEventListener('pointerup', () => { arrasto = null; });
+  cv.addEventListener('pointercancel', () => { arrasto = null; });
+  return {
+    dimensionar() {
+      if (!r) return;
+      const w = cv.clientWidth, h = cv.clientHeight;
+      if (!w || !h) return;
+      r.setSize(w, h, false);
+      cam.aspect = w / h;
+      cam.updateProjectionMatrix();
+    },
+    // Mostra o personagem com o pet e, na aba Diversão, usando o item escolhido.
+    definir(char, eq, aba) {
+      if (!r) preparar();
+      if (!p) { p = criarPersonagem(char); base.add(p.grupo); } else p.definir(char);
+      const nova = eq.pet + '|' + (aba === 'diversao' ? eq.diversao : '');
+      if (nova === chave) return;
+      chave = nova;
+      if (pet) { pet.grupo.removeFromParent(); descartarObjeto(pet.grupo); pet = null; }
+      if (item) { item.removeFromParent(); descartarObjeto(item); item = null; }
+      pet = eq.pet ? criarPet(eq.pet) : null;
+      if (pet) { if (pet.noOmbro) p.ombroPet.add(pet.grupo); else { pet.grupo.position.set(0.36, 0, 0.16); pet.grupo.rotation.y = -0.4; base.add(pet.grupo); } }
+      item = aba === 'diversao' ? criarItem(eq.diversao) : null;
+      if (item) {
+        const u = item.userData;
+        (u.onde === 'frente' ? p.frente : p.maoD).add(item);
+        if (u.pos) item.position.set(u.pos[0], u.pos[1], u.pos[2]);
+        item.rotation.set(u.incl || 0, 0, u.rolar || 0);
+      }
+    },
+    desenhar(t, dt) {
+      if (!r || !p) return;
+      // Balança de leve para mostrar os lados; arrastar gira à vontade.
+      balanco += ((arrasto === null ? 1 : 0) - balanco) * Math.min(1, dt * 3);
+      base.rotation.y = giro + Math.sin(t * 0.7) * 0.42 * balanco;
+      p.atualizar(t, dt, { base: 'pe', gesto: item ? item.userData.id : 'emPe' });
+      if (pet) pet.atualizar(t, dt, 'parado', 0);
+      if (item && item.userData.animar) item.userData.animar(t);
+      r.render(c, cam);
+    }
+  };
+})();
+
 function mudarChar(parcial) {
-  estado.char = normalizarChar(Object.assign({}, estado.char, parcial));
-  previa.p.definir(estado.char);
-  renderEditor();
-  publicarPerfil();
+  if (criando) { rascunho = normalizarChar(Object.assign({}, rascunho, parcial)); renderGuarda(); return; }
+  mutarConta(c => { c.char = normalizarChar(Object.assign({}, c.char, parcial)); });
+  publicarAssento();
+  renderGuarda();
 }
+function mudarEq(slot, id) {
+  mutarConta(c => { c.eq[slot] = id; });
+  publicarAssento();
+  renderDoca();
+}
+function usarItem(it) {
+  if (it.slot === 'acessorio') mudarChar({ acessorio: it.id });
+  else mudarEq(it.slot, it.id);
+}
+
+function campo(titulo) {
+  const c = el('div', 'campo'), g = el('div', 'grade');
+  c.append(el('span', '', titulo), g);
+  return [c, g];
+}
+function gradeItens(corpo, titulo, slot, opcional) {
+  const itens = doSlot(slot), ch = charAtual(), eq = estado.conta.eq;
+  const usado = slot === 'acessorio' ? ch.acessorio : eq[slot];
+  if (titulo) corpo.appendChild(el('div', 'linha-titulo')).appendChild(el('span', '', titulo));
+  const g = el('div', 'itens');
+  g.style.marginTop = titulo ? '6px' : '';
+  if (opcional) {
+    const v = cartaoVazio(opcional, !usado);
+    v.onclick = () => { itemGuarda = ''; mudarEq(slot, ''); renderGuarda(); };
+    g.appendChild(v);
+  }
+  for (const it of itens) {
+    const b = cartaoItem(it, usado === it.id, itemGuarda);
+    b.onclick = () => {
+      itemGuarda = it.id;
+      if (tem(it.id) && !(criando && slot !== 'acessorio')) usarItem(it);
+      renderGuarda();
+    };
+    g.appendChild(b);
+  }
+  corpo.appendChild(g);
+}
+function renderGuarda() {
+  if (modalGuarda.hidden || !estado.conta) return;
+  const ch = charAtual(), corpo = $('#guarda-corpo');
+  const rolagem = corpo.scrollTop;
+  $('#guarda-abas').querySelectorAll('.aba').forEach(b => {
+    b.setAttribute('aria-selected', String(b.dataset.aba === abaGuarda));
+    b.hidden = criando && !['aparencia', 'acessorio'].includes(b.dataset.aba);
+  });
+  corpo.textContent = '';
+  if (abaGuarda === 'aparencia') {
+    const topo = el('div', 'linha-titulo');
+    const sortear = el('button', 'mini', 'Sortear');
+    sortear.onclick = () => mudarChar(charAleatorio(doSlot('acessorio').filter(i => tem(i.id)).map(i => i.id)));
+    topo.append(el('span', '', 'Escolha rápida'), sortear);
+    const prontos = el('div', 'grade');
+    prontos.style.marginTop = '6px';
+    PRESETS.forEach((p, i) => {
+      const b = el('button', 'preset', null, { 'aria-label': `Personagem pronto ${i + 1}` });
+      b.style.setProperty('--pele', p.pele);
+      b.style.setProperty('--cab', p.cabelo === 'careca' ? 'transparent' : p.corCabelo);
+      b.style.setProperty('--cam', p.camisa);
+      b.appendChild(el('i'));
+      b.onclick = () => mudarChar(Object.assign({}, p, { acessorio: tem(p.acessorio) ? p.acessorio : 'nenhum' }));
+      prontos.appendChild(b);
+    });
+    corpo.append(topo, prontos);
+    const cores = (titulo, chave, lista) => {
+      const [c, g] = campo(titulo);
+      lista.forEach((cor, i) => {
+        const b = el('button', 'amostra', null, { 'aria-label': `${titulo} ${i + 1}`, 'aria-pressed': String(ch[chave] === cor) });
+        b.style.background = cor;
+        b.onclick = () => mudarChar({ [chave]: cor });
+        g.appendChild(b);
+      });
+      corpo.appendChild(c);
+    };
+    const opcoes = (titulo, chave, lista) => {
+      const [c, g] = campo(titulo);
+      for (const [id, nome] of lista) {
+        const b = el('button', 'opcao', nome, { 'aria-pressed': String(ch[chave] === id) });
+        b.onclick = () => mudarChar({ [chave]: id });
+        g.appendChild(b);
+      }
+      corpo.appendChild(c);
+      return g;
+    };
+    cores('Pele', 'pele', PELES);
+    opcoes('Cabelo', 'cabelo', CABELOS);
+    cores('Cor do cabelo', 'corCabelo', CORES_CABELO);
+    opcoes('Olhos', 'olhos', OLHOS);
+    cores('Cor dos olhos', 'corOlhos', CORES_OLHOS);
+    cores('Roupa', 'camisa', CORES_ROUPA);
+    cores('Calça', 'calca', CORES_CALCA);
+    const [c, g] = campo('Rosto');
+    const barba = el('button', 'opcao', 'Barba', { 'aria-pressed': String(ch.barba) });
+    barba.onclick = () => mudarChar({ barba: !ch.barba });
+    g.appendChild(barba);
+    corpo.appendChild(c);
+  } else if (abaGuarda === 'acessorio') gradeItens(corpo, '', 'acessorio');
+  else if (abaGuarda === 'pets') {
+    gradeItens(corpo, 'Companhia', 'pet', 'Sem pet');
+    gradeItens(corpo, 'Brinquedos', 'brinquedo', 'Nenhum');
+    gradeItens(corpo, 'Comidinhas', 'petisco', 'Nenhuma');
+  } else if (abaGuarda === 'diversao') {
+    corpo.appendChild(el('p', 'vazio', 'O que seu personagem usa quando você clica em Diversão, antes de começar e nos intervalos.')).style.marginBottom = '10px';
+    gradeItens(corpo, '', 'diversao');
+  } else {
+    gradeItens(corpo, 'Plantas', 'planta', 'Sem planta');
+    gradeItens(corpo, 'Computadores', 'computador');
+  }
+  corpo.scrollTop = rolagem;
+  const it = abaGuarda === 'aparencia' ? null : ITEM[itemGuarda];
+  mostrarDetalhe($('#guarda-detalhe'), it && tem(it.id) && !it.desc ? null : it, { aoComprar: () => { if (!(criando && it.slot !== 'acessorio')) usarItem(it); renderGuarda(); } });
+  previa.definir(ch, estado.conta.eq, abaGuarda);
+  if (document.activeElement !== $('#nome')) $('#nome').value = estado.conta.nome;
+}
+for (const [id, nome] of ABAS) {
+  const b = el('button', 'aba', nome, { role: 'tab' });
+  b.dataset.aba = id;
+  b.onclick = () => { abaGuarda = id; itemGuarda = ''; $('#guarda-corpo').scrollTop = 0; renderGuarda(); };
+  $('#guarda-abas').appendChild(b);
+}
+function abrirGuarda() {
+  if (!estado.conta) return;
+  modalGuarda.dataset.modo = criando ? 'criar' : 'editar';
+  $('#guarda-titulo').textContent = criando ? 'Crie seu personagem' : (cenario && cenario.objetos.guarda ? cenario.objetos.guarda.nome : 'Guarda-roupa');
+  $('#btn-criar').hidden = !criando;
+  if (criando && !['aparencia', 'acessorio'].includes(abaGuarda)) abaGuarda = 'aparencia';
+  itemGuarda = '';
+  modalGuarda.hidden = false;
+  renderGuarda();
+  requestAnimationFrame(() => previa.dimensionar());
+}
+function fecharGuarda() {
+  if (modalGuarda.hidden) return;
+  modalGuarda.hidden = true;
+  if (estado.at && estado.at.k === 'guarda') { pedido = ''; definirAt(null); }
+}
+// Primeiro login: montar o personagem é obrigatório (mesmo com um pomodoro rodando).
+function abrirCriacao() {
+  if (criando) return;
+  criando = true;
+  rascunho = normalizarChar(charAleatorio(['nenhum', 'oculos', 'fones', 'bone', 'gorro', 'chapeu']));
+  abaGuarda = 'aparencia';
+  abrirGuarda();
+}
+$('#btn-criar').onclick = () => {
+  const ch = rascunho, nome = $('#nome').value.trim().slice(0, 20) || estado.conta.nome || 'Convidado';
+  criando = false;
+  mutarConta(c => { c.char = ch; c.nome = nome; if (!c.criado) c.criado = agora(); });
+  modalGuarda.hidden = true;
+  renderSala();
+  toast('Personagem criado. Clique numa cadeira para sentar.');
+};
+let nomeTimer = 0;
 $('#nome').oninput = e => {
-  estado.nome = e.target.value.trim().slice(0, 20) || 'Convidado';
-  publicarPerfil();
+  const nome = e.target.value.trim().slice(0, 20) || 'Convidado';
+  if (criando) { estado.conta.nome = nome; return; }
+  clearTimeout(nomeTimer);
+  nomeTimer = setTimeout(() => { mutarConta(c => { c.nome = nome; }); publicarAssento(); }, 400);
 };
 
-const painelChar = $('#painel-char');
-function abrirPainelChar(aberto) {
-  painelChar.dataset.aberto = String(aberto);
-  $('#char-cabecalho').setAttribute('aria-expanded', String(aberto));
-  if (aberto) requestAnimationFrame(() => previa.dimensionar());
+// ───────────────────────── Geladeira ─────────────────────────
+
+const modalGeladeira = $('#modal-geladeira');
+let itemGeladeira = '';
+function pegarSnack(id) {
+  const it = ITEM[id];
+  mutarConta(c => { c.eq.snack = id; });
+  // Bebidas com efeito valem para o próximo pomodoro inteiro.
+  estado.ef = it && it.efeito ? { t: it.efeito, a: false } : null;
+  modalGeladeira.hidden = true;
+  if (estado.meu >= 0 && id) definirAt({ k: 'geladeira', v: id, t: agora() });
+  else definirAt(null);
+  if (it && it.efeito) toast(`${it.nome}: ${EFEITOS[it.efeito].toLowerCase()} no próximo pomodoro.`);
 }
-$('#char-cabecalho').onclick = () => abrirPainelChar(painelChar.dataset.aberto !== 'true');
-if (innerWidth <= 1140) abrirPainelChar(false);
+function renderGeladeira() {
+  if (modalGeladeira.hidden || !estado.conta) return;
+  const corpo = $('#geladeira-corpo'), usado = estado.conta.eq.snack;
+  const rolagem = corpo.scrollTop;
+  corpo.textContent = '';
+  corpo.appendChild(el('p', 'vazio', 'Escolha um lanche: seu personagem pega e leva para a mesa. Só cabe um por vez.')).style.marginBottom = '4px';
+  if (usado) {
+    const tirar = corpo.appendChild(el('button', 'mini', 'Tirar o lanche da mesa'));
+    tirar.style.marginBottom = '10px';
+    tirar.onclick = () => pegarSnack('');
+  }
+  CATEGORIAS_SNACK.forEach(([cat, nome]) => {
+    corpo.appendChild(el('div', 'linha-titulo')).appendChild(el('span', '', nome));
+    const g = el('div', 'itens');
+    g.style.marginTop = '6px';
+    for (const it of doSlot('snack').filter(i => i.cat === cat)) {
+      const b = cartaoItem(it, usado === it.id, itemGeladeira);
+      b.onclick = () => { itemGeladeira = it.id; renderGeladeira(); };
+      g.appendChild(b);
+    }
+    corpo.appendChild(g);
+  });
+  corpo.scrollTop = rolagem;
+  const it = ITEM[itemGeladeira];
+  mostrarDetalhe($('#geladeira-detalhe'), it, { acao: 'Pegar', aoUsar: () => pegarSnack(it.id), aoComprar: () => renderGeladeira() });
+}
+function abrirGeladeira() {
+  if (!estado.conta) return;
+  $('#geladeira-titulo').textContent = cenario && cenario.objetos.geladeira ? cenario.objetos.geladeira.nome : 'Geladeira';
+  itemGeladeira = '';
+  modalGeladeira.hidden = false;
+  renderGeladeira();
+}
+function fecharGeladeira() {
+  if (modalGeladeira.hidden) return;
+  modalGeladeira.hidden = true;
+  if (estado.at && estado.at.k === 'geladeira' && !estado.at.v) { pedido = ''; definirAt(null); }
+}
+
+// ───────────────────────── Leitor ─────────────────────────
+
+const modalLeitor = $('#modal-leitor');
+let livroVisto = '';
+function lerLivro(id) {
+  modalLeitor.hidden = true;
+  pedido = '';
+  definirAt(id ? { k: 'ler', v: id, t: agora() } : null);
+}
+function renderLeitor() {
+  if (modalLeitor.hidden || !estado.conta) return;
+  const corpo = $('#leitor-corpo'), lendo = estado.at && estado.at.k === 'ler' ? estado.at.v : '';
+  const rolagem = corpo.scrollTop;
+  corpo.textContent = '';
+  corpo.appendChild(el('p', 'vazio', 'Escolha um título: seu personagem lê até a pausa acabar. Cada livro leva uns 40 minutos de pausa.')).style.marginBottom = '10px';
+  const lista = el('div', 'livros');
+  for (const l of LIVROS) {
+    const meuLivro = tem(l.id), pct = lidoPct(l.id);
+    const b = el('button', 'livro', null, { 'aria-current': String(lendo === l.id) });
+    b.dataset.estado = meuLivro ? 'tenho' : 'bloqueado';
+    const capa = el('span', 'capa');
+    capa.style.setProperty('--cor', l.cor);
+    const txt = el('span', 'txt');
+    txt.append(el('b', '', l.titulo), el('small', '', l.autor));
+    const barra = el('div', 'barra'), cheio = el('i');
+    cheio.style.width = pct + '%';
+    barra.appendChild(cheio);
+    if (meuLivro) txt.appendChild(barra);
+    const fim = el('span', 'pct');
+    if (meuLivro) fim.textContent = pct >= 100 ? 'Lido' : lendo === l.id ? `Lendo · ${pct}%` : pct + '%';
+    else fim.append(el('i', 'moeda'), String(PRECO));
+    b.append(capa, txt, fim);
+    b.onclick = () => { if (meuLivro) lerLivro(lendo === l.id ? '' : l.id); else { livroVisto = l.id; renderLeitor(); } };
+    lista.appendChild(b);
+  }
+  corpo.appendChild(lista);
+  corpo.scrollTop = rolagem;
+  const l = LIVRO[livroVisto];
+  mostrarDetalhe($('#leitor-detalhe'), l && !tem(l.id) ? l : null, { capa: true, aoComprar: () => { livroVisto = ''; renderLeitor(); } });
+}
+function abrirLeitor() {
+  livroVisto = '';
+  modalLeitor.hidden = false;
+  renderLeitor();
+}
+
+// ───────────────────────── Conta e estatísticas ─────────────────────────
+
+function tempoLongo(ms) {
+  const min = Math.floor(ms / 60000), h = Math.floor(min / 60);
+  return h ? `${h}h ${String(min % 60).padStart(2, '0')}min` : `${min} min`;
+}
+function renderStats() {
+  const p = $('#painel-conta'), c = estado.conta;
+  if (p.hidden || !c) return;
+  const dia = hojeTexto(), hoje = c.hoje.d === dia ? c.hoje : { p: 0, ms: 0 };
+  const lidos = LIVROS.filter(l => lidoMs(l.id) >= MS_LIVRO).length;
+  $('#conta-nome').textContent = estado.backend.tipo === 'local' ? `${c.nome} · modo local` : (estado.usuario.nome || c.nome);
+  const dl = $('#conta-stats');
+  dl.textContent = '';
+  const linhas = [
+    ['Moedas', String(moedas())],
+    ['Pomodoros concluídos', String(c.pomos + pend.pomos)],
+    ['Tempo de foco', tempoLongo(c.focoMs + pend.ms)],
+    ['Hoje', `${hoje.p + pend.pomos} pomodoro${hoje.p + pend.pomos === 1 ? '' : 's'} · ${tempoLongo(hoje.ms + pend.ms)}`],
+    ['Recompensas', `${Object.keys(c.inv).length} de ${TOTAL_RECOMPENSAS}`],
+    ['Livros lidos', `${lidos} de ${LIVROS.length}`]
+  ];
+  for (const [k, v] of linhas) dl.append(el('dt', '', k), el('dd', '', v));
+}
+function renderConta() {
+  const c = estado.conta;
+  $('#btn-conta').hidden = !estado.usuario || !c;
+  if (!c) return;
+  const m = String(moedas());
+  $('#moedas').textContent = m;
+  document.querySelectorAll('[data-moedas]').forEach(e => { e.textContent = m; });
+  $('#usuario-nome').textContent = c.nome;
+  renderStats();
+  renderTarefas();
+  renderGuarda();
+  renderGeladeira();
+  renderLeitor();
+}
+$('#btn-conta').onclick = () => {
+  const p = $('#painel-conta');
+  p.hidden = !p.hidden;
+  $('#btn-conta').setAttribute('aria-expanded', String(!p.hidden));
+  renderStats();
+};
+addEventListener('pointerdown', e => {
+  if (!$('#painel-conta').hidden && !e.target.closest('#painel-conta,#btn-conta')) { $('#painel-conta').hidden = true; $('#btn-conta').setAttribute('aria-expanded', 'false'); }
+  if (!menuPasseio.hidden && !e.target.closest('#menu-passeio,#doca')) fecharMenuPasseio();
+});
+$('#btn-moedas-teste').onclick = () => mutarConta(c => { c.bonus += 100; });
+
+// ───────────────────────── Tarefas ─────────────────────────
+
+let tarefasVistas = '';
+function renderTarefas() {
+  const c = estado.conta;
+  if (!c) return;
+  const assinatura = JSON.stringify(c.tarefas);
+  if (assinatura === tarefasVistas) return;
+  tarefasVistas = assinatura;
+  const ul = $('#tarefas-lista');
+  ul.textContent = '';
+  let feitas = 0;
+  for (const t of c.tarefas) {
+    if (t.ok) feitas++;
+    const li = el('li', t.ok ? 'feita' : ''), rot = el('label'), cx = el('input', '', null, { type: 'checkbox' });
+    cx.checked = t.ok;
+    cx.onchange = () => mutarConta(k => { const a = k.tarefas.find(x => x.id === t.id); if (a) a.ok = cx.checked; });
+    rot.append(cx, el('span', '', t.txt));
+    const x = el('button', 'x', '×', { 'aria-label': 'Remover tarefa: ' + t.txt });
+    x.onclick = () => mutarConta(k => { k.tarefas = k.tarefas.filter(a => a.id !== t.id); });
+    li.append(rot, x);
+    ul.appendChild(li);
+  }
+  $('#tarefas-vazio').hidden = c.tarefas.length > 0;
+  $('#tarefas-conta').textContent = c.tarefas.length ? `${feitas}/${c.tarefas.length}` : '';
+  $('#tarefas-limpar').hidden = !feitas;
+}
+$('#tarefas-form').onsubmit = e => {
+  e.preventDefault();
+  const inp = $('#tarefa-nova'), txt = inp.value.trim().slice(0, 80);
+  if (!txt || !estado.conta) return;
+  if (estado.conta.tarefas.length >= 40) return void toast('A lista comporta até 40 tarefas. Limpe as concluídas.');
+  inp.value = '';
+  const nova = { id: idCurto(), txt, ok: false };
+  mutarConta(c => { if (c.tarefas.length < 40 && !c.tarefas.some(a => a.id === nova.id)) c.tarefas.push(Object.assign({}, nova)); });
+};
+$('#tarefas-limpar').onclick = () => mutarConta(c => { c.tarefas = c.tarefas.filter(a => !a.ok); });
+
+// ───────────────────────── Chat ─────────────────────────
+
+const painelChat = $('#painel-chat');
+let chatVisto = null, chatAssinatura = '', chatNovas = 0;
+function renderSelo() {
+  $('#chat-novas').hidden = !chatNovas;
+  $('#chat-novas').textContent = String(chatNovas);
+}
+function novaMensagem(m) {
+  if (agora() - m.t > 20000) return;
+  for (let i = 0; i < 4; i++) {
+    const o = estado.sala.seats[i];
+    if (o && o.uid === m.u && bonecos[i]) mostrarBalao(i, m.x);
+  }
+  if (m.u === uid()) return;
+  tocar('msg');
+  if (painelChat.dataset.aberto !== 'true') { chatNovas++; renderSelo(); }
+}
+function renderChat() {
+  const s = estado.sala, lista = $('#chat-lista');
+  const assinatura = s.chat.map(m => m.i).join(',');
+  if (assinatura !== chatAssinatura) {
+    chatAssinatura = assinatura;
+    lista.textContent = '';
+    for (const m of s.chat) {
+      const linha = el('div', 'msg' + (m.u === uid() ? ' minha' : ''));
+      linha.append(el('b', '', m.n || 'Alguém'), m.x);
+      lista.appendChild(linha);
+    }
+    lista.scrollTop = lista.scrollHeight;
+    $('#chat-vazio').hidden = s.chat.length > 0;
+  }
+  if (!salaCarregada) return;
+  if (chatVisto === null) { chatVisto = new Set(s.chat.map(m => m.i)); return; }
+  for (const m of s.chat) if (!chatVisto.has(m.i)) { chatVisto.add(m.i); novaMensagem(m); }
+}
+$('#chat-form').onsubmit = e => {
+  e.preventDefault();
+  const inp = $('#chat-texto'), x = inp.value.trim().slice(0, 140);
+  if (!x || !estado.usuario || !estado.conta) return;
+  inp.value = '';
+  const m = { i: idCurto(), u: uid(), n: estado.conta.nome, x };
+  mutar((s, t) => {
+    if (s.chat.some(k => k.i === m.i)) return s;
+    s.chat.push(Object.assign({ t }, m));
+    s.chat = s.chat.slice(-25);
+    return s;
+  });
+};
+// Tarefas e chat recolhem; em telas estreitas começam fechados.
+for (const p of document.querySelectorAll('.painel')) {
+  const cab = p.querySelector('.cabecalho');
+  const abrir = aberto => {
+    p.dataset.aberto = String(aberto);
+    cab.setAttribute('aria-expanded', String(aberto));
+    if (p === painelChat && aberto) { chatNovas = 0; renderSelo(); const l = $('#chat-lista'); l.scrollTop = l.scrollHeight; }
+  };
+  cab.onclick = () => abrir(p.dataset.aberto !== 'true');
+  if (innerWidth <= 1140) abrir(false);
+}
 
 // Sala: convite e sala nova
 $('#btn-convidar').onclick = async () => {
@@ -766,64 +1656,86 @@ addEventListener('hashchange', () => {
 });
 $('#btn-fechar-aviso').onclick = () => { $('#aviso-regras').hidden = true; };
 
-// Clique nas cadeiras
-const raio = new THREE.Raycaster(), ponteiro = new THREE.Vector2();
+// ───────────────────────── Clique nas cadeiras e nos objetos ─────────────────────────
+
+const raio = new THREE.Raycaster(), ponteiro = new THREE.Vector2(), dicaObjeto = $('#dica-objeto');
 let sobre = -1, toque = null;
-function assentoEm(e) {
+function aparece(o) {
+  for (let p = o; p; p = p.parent) if (!p.visible) return false;
+  return true;
+}
+function alvoEm(e) {
   const r = canvas.getBoundingClientRect();
   ponteiro.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
   raio.setFromCamera(ponteiro, camera);
-  const hit = raio.intersectObjects(mesa.alvos, false)[0];
-  return hit ? hit.object.userData.assento : -1;
+  // Já sentado, as cadeiras deixam de ser alvo (troca-se de lugar pela barra de baixo):
+  // assim elas não ficam na frente dos objetos do cenário.
+  const alvos = estado.meu >= 0 ? (cenario ? cenario.alvos : []) : mesa.alvos.concat(cenario ? cenario.alvos : []);
+  for (const hit of raio.intersectObjects(alvos, false)) {
+    if (!aparece(hit.object)) continue;
+    const u = hit.object.userData;
+    return u.objeto ? { objeto: u.objeto } : { assento: u.assento };
+  }
+  return null;
 }
 canvas.addEventListener('pointermove', e => {
   if (e.pointerType !== 'mouse') return;
-  sobre = estado.usuario ? assentoEm(e) : -1;
-  canvas.style.cursor = sobre >= 0 && mesa.assentos[sobre].livre ? 'pointer' : 'grab';
+  const a = estado.usuario && estado.conta ? alvoEm(e) : null;
+  sobre = a && a.assento !== undefined ? a.assento : -1;
+  const obj = a && a.objeto && estado.meu >= 0 ? cenario.objetos[a.objeto] : null;
+  dicaObjeto.hidden = !obj;
+  if (obj) {
+    dicaObjeto.textContent = obj.nome + (podeBrincar() ? '' : ' · no intervalo');
+    dicaObjeto.style.transform = `translate(${e.clientX + 14}px,${e.clientY + 18}px)`;
+  }
+  canvas.style.cursor = (sobre >= 0 && mesa.assentos[sobre].livre) || obj ? 'pointer' : 'grab';
 });
-canvas.addEventListener('pointerleave', () => { sobre = -1; });
+canvas.addEventListener('pointerleave', () => { sobre = -1; dicaObjeto.hidden = true; });
 canvas.addEventListener('pointerdown', e => { toque = { x: e.clientX, y: e.clientY }; });
 canvas.addEventListener('pointerup', e => {
   if (!toque) return;
   const moveu = Math.hypot(e.clientX - toque.x, e.clientY - toque.y);
   toque = null;
   if (moveu > 6 || !estado.usuario) return;
-  const i = assentoEm(e);
-  if (i < 0) return;
-  const o = vivo(estado.sala.seats[i], agora());
-  if (!o) sentar(i);
+  const a = alvoEm(e);
+  if (!a) return;
+  if (a.objeto) return void usarObjeto(a.objeto);
+  const o = vivo(estado.sala.seats[a.assento], agora());
+  if (!o) sentar(a.assento);
   else if (o.uid !== uid()) toast(`Esse assento é de ${o.nome || 'outra pessoa'}.`);
 });
 
 // ───────────────────────── Login ─────────────────────────
 
-const primeiroNome = n => String(n || '').trim().split(/\s+/)[0].slice(0, 20);
+function primeiroNome(n) { return String(n || '').trim().split(/\s+/)[0].slice(0, 20); }
 
 async function aoUsuario(u) {
+  if (cancelarConta) { cancelarConta(); cancelarConta = null; }
   if (!u) {
     estado.usuario = null;
     if (cancelarAssinatura) { cancelarAssinatura(); cancelarAssinatura = null; }
     estado.servidor = null;
+    pendentes = [];
     estado.sala = salaNova();
     estado.quero = -1;
-    $('#login').hidden = false;
-    $('#usuario').hidden = true;
+    estado.conta = null;
+    estado.at = estado.ef = null;
+    contaBruta = null;
+    criando = false;
+    salaCarregada = false;
+    for (const m of document.querySelectorAll('.fundo-modal')) m.hidden = m.id !== 'login';
+    $('#painel-conta').hidden = true;
     ultimoTexto = '';
+    renderConta();
     renderSala();
     return;
   }
   $('#login').hidden = true;
-  let perfil = null;
-  try { perfil = await estado.backend.prepararPerfil(u.uid); } catch (e) { tratarErro(e); }
   estado.usuario = u;
-  if (perfil && perfil.char) estado.char = normalizarChar(perfil.char);
-  estado.nome = (perfil && perfil.nome) || estado.nome || primeiroNome(u.nome) || 'Convidado';
-  $('#nome').value = estado.nome;
-  $('#usuario-nome').textContent = estado.backend.tipo === 'local' ? 'Modo local' : (u.nome || 'Conectado');
-  $('#usuario').hidden = false;
-  previa.p.definir(estado.char);
-  renderEditor();
+  try { await estado.backend.acertarRelogio(u.uid); } catch (e) { tratarErro(e); }
+  $('#btn-moedas-teste').hidden = estado.backend.tipo !== 'local';
   ultimoTexto = '';
+  cancelarConta = estado.backend.assinar('u-' + u.uid, aoConta, tratarErro);
   entrarSala(idDaHash());
 }
 
@@ -841,27 +1753,42 @@ $('#btn-google').onclick = async () => {
 $('#btn-local').onclick = () => { location.search = '?local'; };
 $('#btn-sair').onclick = async () => {
   estado.quero = -1;
+  await descarregar();
   await sairDoAssento(estado.salaId);
   if (estado.backend.tipo === 'local') { location.search = ''; return; }
   estado.backend.sair();
 };
-addEventListener('pagehide', () => { if (estado.meu >= 0) sairDoAssento(estado.salaId); });
-document.addEventListener('visibilitychange', () => { if (!document.hidden) { batida(); tique(); } });
+addEventListener('pagehide', () => { anotarVolta(); descarregar(); if (estado.meu >= 0) sairDoAssento(estado.salaId); });
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) descarregar();
+  else { batida(); tique(); }
+});
 
 // ───────────────────────── Laços ─────────────────────────
 
-const relogio = new THREE.Clock();
-function quadro() {
-  requestAnimationFrame(quadro);
-  const dt = Math.min(relogio.getDelta(), 0.1), t = relogio.elapsedTime;
+const relogio = new THREE.Clock(), ativos = new Set();
+let tCena = 0;
+// Avança a cena (câmera, cenário, personagens) em dt segundos.
+function simular(dt) {
+  const t = tCena += dt;
   if (giro) avancarGiro(dt);
+  seguirCamera(dt);
   controles.update();
-  if (cenario) cenario.atualizar(t, dt, camera);
-  mesa.atualizar(t, dt, camera, { fase: fase3d === 'foco' || fase3d === 'pausa' ? (modo3d === 'ocioso' ? 'espera' : fase3d) : fase3d, marcadores: !!estado.usuario && estado.meu < 0, sobre });
-  for (const b of bonecos) if (b) b.p.atualizar(t, dt, modo3d);
+  const pronto = !!estado.usuario && !!estado.conta && !!estado.conta.char;
+  ativos.clear();
+  for (const o of bonecos) if (o && o.b.onde && o.b.onde !== 'assento') ativos.add(o.b.onde);
+  if (cenario) cenario.atualizar(t, dt, camera, { ativos, marcas: pronto && estado.meu >= 0 && podeBrincar() });
+  mesa.atualizar(t, dt, camera, { fase: pausadoAtual ? 'espera' : faseAtual, marcadores: pronto && estado.meu < 0, sobre });
+  for (const o of bonecos) if (o) o.b.atualizar(t, dt);
+  emotes.atualizar(dt);
+}
+function animar() {
+  requestAnimationFrame(animar);
+  const dt = Math.min(relogio.getDelta(), 0.1);
+  simular(dt);
   renderer.render(cena, camera);
   posicionarRotulos();
-  if (painelChar.dataset.aberto === 'true') previa.desenhar(t, dt);
+  if (!modalGuarda.hidden) previa.desenhar(tCena, dt);
 }
 
 function ligarRelogio() {
@@ -879,12 +1806,13 @@ function ligarRelogio() {
 async function iniciar() {
   estado.sala = salaNova();
   redimensionar();
-  renderEditor();
   renderSala();
-  requestAnimationFrame(quadro);
+  requestAnimationFrame(animar);
   ligarRelogio();
   if (new URLSearchParams(location.search).has('local')) {
     estado.backend = criarBackendLocal();
+    // Para testar pelo console no modo local.
+    window.pomodoro = { estado, bonecos, pend, mutar, mutarConta, acoes, tique, calcular, agora, camera, controles, cenario: () => cenario, cena, mesa, renderer, usar: usarObjeto, avancar: s => { for (let i = 0; i < s * 20; i++) simular(0.05); } };
   } else {
     try {
       estado.backend = await criarBackendFirebase();

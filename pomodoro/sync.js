@@ -1,7 +1,9 @@
-// Camada de sincronização da sala de pomodoro.
-// Dois backends com a mesma interface:
-//  - Firebase: mesmo projeto/login do Tarelete, uma sala = documento app/pomodoro-<sala>
-//  - Local: localStorage + BroadcastChannel (teste sem login, só neste navegador)
+// Camada de sincronização do pomodoro.
+// Dois backends com a mesma interface, que guardam documentos pelo nome:
+//  - "<sala>": a sala (assentos, relógio, chat)          → app/pomodoro-<sala>
+//  - "u-<uid>": a conta de cada pessoa (personagem, moedas, inventário) → app/pomodoro-u-<uid>
+// Firebase: mesmo projeto e login do Tarelete. Local: localStorage + BroadcastChannel
+// (teste sem login, só neste navegador; cada aba vale por uma pessoa).
 
 const CONFIG = {
   apiKey: "AIzaSyA5pg9CvkfT56ljwSJ67Ti5C5LVevaGGdo",
@@ -21,8 +23,7 @@ export async function criarBackendFirebase() {
   const app = appMod.initializeApp(CONFIG);
   const db = fs.getFirestore(app);
   const auth = au.getAuth(app);
-  const sala = id => fs.doc(db, "app", "pomodoro-" + id);
-  const perfis = fs.doc(db, "app", "pomodoro-perfis");
+  const ref = id => fs.doc(db, "app", "pomodoro-" + id);
   let desvio = 0; // relógio do servidor - relógio local (ms)
 
   return {
@@ -35,27 +36,26 @@ export async function criarBackendFirebase() {
     entrar: () => au.signInWithPopup(auth, new au.GoogleAuthProvider()),
     sair: () => au.signOut(auth),
 
-    // Acerta o relógio com o servidor e devolve o personagem salvo desta conta.
-    async prepararPerfil(uid) {
+    // Acerta o relógio com o servidor, carimbando a conta da pessoa.
+    async acertarRelogio(uid) {
       const t0 = Date.now();
-      await fs.setDoc(perfis, { [uid]: { ts: fs.serverTimestamp() } }, { merge: true });
+      await fs.setDoc(ref("u-" + uid), { ts: fs.serverTimestamp() }, { merge: true });
       const t1 = Date.now();
-      const snap = await fs.getDoc(perfis);
-      const meu = snap.exists() ? snap.data()[uid] : null;
-      if (meu && meu.ts && meu.ts.toMillis) desvio = meu.ts.toMillis() - (t0 + t1) / 2;
-      return meu ? { char: meu.char || null, nome: meu.nome || "" } : null;
+      const snap = await fs.getDoc(ref("u-" + uid));
+      const ts = snap.exists() ? snap.data().ts : null;
+      if (ts && ts.toMillis) desvio = ts.toMillis() - (t0 + t1) / 2;
     },
-    salvarPerfil: (uid, dados) => fs.setDoc(perfis, { [uid]: dados }, { merge: true }),
 
     assinar(id, cb, aoErro) {
-      return fs.onSnapshot(sala(id), s => cb(s.exists() ? s.data() : null), aoErro);
+      return fs.onSnapshot(ref(id), s => cb(s.exists() ? s.data() : null), aoErro);
     },
     // fn(estadoAtual|null) -> novo estado, ou undefined para não gravar nada.
     transacao(id, fn) {
       return fs.runTransaction(db, async tx => {
-        const s = await tx.get(sala(id));
+        const s = await tx.get(ref(id));
         const novo = fn(s.exists() ? s.data() : null);
-        if (novo !== undefined) tx.set(sala(id), novo);
+        // Ida e volta por JSON: o Firestore recusa campos undefined.
+        if (novo !== undefined) tx.set(ref(id), JSON.parse(JSON.stringify(novo)));
         return novo;
       });
     }
@@ -63,7 +63,7 @@ export async function criarBackendFirebase() {
 }
 
 export function criarBackendLocal() {
-  const PREFIXO = "pomo-sala-";
+  const PREFIXO = "pomo-doc-";
   const ouvintes = new Map();
   const canal = "BroadcastChannel" in self ? new BroadcastChannel("pomodoro-local") : null;
   const ler = id => {
@@ -93,8 +93,7 @@ export function criarBackendLocal() {
     aoMudarUsuario(cb) { queueMicrotask(() => cb({ uid, nome: "" })); return () => {}; },
     async entrar() {},
     async sair() {},
-    async prepararPerfil() { return null; },
-    async salvarPerfil() {},
+    async acertarRelogio() {},
     assinar(id, cb) {
       if (!ouvintes.has(id)) ouvintes.set(id, new Set());
       ouvintes.get(id).add(cb);

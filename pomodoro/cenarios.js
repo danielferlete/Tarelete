@@ -1,4 +1,5 @@
-// Mesa com 4 assentos e os três cenários (casa, praia, montanha).
+// Mesa com 4 assentos e os cenários (casa, praia, montanha e lua), cada um com geladeira,
+// guarda-roupa, quadro de pomodoros e objetos para interagir no intervalo.
 // Tudo é gerado por código: nenhuma imagem ou modelo externo.
 import * as THREE from 'three';
 
@@ -16,7 +17,18 @@ const caixa = (w, h, d) => new THREE.BoxGeometry(w, h, d);
 const cil = (rt, rb, h, s = 16) => new THREE.CylinderGeometry(rt, rb, h, s);
 const esf = (r, ws = 16, hs = 12) => new THREE.SphereGeometry(r, ws, hs);
 const cone = (r, h, s = 12) => new THREE.ConeGeometry(r, h, s);
+const gira = (o, x = 0, y = 0, z = 0) => { o.rotation.set(x, y, z); return o; };
 const suave = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+// Abre e fecha portas e tampas aos poucos.
+const mover = (atual, alvo, dt, v = 6) => atual + (alvo - atual) * Math.min(1, dt * v);
+// Cilindro entre dois pontos (pernas de tripé, escoras...).
+function haste(a, b, raio, mat) {
+  const va = new THREE.Vector3(...a), vb = new THREE.Vector3(...b), d = vb.clone().sub(va);
+  const m = malha(cil(raio, raio, d.length(), 7), mat);
+  m.position.copy(va).add(vb).multiplyScalar(0.5);
+  m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize());
+  return m;
+}
 // Aleatório com semente: todo mundo vê as árvores nos mesmos lugares.
 function rng(semente) {
   return () => {
@@ -30,7 +42,8 @@ function rng(semente) {
 // ───────────────────────── Mesa e assentos ─────────────────────────
 
 export const CORES_ASSENTO = ['#e5533d', '#f2a03d', '#2a9d8f', '#7b6cf0'];
-const RAIO_ASSENTO = 1.3;
+export const RAIO_ASSENTO = 1.28;
+export const ALTURA_TAMPO = 0.75;
 
 export function criarMesa() {
   const grupo = new THREE.Group();
@@ -76,39 +89,25 @@ export function criarMesa() {
   for (let i = 0; i < 4; i++) {
     const ang = Math.PI / 4 + i * Math.PI / 2;
     const pos = new THREE.Vector3(Math.cos(ang) * RAIO_ASSENTO, 0, Math.sin(ang) * RAIO_ASSENTO);
+    const rot = Math.atan2(-pos.x, -pos.z); // +Z local aponta para a mesa
     const cad = new THREE.Group();
     cad.position.copy(pos);
-    cad.rotation.y = Math.atan2(-pos.x, -pos.z); // +Z local aponta para a mesa
+    cad.rotation.y = rot;
     const mAlmofada = M(CORES_ASSENTO[i], { roughness: 0.95 });
 
-    cad.add(malha(caixa(0.46, 0.05, 0.44), mCadeira, 0, 0.46, 0));
-    cad.add(malha(caixa(0.4, 0.03, 0.38), mAlmofada, 0, 0.497, 0));
-    for (const [x, z] of [[0.19, 0.18], [-0.19, 0.18], [0.19, -0.19], [-0.19, -0.19]]) {
-      cad.add(malha(cil(0.022, 0.018, 0.46, 8), mCadeira, x, 0.23, z));
+    // Banquinho redondo com encosto baixo
+    cad.add(malha(cil(0.25, 0.23, 0.06, 24), mCadeira, 0, 0.46, 0));
+    cad.add(malha(cil(0.215, 0.228, 0.036, 24), mAlmofada, 0, 0.5, 0));
+    for (const [x, z] of [[0.15, 0.15], [-0.15, 0.15], [0.15, -0.15], [-0.15, -0.15]]) {
+      cad.add(haste([x, 0.44, z], [x * 1.3, 0, z * 1.3], 0.024, mCadeira));
     }
-    cad.add(malha(cil(0.022, 0.022, 0.52, 8), mCadeira, 0.19, 0.72, -0.2));
-    cad.add(malha(cil(0.022, 0.022, 0.52, 8), mCadeira, -0.19, 0.72, -0.2));
-    cad.add(malha(caixa(0.44, 0.2, 0.032), mCadeira, 0, 0.87, -0.2));
-    cad.add(malha(caixa(0.44, 0.05, 0.032), mCadeira, 0, 0.66, -0.2));
+    cad.add(malha(cil(0.02, 0.02, 0.36, 8), mCadeira, 0.15, 0.64, -0.2));
+    cad.add(malha(cil(0.02, 0.02, 0.36, 8), mCadeira, -0.15, 0.64, -0.2));
+    cad.add(malha(caixa(0.42, 0.13, 0.04), mCadeira, 0, 0.78, -0.205));
 
-    // Itens da mesa de quem está sentado: notebook e caneca
-    const itens = new THREE.Group();
-    itens.visible = false;
-    const mNote = M('#d9dde3', { roughness: 0.35, metalness: 0.3 });
-    itens.add(malha(caixa(0.3, 0.016, 0.2), mNote, 0, 0.758, 0.56));
-    const tampa = new THREE.Group();
-    tampa.position.set(0, 0.766, 0.66);
-    tampa.rotation.x = 0.28;
-    tampa.add(malha(caixa(0.3, 0.2, 0.012), mNote, 0, 0.1, 0));
-    const mTela = B('#cfe6ff');
-    const tela = new THREE.Mesh(new THREE.PlaneGeometry(0.27, 0.17), mTela);
-    tela.position.set(0, 0.1, -0.0065);
-    tela.rotation.y = Math.PI;
-    tampa.add(tela);
-    itens.add(tampa);
-    const caneca = malha(cil(0.042, 0.036, 0.085, 14), M('#fbf4e6', { roughness: 0.4 }), 0.26, 0.7925, 0.44);
-    itens.add(caneca);
-    cad.add(itens);
+    // Lugares na mesa para o computador, a planta e o snack de quem senta aqui
+    const ancora = (x, z) => { const a = new THREE.Group(); a.position.set(x, ALTURA_TAMPO, z); cad.add(a); return a; };
+    const ancoraPC = ancora(0, 0.47), ancoraPlanta = ancora(-0.27, 0.45), ancoraSnack = ancora(0.27, 0.39);
 
     // Marcador flutuante de assento livre
     const marcador = new THREE.Group();
@@ -120,16 +119,14 @@ export function criarMesa() {
     cad.add(marcador);
 
     // Volume invisível para o clique
-    const alvo = new THREE.Mesh(caixa(0.75, 1.6, 0.8), B('#ffffff', { transparent: true, opacity: 0, depthWrite: false }));
-    alvo.position.y = 0.8;
+    const alvo = new THREE.Mesh(caixa(0.75, 1.5, 0.8), B('#ffffff', { transparent: true, opacity: 0, depthWrite: false }));
+    alvo.position.y = 0.75;
     alvo.userData.assento = i;
     cad.add(alvo);
     alvos.push(alvo);
 
-    const ancora = new THREE.Group();
-    cad.add(ancora);
     grupo.add(cad);
-    assentos.push({ i, grupo: cad, ancora, marcador, itens, caneca, mTela, angulo: ang, pos, livre: true, escalaMarca: 1 });
+    assentos.push({ i, grupo: cad, ancoraPC, ancoraPlanta, ancoraSnack, marcador, angulo: ang, pos, rot, livre: true, escalaMarca: 1 });
   }
 
   const quatInv = new THREE.Quaternion();
@@ -140,10 +137,7 @@ export function criarMesa() {
       mPe.color.set(t.pe);
       mCadeira.color.set(t.cadeira);
     },
-    ocupar(i, ocupado) {
-      assentos[i].livre = !ocupado;
-      assentos[i].itens.visible = ocupado;
-    },
+    ocupar(i, ocupado) { assentos[i].livre = !ocupado; },
     // frac: 0..1 do período atual; fase: 'foco' | 'pausa' | outro
     progresso(frac, fase) {
       frac = Math.min(1, Math.max(0, frac));
@@ -170,8 +164,6 @@ export function criarMesa() {
           quatInv.copy(a.grupo.quaternion).invert();
           a.marcador.quaternion.copy(quatInv).multiply(camera.quaternion);
         }
-        a.caneca.visible = opc.fase !== 'pausa';
-        a.mTela.color.set(opc.fase === 'pausa' ? '#8fa3b8' : '#cfe6ff');
       }
     }
   };
@@ -291,6 +283,332 @@ function planta(r, altura = 1) {
     pivo.add(f);
     g.add(pivo);
   }
+  return g;
+}
+
+// ───────────────────────── Objetos interativos ─────────────────────────
+
+function marcador() {
+  const m = new THREE.Mesh(new THREE.OctahedronGeometry(0.075, 0), B('#fff3c4', { transparent: true, opacity: 0.92, fog: false }));
+  m.scale.y = 1.35;
+  return m;
+}
+
+// Guarda os objetos em que dá para clicar: onde o personagem fica, o que ele faz e a área de clique.
+// def: { id, nome, pos:[x,z], olhar:[x,z] | rot, base, gesto, hip, elev, emote, prop,
+//        caixa:[w,h,d, x,y,z], marca:[x,y,z], pai }
+function registro(g) {
+  const objetos = {}, alvos = [], marcas = [];
+  return {
+    objetos, alvos, marcas,
+    add(def) {
+      const [w, h, d, x, y, z] = def.caixa;
+      const pai = def.pai || g;
+      const alvo = new THREE.Mesh(caixa(w, h, d), B('#ffffff', { transparent: true, opacity: 0, depthWrite: false }));
+      alvo.position.set(x, y, z);
+      alvo.userData.objeto = def.id;
+      pai.add(alvo);
+      alvos.push(alvo);
+      const m = marcador();
+      const mp = def.marca || [x, y + h / 2 + 0.25, z];
+      m.position.set(mp[0], mp[1], mp[2]);
+      m.userData.y0 = mp[1];
+      pai.add(m);
+      marcas.push({ m, id: def.id });
+      objetos[def.id] = def;
+    },
+    // Marcadores só aparecem quando dá para interagir e o objeto não está em uso.
+    animar(t, mostrar, ativos) {
+      marcas.forEach(({ m, id }, i) => {
+        m.visible = mostrar && !ativos.has(id);
+        m.position.y = m.userData.y0 + Math.sin(t * 2.4 + i * 1.3) * 0.05;
+        m.rotation.y = t * 1.6 + i;
+      });
+    }
+  };
+}
+
+// Quadro de pomodoros: um tomate para cada pomodoro da sessão, preenchido quando termina.
+function placar(estilo) {
+  const c = document.createElement('canvas');
+  c.width = 384; c.height = 256;
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 4;
+  const g = new THREE.Group();
+  g.add(malha(caixa(1.32, 0.92, 0.05), M(estilo.moldura), 0, 0, 0));
+  const tela = new THREE.Mesh(new THREE.PlaneGeometry(1.2, 0.8), estilo.luz ? B('#ffffff', { map: tex }) : M('#ffffff', { map: tex, roughness: 0.9 }));
+  tela.position.z = 0.027;
+  g.add(tela);
+  let chave = '';
+  function definir(feitos, total) {
+    const k = feitos + '/' + total;
+    if (k === chave) return;
+    chave = k;
+    const x = c.getContext('2d');
+    x.fillStyle = estilo.fundo;
+    x.fillRect(0, 0, 384, 256);
+    x.fillStyle = estilo.tinta;
+    x.textAlign = 'center';
+    x.font = '900 34px Nunito, system-ui, sans-serif';
+    x.fillText('POMODOROS', 192, 48);
+    x.font = '800 22px Nunito, system-ui, sans-serif';
+    x.fillText(feitos + ' de ' + total, 192, 238);
+    const cols = total <= 6 ? total : Math.ceil(total / 2), linhas = total <= 6 ? 1 : 2;
+    const passo = Math.min(58, 336 / cols), r = passo * 0.36;
+    x.lineWidth = 4;
+    x.lineCap = 'round';
+    x.lineJoin = 'round';
+    for (let i = 0; i < total; i++) {
+      const cx = 192 + ((i % cols) - (cols - 1) / 2) * passo, cy = (linhas === 1 ? 138 : 106) + Math.floor(i / cols) * 64;
+      x.strokeStyle = estilo.tinta;
+      x.beginPath(); x.arc(cx, cy, r, 0, TAU);
+      if (i < feitos) { x.fillStyle = estilo.feito; x.fill(); }
+      x.stroke();
+      x.beginPath(); x.moveTo(cx, cy - r); x.lineTo(cx + r * 0.3, cy - r - r * 0.45); x.stroke();
+      if (i < feitos) {
+        x.strokeStyle = '#ffffff';
+        x.beginPath(); x.moveTo(cx - r * 0.45, cy); x.lineTo(cx - r * 0.1, cy + r * 0.4); x.lineTo(cx + r * 0.5, cy - r * 0.35); x.stroke();
+      }
+    }
+    tex.needsUpdate = true;
+  }
+  definir(0, 4);
+  return { grupo: g, definir };
+}
+
+// O quadro com o suporte de cada cenário. A frente fica virada para +Z.
+function quadroDePe(estilo, tipo) {
+  const p = placar(estilo);
+  const g = new THREE.Group();
+  p.grupo.position.y = 1.28;
+  g.add(p.grupo);
+  const m = M(estilo.suporte || estilo.moldura, { flatShading: tipo === 'troncos' });
+  if (tipo === 'cavalete') {
+    p.grupo.rotation.x = -0.1;
+    g.add(haste([-0.52, 0, 0.16], [-0.42, 1.85, -0.06], 0.028, m), haste([0.52, 0, 0.16], [0.42, 1.85, -0.06], 0.028, m), haste([0, 0, -0.6], [0, 1.8, -0.07], 0.028, m));
+    g.add(malha(caixa(1.2, 0.04, 0.1), m, 0, 0.8, 0.07));
+  } else if (tipo === 'holo') {
+    g.add(malha(cil(0.03, 0.03, 0.85, 8), m, 0, 0.42, -0.02), malha(cil(0.3, 0.34, 0.06, 20), m, 0, 0.03, -0.02));
+    g.add(gira(malha(new THREE.TorusGeometry(0.3, 0.015, 6, 28), B('#7ef0ff'), 0, 0.07, -0.02, false), Math.PI / 2));
+  } else {
+    for (const x of [-0.58, 0.58]) g.add(malha(cil(0.05, 0.06, 1.9, 7), m, x, 0.95, -0.05));
+    if (tipo === 'troncos') for (const l of [1, -1]) g.add(gira(malha(caixa(0.86, 0.05, 0.36), M('#7a5533', { flatShading: true }), l * 0.37, 1.98, -0.02), 0, 0, -l * 0.3));
+  }
+  return { grupo: g, definir: p.definir };
+}
+
+// ── Geladeiras e guarda-roupas: um par para cada cenário. Frente virada para +Z.
+// Todos devolvem { grupo, animar(aberto, dt, t) }.
+
+function geladeiraRetro() {
+  const g = new THREE.Group();
+  const cor = M('#bfe3d0', { roughness: 0.35 }), cromo = M('#d9dde3', { roughness: 0.25, metalness: 0.7 });
+  g.add(malha(caixa(0.9, 1.76, 0.7), cor, 0, 0.96, 0));
+  for (const x of [-0.36, 0.36]) for (const z of [-0.28, 0.28]) g.add(malha(cil(0.035, 0.03, 0.08, 8), M('#2b2622'), x, 0.04, z));
+  // Interior: só aparece com a porta aberta
+  g.add(malha(caixa(0.78, 1.0, 0.02), B('#fff0c2'), 0, 0.65, 0.352, false));
+  for (const y of [0.42, 0.7, 0.98]) g.add(malha(caixa(0.76, 0.02, 0.06), M('#e9edf3'), 0, y, 0.372, false));
+  [['#e5533d', -0.25, 0.49], ['#f4d35e', -0.05, 0.49], ['#58b368', 0.2, 0.49], ['#4a90d9', -0.2, 0.77], ['#ff8fab', 0.1, 0.77], ['#f2a03d', 0.26, 0.77], ['#ffffff', -0.1, 1.05], ['#9be22d', 0.18, 1.05]]
+    .forEach(([c, x, y]) => g.add(malha(cil(0.034, 0.034, 0.11, 10), M(c), x, y, 0.378, false)));
+  g.add(malha(caixa(0.86, 0.58, 0.07), cor, 0, 1.52, 0.385));
+  g.add(malha(caixa(0.03, 0.3, 0.03), cromo, 0.33, 1.5, 0.435));
+  [['#e5533d', -0.2, 1.62], ['#f4d35e', -0.05, 1.5], ['#4a90d9', -0.26, 1.42]].forEach(([c, x, y]) => g.add(malha(caixa(0.07, 0.07, 0.012), M(c), x, y, 0.424, false)));
+  g.add(malha(caixa(0.14, 0.17, 0.006), M('#fffdf6'), 0.02, 1.62, 0.424, false));
+  const porta = new THREE.Group();
+  porta.position.set(-0.43, 0.65, 0.35);
+  porta.add(malha(caixa(0.86, 1.1, 0.07), cor, 0.43, 0, 0.035), malha(caixa(0.03, 0.42, 0.03), cromo, 0.76, 0.2, 0.085));
+  g.add(porta);
+  let ab = 0;
+  return { grupo: g, animar(aberto, dt) { ab = mover(ab, aberto ? 1 : 0, dt); porta.rotation.y = -ab * 1.9; } };
+}
+
+function guardaRoupaMadeira() {
+  const g = new THREE.Group();
+  const mad = M('#8a5a3b', { roughness: 0.6 }), escura = M('#6b4630');
+  g.add(malha(caixa(1.4, 1.9, 0.56), mad, 0, 1.09, 0), malha(caixa(1.5, 0.09, 0.64), escura, 0, 2.08, 0), malha(caixa(1.46, 0.14, 0.6), escura, 0, 0.07, 0));
+  g.add(malha(caixa(1.28, 1.66, 0.02), M('#3a2a22'), 0, 1.1, 0.285, false));
+  g.add(gira(malha(cil(0.015, 0.015, 1.26, 6), M('#d9dde3', { metalness: 0.6, roughness: 0.3 }), 0, 1.78, 0.31, false), 0, 0, Math.PI / 2));
+  [['#e5533d', -0.44], ['#4a90d9', -0.22], ['#f4d35e', 0.01], ['#58b368', 0.23], ['#b565d9', 0.45]]
+    .forEach(([c, x]) => g.add(malha(caixa(0.17, 0.62, 0.05), M(c, { roughness: 1 }), x, 1.44, 0.31, false)));
+  const portas = [1, -1].map(l => {
+    const pv = new THREE.Group();
+    pv.position.set(l * 0.68, 1.1, 0.34);
+    pv.add(malha(caixa(0.66, 1.7, 0.045), mad, -l * 0.33, 0, 0.022), malha(esf(0.03, 10, 8), M('#e8c35a', { metalness: 0.6, roughness: 0.3 }), -l * 0.6, -0.05, 0.06));
+    if (l === 1) pv.add(malha(caixa(0.42, 1.25, 0.01), M('#dff1f7', { roughness: 0.08, metalness: 0.6 }), -0.33, 0.1, 0.05, false));
+    g.add(pv);
+    return pv;
+  });
+  let ab = 0;
+  return { grupo: g, animar(aberto, dt) { ab = mover(ab, aberto ? 1 : 0, dt); portas[0].rotation.y = ab * 1.7; portas[1].rotation.y = -ab * 1.7; } };
+}
+
+function quiosquePraia() {
+  const g = new THREE.Group();
+  const branco = M('#fff6e6'), azul = M('#2ab3c2'), mad = M('#c99a5b');
+  g.add(malha(caixa(1.3, 0.8, 0.62), branco, 0, 0.5, 0), malha(caixa(1.32, 0.16, 0.64), azul, 0, 0.42, 0), malha(caixa(1.4, 0.06, 0.72), mad, 0, 0.93, 0));
+  for (const x of [-0.5, 0.5]) g.add(gira(malha(cil(0.14, 0.14, 0.08, 14), M('#3a3f4b'), x, 0.14, 0.34), Math.PI / 2));
+  // Caixa de gelo embutida, com tampa
+  g.add(malha(caixa(0.56, 0.02, 0.46), B('#dff6ff'), 0.3, 0.965, 0, false));
+  [['#e5533d', 0.14, -0.1], ['#f4d35e', 0.3, 0.08], ['#58b368', 0.44, -0.08], ['#4a90d9', 0.22, 0.12], ['#ff8fab', 0.42, 0.12]]
+    .forEach(([c, x, z]) => g.add(malha(cil(0.035, 0.035, 0.1, 8), M(c), x, 0.985, z, false)));
+  const tampa = new THREE.Group();
+  tampa.position.set(0.3, 0.97, -0.25);
+  tampa.add(malha(caixa(0.6, 0.07, 0.5), azul, 0, 0.035, 0.25));
+  g.add(tampa);
+  // Toldo listrado
+  for (const x of [-0.62, 0.62]) g.add(malha(cil(0.025, 0.025, 2.1, 8), branco, x, 1.05, -0.28));
+  for (let i = 0; i < 7; i++) g.add(gira(malha(caixa(0.2, 0.03, 1.0), M(i % 2 ? '#fff6e6' : '#e5533d', { roughness: 1 }), -0.6 + i * 0.2, 2.08, 0.1), 0.22));
+  // Coco com canudo e placa de picolé
+  g.add(malha(esf(0.09, 10, 8), M('#6b4a2f'), -0.4, 1.05, 0.05), malha(cil(0.008, 0.008, 0.16, 5), M('#e5533d'), -0.38, 1.16, 0.05));
+  g.add(malha(caixa(0.1, 0.22, 0.04), M('#ff8fab'), -0.1, 1.7, -0.28), malha(caixa(0.02, 0.1, 0.02), mad, -0.1, 1.55, -0.28));
+  let ab = 0;
+  return { grupo: g, animar(aberto, dt) { ab = mover(ab, aberto ? 1 : 0, dt); tampa.rotation.x = -ab * 1.25; } };
+}
+
+function cabinePraia() {
+  const g = new THREE.Group();
+  const cores = ['#4ab3c9', '#fff6e6'];
+  const tabua = (cor, x, z, ry, h = 1.8) => gira(malha(caixa(0.14, h, 0.04), M(cor, { roughness: 0.9 }), x, h / 2 + 0.05, z), 0, ry, 0);
+  for (let i = 0; i < 8; i++) {
+    const u = -0.49 + i * 0.14;
+    g.add(tabua(cores[i % 2], u, -0.5, 0), tabua(cores[i % 2], -0.56, u, Math.PI / 2), tabua(cores[i % 2], 0.56, u, Math.PI / 2));
+    if (i < 2 || i > 5) g.add(tabua(cores[i % 2], u, 0.5, 0));
+  }
+  g.add(malha(caixa(1.2, 0.05, 1.1), M('#c99a5b'), 0, 0.025, 0));
+  g.add(malha(caixa(1.0, 1.7, 0.02), M('#3a2a22'), 0, 0.9, -0.46, false));
+  [['#f2a03d', -0.25], ['#ff8fab', 0.02], ['#58b368', 0.28]].forEach(([c, x]) => g.add(malha(caixa(0.2, 0.7, 0.05), M(c, { roughness: 1 }), x, 1.2, -0.42, false)));
+  for (const l of [1, -1]) g.add(gira(malha(caixa(0.8, 0.05, 1.24), M('#e5533d', { roughness: 0.9 }), l * 0.32, 2.06, 0), 0, 0, -l * 0.5));
+  g.add(malha(caixa(1.1, 0.14, 0.04), M('#fff6e6'), 0, 1.92, 0.5));
+  const porta = new THREE.Group();
+  porta.position.set(-0.28, 0, 0.5);
+  for (let i = 0; i < 4; i++) porta.add(tabua(cores[i % 2], 0.07 + i * 0.14, 0, 0, 1.75));
+  porta.add(malha(esf(0.03, 8, 6), M('#e8c35a', { metalness: 0.6, roughness: 0.3 }), 0.5, 0.95, 0.04));
+  g.add(porta);
+  let ab = 0;
+  return { grupo: g, animar(aberto, dt) { ab = mover(ab, aberto ? 1 : 0, dt); porta.rotation.y = -ab * 1.8; } };
+}
+
+function caixaTermica() {
+  const g = new THREE.Group();
+  const mad = M('#9b7a52', { flatShading: true }), azul = M('#3d7fd9', { roughness: 0.4 });
+  g.add(malha(caixa(1.0, 0.36, 0.62), mad, 0, 0.18, 0));
+  for (const y of [0.1, 0.26]) g.add(malha(caixa(1.02, 0.02, 0.64), M('#6b4a2f'), 0, y, 0));
+  g.add(malha(caixa(0.84, 0.42, 0.5), azul, 0, 0.57, 0), malha(caixa(0.76, 0.02, 0.42), B('#e9f7ff'), 0, 0.785, 0, false));
+  [['#e5533d', -0.22, -0.08], ['#f4d35e', -0.02, 0.08], ['#9be22d', 0.2, -0.06], ['#ffffff', 0.26, 0.1]]
+    .forEach(([c, x, z]) => g.add(malha(cil(0.04, 0.04, 0.1, 8), M(c), x, 0.8, z, false)));
+  const tampa = new THREE.Group();
+  tampa.position.set(0, 0.79, -0.27);
+  tampa.add(malha(caixa(0.88, 0.08, 0.54), M('#f5f1e8', { roughness: 0.4 }), 0, 0.04, 0.27), malha(caixa(0.3, 0.03, 0.04), M('#2b2622'), 0, 0.09, 0.27));
+  g.add(tampa);
+  // Lampião num poste e garrafa térmica
+  const pau = M('#6b4a2f', { flatShading: true }), preto = M('#2b2622');
+  g.add(malha(cil(0.03, 0.04, 1.9, 7), pau, -0.68, 0.95, -0.2), gira(malha(cil(0.02, 0.02, 0.4, 6), pau, -0.5, 1.82, -0.2), 0, 0, Math.PI / 2));
+  g.add(malha(cil(0.07, 0.07, 0.16, 8), M('#ffe2a8', { emissive: '#ffb347', emissiveIntensity: 1.1 }), -0.34, 1.68, -0.2, false), malha(cone(0.1, 0.07, 8), preto, -0.34, 1.8, -0.2), malha(cil(0.08, 0.08, 0.02, 8), preto, -0.34, 1.59, -0.2));
+  g.add(malha(cil(0.06, 0.06, 0.3, 12), M('#e5533d', { roughness: 0.35 }), 0.64, 0.15, 0.2), malha(cil(0.045, 0.06, 0.06, 12), M('#d9dde3', { metalness: 0.5, roughness: 0.3 }), 0.64, 0.33, 0.2));
+  let ab = 0;
+  return { grupo: g, animar(aberto, dt) { ab = mover(ab, aberto ? 1 : 0, dt); tampa.rotation.x = -ab * 1.2; } };
+}
+
+function araraAcampamento() {
+  const g = new THREE.Group();
+  const tronco = M('#6b4a2f', { flatShading: true }), mad = M('#8a5a3b');
+  g.add(malha(caixa(0.95, 0.42, 0.5), mad, 0, 0.21, 0.05));
+  for (const x of [-0.3, 0.3]) g.add(malha(caixa(0.06, 0.44, 0.52), M('#3a3f4b', { metalness: 0.4, roughness: 0.5 }), x, 0.21, 0.05));
+  g.add(malha(caixa(0.86, 0.02, 0.42), M('#3a2a22'), 0, 0.425, 0.05, false));
+  [['#ff8fab', -0.24], ['#f4d35e', 0], ['#4a90d9', 0.24]].forEach(([c, x]) => g.add(malha(caixa(0.2, 0.05, 0.3), M(c, { roughness: 1 }), x, 0.45, 0.05, false)));
+  const tampa = new THREE.Group();
+  tampa.position.set(0, 0.43, -0.2);
+  tampa.add(malha(caixa(0.97, 0.1, 0.52), mad, 0, 0.05, 0.25), malha(caixa(0.12, 0.08, 0.03), M('#e8c35a', { metalness: 0.6, roughness: 0.3 }), 0, 0.03, 0.515));
+  g.add(tampa);
+  // Arara de galhos com roupas penduradas
+  for (const x of [-0.85, 0.85]) g.add(malha(cil(0.035, 0.05, 1.7, 6), tronco, x, 0.85, -0.3));
+  g.add(gira(malha(cil(0.03, 0.03, 1.9, 6), tronco, 0, 1.66, -0.3), 0, 0, Math.PI / 2));
+  [['#e5533d', -0.5], ['#2a9d8f', -0.1], ['#f5f1e8', 0.3]].forEach(([c, x]) => {
+    const m = M(c, { roughness: 1 });
+    g.add(malha(caixa(0.3, 0.4, 0.05), m, x, 1.38, -0.3), malha(caixa(0.46, 0.14, 0.05), m, x, 1.5, -0.3), malha(cil(0.006, 0.006, 0.1, 4), M('#2b2622'), x, 1.62, -0.3, false));
+  });
+  g.add(gira(malha(cil(0.2, 0.2, 0.02, 20), M('#e8cf8a', { roughness: 1 }), 0.68, 1.36, -0.26), Math.PI / 2 - 0.12), gira(malha(cil(0.09, 0.11, 0.1, 16), M('#e8cf8a', { roughness: 1 }), 0.68, 1.37, -0.2), Math.PI / 2 - 0.12));
+  let ab = 0;
+  return { grupo: g, animar(aberto, dt) { ab = mover(ab, aberto ? 1 : 0, dt); tampa.rotation.x = -ab * 1.15; } };
+}
+
+function maquinaSnacks() {
+  const g = new THREE.Group();
+  const casco = M('#e9edf3', { roughness: 0.35, metalness: 0.2 }), azul = M('#3d6df0', { roughness: 0.4 });
+  g.add(malha(caixa(1.05, 1.9, 0.7), casco, 0, 0.98, 0), malha(caixa(1.07, 0.12, 0.72), azul, 0, 1.87, 0), malha(caixa(1.07, 0.1, 0.72), azul, 0, 0.08, 0));
+  const vitrine = B('#8fe9ff');
+  g.add(malha(caixa(0.64, 1.15, 0.02), vitrine, -0.14, 1.15, 0.355, false));
+  const cores = ['#e5533d', '#f4d35e', '#58b368', '#ff8fab', '#f2a03d', '#ffffff'];
+  for (let l = 0; l < 4; l++) {
+    g.add(malha(caixa(0.62, 0.015, 0.05), M('#8d95a3'), -0.14, 0.68 + l * 0.27, 0.375, false));
+    for (let c = 0; c < 4; c++) g.add(malha(caixa(0.09, 0.15, 0.04), M(cores[(l * 3 + c) % 6]), -0.37 + c * 0.153, 0.77 + l * 0.27, 0.375, false));
+  }
+  g.add(malha(caixa(0.2, 0.34, 0.02), M('#22252e'), 0.36, 1.35, 0.355, false));
+  const luz = B('#7ef0c0');
+  g.add(malha(caixa(0.14, 0.08, 0.025), luz, 0.36, 1.44, 0.36, false));
+  for (let i = 0; i < 6; i++) g.add(malha(caixa(0.035, 0.035, 0.03), M('#d9dde3'), 0.325 + (i % 2) * 0.07, 1.33 - Math.floor(i / 2) * 0.055, 0.36, false));
+  g.add(malha(caixa(0.62, 0.22, 0.02), M('#22252e'), -0.14, 0.32, 0.352, false));
+  const aba = new THREE.Group();
+  aba.position.set(-0.14, 0.43, 0.365);
+  aba.add(malha(caixa(0.6, 0.2, 0.02), M('#5b6472'), 0, -0.1, 0));
+  g.add(aba);
+  g.add(malha(cil(0.012, 0.012, 0.3, 6), M('#8d95a3'), 0.4, 2.08, -0.2), malha(esf(0.035, 8, 6), luz, 0.4, 2.25, -0.2, false));
+  let ab = 0;
+  return {
+    grupo: g,
+    animar(aberto, dt, t) {
+      ab = mover(ab, aberto ? 1 : 0, dt);
+      aba.rotation.x = -ab * 0.9;
+      vitrine.color.setHSL(0.52, 0.9, 0.72 + ab * 0.1 + Math.sin(t * 3) * 0.02);
+      luz.color.setHSL(aberto ? 0.12 : 0.43, 0.8, 0.55 + Math.sin(t * 6) * 0.15);
+    }
+  };
+}
+
+function capsulaTrajes() {
+  const g = new THREE.Group();
+  const casco = M('#f1f3f6', { roughness: 0.35, metalness: 0.2 }), laranja = M('#ff7a3d', { roughness: 0.4 });
+  g.add(malha(cil(0.62, 0.62, 1.6, 20), casco, 0, 0.9, 0), malha(new THREE.SphereGeometry(0.62, 20, 10, 0, TAU, 0, Math.PI / 2), casco, 0, 1.7, 0));
+  g.add(malha(cil(0.7, 0.74, 0.12, 20), laranja, 0, 0.06, 0), malha(cil(0.635, 0.635, 0.1, 20), laranja, 0, 1.62, 0));
+  g.add(malha(caixa(0.84, 1.44, 0.3), M('#c5cbd6'), 0, 0.86, 0.5));
+  g.add(malha(caixa(0.7, 1.3, 0.02), B('#17324d'), 0, 0.86, 0.655, false));
+  // Traje pendurado lá dentro
+  const traje = M('#ffffff', { roughness: 0.5 });
+  const capacete = malha(esf(0.17, 14, 10), traje, 0, 1.18, 0.665, false);
+  capacete.scale.z = 0.12;
+  g.add(malha(caixa(0.36, 0.5, 0.012), traje, 0, 0.74, 0.668, false), capacete, malha(caixa(0.2, 0.11, 0.006), B('#2b3a55'), 0, 1.19, 0.69, false),
+    malha(caixa(0.12, 0.4, 0.012), traje, -0.25, 0.76, 0.668, false), malha(caixa(0.12, 0.4, 0.012), traje, 0.25, 0.76, 0.668, false));
+  const porta = new THREE.Group();
+  porta.position.set(0, 0.86, 0.72);
+  porta.add(malha(caixa(0.72, 1.32, 0.04), casco), malha(caixa(0.3, 0.3, 0.045), B('#8fe9ff'), 0, 0.3, 0, false));
+  g.add(porta);
+  const anel = B('#7ef0ff');
+  g.add(gira(malha(new THREE.TorusGeometry(0.74, 0.025, 6, 32), anel, 0, 0.13, 0, false), Math.PI / 2));
+  let ab = 0;
+  return {
+    grupo: g,
+    animar(aberto, dt, t) {
+      ab = mover(ab, aberto ? 1 : 0, dt);
+      porta.position.y = 0.86 + ab * 1.22;
+      anel.color.setHSL(0.52, 0.9, 0.6 + Math.sin(t * 4) * 0.12);
+    }
+  };
+}
+
+function telescopio(corTubo, alvo) {
+  const g = new THREE.Group();
+  const perna = M('#3a3f4b', { roughness: 0.5 });
+  for (let i = 0; i < 3; i++) {
+    const a = (i / 3) * TAU + 0.5;
+    g.add(haste([Math.cos(a) * 0.38, 0, Math.sin(a) * 0.38], [0, 0.95, 0], 0.02, perna));
+  }
+  const tubo = new THREE.Group();
+  tubo.position.y = 1.0;
+  tubo.add(gira(malha(cil(0.075, 0.06, 0.75, 14), M(corTubo, { roughness: 0.4 }), 0, 0, 0.12), Math.PI / 2), gira(malha(cil(0.085, 0.085, 0.07, 14), perna, 0, 0, 0.5), Math.PI / 2),
+    gira(malha(cil(0.03, 0.035, 0.12, 10), perna, 0, 0, -0.3), Math.PI / 2));
+  tubo.lookAt(alvo[0], alvo[1], alvo[2]);
+  g.add(tubo);
   return g;
 }
 
@@ -417,13 +735,13 @@ function casa() {
   const rabo = malha(new THREE.TorusGeometry(0.17, 0.03, 6, 14, Math.PI * 1.1), mGato, -0.12, 0.05, 0.08);
   rabo.rotation.x = -Math.PI / 2;
   gato.add(rabo);
-  gato.position.set(1.95, 0.012, 0.15);
-  gato.rotation.y = 0.9;
+  gato.position.set(-3.2, 0.012, 1.75);
+  gato.rotation.y = 2.2;
   g.add(gato);
 
   // Pufe
-  g.add(malha(cil(0.38, 0.42, 0.36, 20), M('#e9b44c', { roughness: 1 }), -2.25, 0.18, 2.1));
-  g.add(malha(cil(0.36, 0.38, 0.03, 20), M('#f2c766', { roughness: 1 }), -2.25, 0.372, 2.1));
+  g.add(malha(cil(0.38, 0.42, 0.36, 20), M('#e9b44c', { roughness: 1 }), 2.7, 0.18, 2.6));
+  g.add(malha(cil(0.36, 0.38, 0.03, 20), M('#f2c766', { roughness: 1 }), 2.7, 0.372, 2.6));
 
   // ── Parede norte: janela, cortinas, sofá, plantas
   const jan = new THREE.Group();
@@ -452,7 +770,7 @@ function casa() {
     pN.add(a);
   }
   const p1 = planta(r, 1.5); p1.position.set(-3.9, 0, -4.2); p1.scale.setScalar(1.25); pN.add(p1);
-  const p2 = planta(r, 1.1); p2.position.set(3.4, 0, -4.3); pN.add(p2);
+  const p2 = planta(r, 1.1); p2.position.set(-2.5, 0, -4.4); pN.add(p2);
   const pv = planta(r, 0.5); pv.position.set(1.15, 1.13, -4.76); pv.scale.setScalar(0.45); pN.add(pv);
 
   // ── Parede oeste: lareira
@@ -492,7 +810,7 @@ function casa() {
     t.rotation.x = Math.PI / 2 - 0.2;
     pO.add(t);
   }
-  const p3 = planta(r, 1.2); p3.position.set(-4.3, 0, -2.3); pO.add(p3);
+  const p3 = planta(r, 1.2); p3.position.set(-4.35, 0, 3.4); pO.add(p3);
 
   // ── Parede leste: estante de livros
   const est = new THREE.Group();
@@ -518,7 +836,7 @@ function casa() {
     }
   }
   pL.add(est);
-  const p4 = planta(r, 1.3); p4.position.set(4.3, 0, 1.7); pL.add(p4);
+  const p4 = planta(r, 1.3); p4.position.set(4.4, 0, 1.25); pL.add(p4);
   const qL = quadro(0.7, 0.9, '#dfe8e3', [['#4f8f86', 0, -0.1, 0.24], ['#f2a03d', 0.12, 0.22, 0.1]]);
   qL.position.set(4.96, 2.3, 2.6);
   qL.rotation.y = -Math.PI / 2;
@@ -554,6 +872,42 @@ function casa() {
   luzAbajur.position.set(3.9, 1.7, 4.0);
   pS.add(luzAbajur);
 
+  // ── Geladeira, guarda-roupa, quadro de pomodoros e vitrola
+  const reg = registro(g);
+  const gel = geladeiraRetro();
+  gel.grupo.position.set(3.55, 0, -4.55);
+  pN.add(gel.grupo);
+  const gr = guardaRoupaMadeira();
+  gr.grupo.position.set(-4.66, 0, -3.0);
+  gr.grupo.rotation.y = Math.PI / 2;
+  pO.add(gr.grupo);
+  const qd = quadroDePe({ moldura: '#8a5a3b', fundo: '#2f4a3c', tinta: '#f5f1e8', feito: '#e5533d' }, 'cavalete');
+  qd.grupo.position.set(2.75, 0, -2.75);
+  qd.grupo.rotation.y = -0.64;
+  g.add(qd.grupo);
+  const vit = new THREE.Group();
+  vit.position.set(4.5, 0, 2.2);
+  vit.rotation.y = -Math.PI / 2;
+  const mVit = M('#7a5236');
+  vit.add(malha(cil(0.34, 0.34, 0.05, 18), mVit, 0, 0.62, 0), malha(cil(0.05, 0.08, 0.6, 10), mVit, 0, 0.3, 0), malha(cil(0.24, 0.26, 0.04, 14), mVit, 0, 0.02, 0));
+  vit.add(malha(caixa(0.46, 0.1, 0.38), M('#c8553d', { roughness: 0.5 }), 0, 0.7, 0));
+  const disco = new THREE.Group();
+  disco.position.set(-0.03, 0.76, 0);
+  disco.add(malha(cil(0.15, 0.15, 0.012, 24), M('#1d1b1f', { roughness: 0.3 })), malha(cil(0.05, 0.05, 0.014, 16), M('#f4d35e')), malha(caixa(0.02, 0.016, 0.1), M('#f4d35e'), 0, 0, 0.1));
+  vit.add(disco);
+  vit.add(gira(malha(new THREE.ConeGeometry(0.17, 0.32, 14, 1, true), M('#e8c35a', { metalness: 0.6, roughness: 0.3, side: THREE.DoubleSide }), 0.17, 1.0, -0.1), -2.2, 0, -0.4));
+  pL.add(vit);
+
+  reg.add({ id: 'geladeira', nome: 'Geladeira', pos: [3.55, -3.55], olhar: [3.55, -5], gesto: 'pegar', caixa: [1.0, 1.9, 0.95, 3.55, 0.95, -4.5], pai: pN });
+  reg.add({ id: 'guarda', nome: 'Guarda-roupa', pos: [-3.7, -3.0], olhar: [-5, -3.0], gesto: 'vestir', caixa: [0.8, 2.1, 1.5, -4.6, 1.05, -3.0], pai: pO });
+  reg.add({ id: 'lareira', nome: 'Aquecer as mãos na lareira', pos: [-3.85, 0.2], olhar: [-5, 0.2], gesto: 'aquecer', caixa: [0.8, 1.5, 1.9, -4.6, 0.75, 0.2], marca: [-4.15, 1.95, 0.2], pai: pO });
+  reg.add({ id: 'sofa', nome: 'Relaxar no sofá', pos: [0.2, -4.12], rot: 0, base: 'sentado', hip: 0.67, gesto: 'relaxar', caixa: [2.9, 1.0, 1.0, 0, 0.5, -4.3], marca: [0, 1.45, -4.2], pai: pN });
+  reg.add({ id: 'gato', nome: 'Fazer carinho no gato', pos: [-2.75, 1.42], olhar: [-3.2, 1.75], base: 'joelhos', gesto: 'carinho', emote: ['♥', '#ff8fab', 1.1], caixa: [0.75, 0.5, 0.75, -3.2, 0.25, 1.75] });
+  reg.add({ id: 'planta', nome: 'Regar a planta', pos: [-2.5, -3.72], olhar: [-2.5, -4.4], gesto: 'regar', prop: 'regador', caixa: [0.8, 1.4, 0.8, -2.5, 0.7, -4.4], pai: pN });
+  reg.add({ id: 'vitrola', nome: 'Colocar um disco e dançar', pos: [3.65, 2.2], olhar: [5, 2.2], gesto: 'dancar', emote: ['♪', '#ffd166', 0.7], caixa: [0.8, 1.3, 0.8, 4.5, 0.65, 2.2], pai: pL });
+  reg.add({ id: 'estante', nome: 'Folhear um livro da estante', pos: [4.02, -0.4], olhar: [5, -0.4], gesto: 'folhear', prop: 'livro', caixa: [0.5, 2.6, 2.2, 4.75, 1.3, -0.4], marca: [4.5, 2.85, -0.4], pai: pL });
+  reg.add({ id: 'pufe', nome: 'Sentar no pufe', pos: [2.7, 2.6], olhar: [0, 0], base: 'sentado', hip: 0.45, gesto: 'relaxar', caixa: [0.9, 0.5, 0.9, 2.7, 0.25, 2.6], marca: [2.7, 0.85, 2.6] });
+
   // Luzes
   g.add(new THREE.HemisphereLight('#ffe9cf', '#5b4636', 1.5));
   const spot = new THREE.SpotLight('#ffdcab', 34, 16, 1.08, 0.85, 2);
@@ -572,15 +926,22 @@ function casa() {
   return {
     grupo: g,
     neblina: null,
-    atualizar(t, dt, cam) {
-      const p = cam.position;
+    altura: () => 0,
+    grav: 1,
+    objetos: reg.objetos, alvos: reg.alvos, quadro: qd,
+    atualizar(t, dt, cam, ctx) {
+      const p = cam.position, em = ctx.ativos;
+      gel.animar(em.has('geladeira'), dt, t);
+      gr.animar(em.has('guarda'), dt, t);
+      reg.animar(t, ctx.marcas, em);
+      if (em.has('vitrola')) disco.rotation.y += dt * 3.5;
       pN.visible = p.z > -3.3;
       pS.visible = p.z < 3.3;
       pL.visible = p.x < 3.3;
       pO.visible = p.x > -3.3;
       fg.animar(t);
       luzFogo.intensity = 9 * fg.tremor(t);
-      corpoGato.scale.y = 0.62 + Math.sin(t * 1.4) * 0.025;
+      corpoGato.scale.y = 0.62 + Math.sin(t * (em.has('gato') ? 6 : 1.4)) * (em.has('gato') ? 0.04 : 0.025);
     }
   };
 }
@@ -786,13 +1147,51 @@ function praia() {
   barco.position.set(-18, NIVEL, -38);
   g.add(barco);
 
+  // ── Quiosque (geladeira), cabine (guarda-roupa), quadro de pomodoros e prancha deitada
+  const reg = registro(g);
+  const gel = quiosquePraia();
+  gel.grupo.position.set(-4.7, 0, 0.5);
+  gel.grupo.rotation.y = Math.PI / 2;
+  g.add(gel.grupo);
+  const gr = cabinePraia();
+  gr.grupo.position.set(5.0, 0, 1.2);
+  gr.grupo.rotation.y = -Math.PI / 2;
+  g.add(gr.grupo);
+  const qd = quadroDePe({ moldura: '#b98f58', fundo: '#fff6e6', tinta: '#2b6f7f', feito: '#e5533d' }, 'postes');
+  qd.grupo.position.set(-2.6, 0, -3.0);
+  qd.grupo.rotation.y = 0.53;
+  g.add(qd.grupo);
+  const prancha = malha(esf(1, 16, 12), M('#f4d35e', { roughness: 0.35 }), 1.3, 0.06, -4.4);
+  prancha.scale.set(0.3, 0.045, 1.15);
+  prancha.rotation.y = 0.5;
+  g.add(prancha);
+
+  reg.add({ id: 'geladeira', nome: 'Quiosque de snacks', pos: [-3.75, 0.5], olhar: [-5, 0.5], gesto: 'pegar', caixa: [0.9, 2.2, 1.5, -4.7, 1.1, 0.5] });
+  reg.add({ id: 'guarda', nome: 'Cabine de troca', pos: [4.05, 1.2], olhar: [5.5, 1.2], gesto: 'vestir', caixa: [1.2, 2.3, 1.3, 5.0, 1.15, 1.2] });
+  reg.add({ id: 'mar', nome: 'Molhar os pés no mar', pos: [0.6, -8.9], olhar: [0.6, -14], gesto: 'molhar', caixa: [9, 0.6, 3, 0.6, -0.1, -10.2], marca: [0.6, 0.75, -8.9] });
+  reg.add({ id: 'espreguicadeira', nome: 'Deitar na espreguiçadeira', pos: [3.83, -2.1], rot: 2.5, chegada: [3.35, -2.46], base: 'sentado', hip: 0.41, gesto: 'deitar', caixa: [1.0, 0.9, 1.6, 3.95, 0.45, -2.2], marca: [3.9, 1.3, -2.2] });
+  reg.add({ id: 'castelo', nome: 'Construir o castelo de areia', pos: [2.35, 2.2], olhar: [2.9, 2.7], base: 'joelhos', gesto: 'construir', caixa: [1.3, 1.2, 1.3, 2.9, 0.6, 2.7] });
+  reg.add({ id: 'bola', nome: 'Fazer embaixadinhas', pos: [-3.2, 1.6], olhar: [-2.9, 2.0], gesto: 'chutar', caixa: [0.7, 0.7, 0.7, -2.9, 0.3, 2.0] });
+  reg.add({ id: 'prancha', nome: 'Surfar na areia', pos: [1.3, -4.4], rot: 0.5 + Math.PI / 2, gesto: 'surfar', elev: 0.1, caixa: [1.3, 0.5, 2.4, 1.3, 0.2, -4.4], marca: [1.3, 0.8, -4.4] });
+  reg.add({ id: 'conchas', nome: 'Catar conchinhas', pos: [-1.6, -6.3], olhar: [-1.6, -9], base: 'joelhos', gesto: 'coletar', caixa: [3, 0.5, 1.4, -1.6, 0.1, -6.9], marca: [-1.6, 0.6, -6.6] });
+
   g.add(new THREE.HemisphereLight('#cfeaff', '#f3dfae', 1.55));
   g.add(sol('#fff1d6', 3.0, 5, 9, 6));
 
   return {
     grupo: g,
     neblina: new THREE.Fog('#c5ecff', 60, 190),
-    atualizar(t) {
+    altura,
+    grav: 1,
+    objetos: reg.objetos, alvos: reg.alvos, quadro: qd,
+    atualizar(t, dt, cam, ctx) {
+      const em = ctx.ativos;
+      gel.animar(em.has('geladeira'), dt, t);
+      gr.animar(em.has('guarda'), dt, t);
+      reg.animar(t, ctx.marcas, em);
+      if (em.has('bola')) { bola.position.set(-3.03, 0.42 + Math.abs(Math.sin(t * 2.6)) * 0.5, 1.82); bola.rotation.x += dt * 4; }
+      else bola.position.set(-2.9, 0.26, 2.0);
+      prancha.rotation.z = em.has('prancha') ? Math.sin(t * 1.7) * 0.08 : 0;
       for (let i = 0; i < pm.count; i++) {
         const x = baseMar[i * 3], z = baseMar[i * 3 + 2];
         pm.setY(i, Math.sin(x * 0.45 + t * 1.1) * 0.07 + Math.sin(z * 0.7 + t * 0.9) * 0.06);
@@ -921,7 +1320,7 @@ function montanha() {
     const a = r() * TAU, d = 7.8 + r() * 26;
     const x = Math.cos(a) * d, z = Math.sin(a) * d;
     if (noLago(x, z) < 1.3) continue;
-    if (Math.hypot(x + 5.2, z + 4.2) < 2.6) continue;
+    if (Math.hypot(x + 5.2, z + 4.2) < 2.6 || Math.hypot(x - 5.2, z + 6.2) < 2.6) continue;
     const p = pinheiro(r);
     p.position.set(x, altura(x, z) - 0.1, z);
     p.scale.setScalar(1.3 + r() * 1.5);
@@ -932,7 +1331,7 @@ function montanha() {
   // Pedras e flores
   const mPedra = M('#a9a8a4', { flatShading: true, roughness: 1 });
   for (let i = 0; i < 14; i++) {
-    const a = r() * TAU, d = 3.4 + r() * 9;
+    const a = r() * TAU, d = 5.9 + r() * 8;
     const x = Math.cos(a) * d, z = Math.sin(a) * d;
     const p = malha(new THREE.DodecahedronGeometry(0.18 + r() * 0.3, 0), mPedra, x, altura(x, z) + 0.08, z);
     p.scale.y = 0.6 + r() * 0.3;
@@ -981,7 +1380,7 @@ function montanha() {
   g.add(luzFogo);
   // Tronco para sentar perto do fogo
   const tronco = malha(cil(0.2, 0.2, 1.5, 10), M('#6b4a2f', { flatShading: true }), 4.2, 0.2, -1.9);
-  tronco.rotation.set(Math.PI / 2, 0, 0.9);
+  tronco.rotation.set(Math.PI / 2, 0, -0.45);
   g.add(tronco);
 
   const bar = barraca();
@@ -989,8 +1388,43 @@ function montanha() {
   bar.rotation.y = 0.75;
   g.add(bar);
   // Mochila
-  g.add(malha(caixa(0.36, 0.48, 0.24), M('#2a9d8f', { roughness: 1 }), -2.7, 0.24, 1.9));
-  g.add(malha(caixa(0.3, 0.16, 0.26), M('#22857a', { roughness: 1 }), -2.7, 0.14, 2.05));
+  g.add(malha(caixa(0.36, 0.48, 0.24), M('#2a9d8f', { roughness: 1 }), -3.4, 0.24, -4.6));
+  g.add(malha(caixa(0.3, 0.16, 0.26), M('#22857a', { roughness: 1 }), -3.4, 0.14, -4.45));
+
+  // ── Caixa térmica (geladeira), arara (guarda-roupa), quadro de pomodoros, luneta e canteiro
+  const reg = registro(g);
+  const gel = caixaTermica();
+  gel.grupo.position.set(-4.35, 0, -0.5);
+  gel.grupo.rotation.y = Math.PI / 2;
+  g.add(gel.grupo);
+  const gr = araraAcampamento();
+  gr.grupo.position.set(4.45, 0, 1.3);
+  gr.grupo.rotation.y = -Math.PI / 2;
+  g.add(gr.grupo);
+  const qd = quadroDePe({ moldura: '#5c3f27', suporte: '#6b4a2f', fundo: '#e9d9b6', tinta: '#4a3526', feito: '#c8553d' }, 'troncos');
+  qd.grupo.position.set(-2.5, 0, -3.1);
+  qd.grupo.rotation.y = 0.46;
+  g.add(qd.grupo);
+  const lun = telescopio('#c8553d', [0.3, 2.2, -4]);
+  lun.position.set(1.5, 0, -4.35);
+  g.add(lun);
+  const canteiro = new THREE.Group();
+  canteiro.position.set(-2.7, 0, 2.5);
+  for (let i = 0; i < 9; i++) {
+    const a = i * 2.4, d = 0.12 + (i % 3) * 0.16, h = 0.16 + (i % 4) * 0.04;
+    canteiro.add(malha(cil(0.008, 0.01, h, 5), M('#4f9a55'), Math.cos(a) * d, h / 2, Math.sin(a) * d, false));
+    canteiro.add(malha(esf(0.05, 8, 6), M(coresFlor[i % 4]), Math.cos(a) * d, h + 0.02, Math.sin(a) * d));
+  }
+  g.add(canteiro);
+
+  reg.add({ id: 'geladeira', nome: 'Caixa térmica', pos: [-3.5, -0.5], olhar: [-5, -0.5], gesto: 'pegar', caixa: [1.0, 1.2, 1.5, -4.35, 0.6, -0.5], marca: [-4.35, 1.3, -0.5] });
+  reg.add({ id: 'guarda', nome: 'Baú e arara de roupas', pos: [3.6, 1.3], olhar: [5, 1.3], gesto: 'vestir', caixa: [1.0, 1.9, 2.0, 4.5, 0.95, 1.3] });
+  reg.add({ id: 'fogueira', nome: 'Assar marshmallow', pos: [2.3, -0.95], olhar: [2.9, -1.3], gesto: 'assar', prop: 'espeto', caixa: [1.1, 1.0, 1.1, 2.9, 0.5, -1.3] });
+  reg.add({ id: 'tronco', nome: 'Sentar no tronco', pos: [4.2, -1.9], olhar: [2.9, -1.3], base: 'sentado', hip: 0.47, gesto: 'aquecer', caixa: [1.0, 0.6, 1.7, 4.2, 0.3, -1.9], marca: [4.2, 1.0, -1.9] });
+  reg.add({ id: 'barraca', nome: 'Cochilar na barraca', pos: [-4.52, -3.47], rot: 0.75, base: 'chao', gesto: 'dormir', emote: ['z', '#ffffff', 1.3], caixa: [2.6, 1.6, 2.6, -5.2, 0.8, -4.2], marca: [-4.6, 1.8, -3.6] });
+  reg.add({ id: 'lago', nome: 'Pescar no lago', pos: [5.9, -6.97], olhar: [11, -13], gesto: 'pescar', prop: 'vara', caixa: [9, 0.8, 6, 9.5, 0, -11], marca: [6.3, 1.3, -7.4] });
+  reg.add({ id: 'flores', nome: 'Colher flores', pos: [-2.28, 2.1], olhar: [-2.7, 2.5], base: 'joelhos', gesto: 'coletar', caixa: [0.9, 0.5, 0.9, -2.7, 0.25, 2.5] });
+  reg.add({ id: 'luneta', nome: 'Observar os picos', pos: [1.5, -3.72], olhar: [1.5, -6], gesto: 'espiar', caixa: [0.9, 1.4, 0.9, 1.5, 0.7, -4.35] });
 
   const disco = new THREE.Mesh(esf(8, 20, 14), B('#ffe6b8', { fog: false }));
   disco.position.set(-105, 62, 64);
@@ -1012,7 +1446,14 @@ function montanha() {
   return {
     grupo: g,
     neblina: new THREE.Fog('#ffd2a6', 50, 190),
-    atualizar(t) {
+    altura,
+    grav: 1,
+    objetos: reg.objetos, alvos: reg.alvos, quadro: qd,
+    atualizar(t, dt, cam, ctx) {
+      const em = ctx.ativos;
+      gel.animar(em.has('geladeira'), dt, t);
+      gr.animar(em.has('guarda'), dt, t);
+      reg.animar(t, ctx.marcas, em);
       fg.animar(t);
       luzFogo.intensity = 10 * fg.tremor(t);
       fumacas.forEach((f, i) => {
@@ -1032,8 +1473,270 @@ function montanha() {
   };
 }
 
+// ───────────────────────── Lua ─────────────────────────
+
+function texturaTerra() {
+  const c = document.createElement('canvas');
+  c.width = 256; c.height = 128;
+  const x = c.getContext('2d'), r = rng(5);
+  x.fillStyle = '#2b6fd6';
+  x.fillRect(0, 0, 256, 128);
+  for (let i = 0; i < 26; i++) {
+    x.fillStyle = i % 3 ? '#4fa565' : '#7dbb6a';
+    x.beginPath();
+    x.ellipse(r() * 256, 20 + r() * 88, 8 + r() * 22, 5 + r() * 13, r() * 3, 0, TAU);
+    x.fill();
+  }
+  x.fillStyle = '#f5f8ff';
+  x.fillRect(0, 0, 256, 9);
+  x.fillRect(0, 120, 256, 8);
+  x.globalAlpha = 0.75;
+  for (let i = 0; i < 30; i++) {
+    x.beginPath();
+    x.ellipse(r() * 256, r() * 128, 10 + r() * 24, 2 + r() * 5, 0, 0, TAU);
+    x.fill();
+  }
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  return t;
+}
+
+function moduloLunar() {
+  const g = new THREE.Group();
+  const ouro = M('#e8b84a', { metalness: 0.6, roughness: 0.35, flatShading: true }), cinza = M('#d9dde3', { roughness: 0.4, metalness: 0.3, flatShading: true }), escuro = M('#3a3f4b');
+  g.add(malha(cil(0.95, 1.05, 0.8, 8), ouro, 0, 1.3, 0), malha(cil(0.55, 0.78, 0.7, 8), cinza, 0, 2.05, 0), malha(cil(0.2, 0.46, 0.5, 12), escuro, 0, 0.68, 0));
+  for (const [x, z] of [[1, 1], [-1, 1], [1, -1], [-1, -1]]) {
+    g.add(haste([x * 0.7, 1.05, z * 0.7], [x * 1.5, 0.06, z * 1.5], 0.035, cinza), haste([x * 0.75, 1.55, z * 0.75], [x * 1.2, 0.5, z * 1.2], 0.025, cinza));
+    g.add(malha(cil(0.22, 0.26, 0.06, 12), ouro, x * 1.5, 0.03, z * 1.5));
+  }
+  for (const x of [-0.16, 0.16]) g.add(haste([x, 0.08, 1.5], [x, 1.0, 1.0], 0.02, cinza));
+  for (let i = 0; i < 5; i++) g.add(malha(caixa(0.32, 0.025, 0.025), cinza, 0, 0.2 + i * 0.17, 1.44 - i * 0.092));
+  g.add(malha(cil(0.2, 0.2, 0.03, 16), B('#8fe9ff'), 0, 2.08, 0.66, false).rotateX(Math.PI / 2 - 0.3));
+  const prato = malha(new THREE.SphereGeometry(0.34, 14, 6, 0, TAU, 0, 1.0), M('#f1f3f6', { side: THREE.DoubleSide }), 0.35, 2.75, -0.2);
+  prato.rotation.set(Math.PI + 0.7, 0, 0.3);
+  g.add(prato, malha(cil(0.015, 0.015, 0.4, 6), escuro, 0.35, 2.55, -0.2));
+  const luz = malha(esf(0.06, 8, 6), B('#ff5a4d'), -0.3, 2.47, 0, false);
+  g.add(luz);
+  return { grupo: g, luz };
+}
+
+function jipeLunar() {
+  const g = new THREE.Group();
+  const casco = M('#f1f3f6', { roughness: 0.4 }), escuro = M('#3a3f4b'), laranja = M('#ff7a3d', { roughness: 0.5 });
+  g.add(malha(caixa(1.0, 0.12, 1.6), casco, 0, 0.34, 0.05), malha(caixa(1.04, 0.05, 0.2), laranja, 0, 0.36, 0.78));
+  const rodas = [];
+  for (const [x, z] of [[0.6, 0.6], [-0.6, 0.6], [0.6, -0.5], [-0.6, -0.5]]) {
+    const roda = new THREE.Group();
+    roda.position.set(x, 0.24, z);
+    roda.add(gira(malha(cil(0.24, 0.24, 0.16, 12), escuro), 0, 0, Math.PI / 2), gira(malha(cil(0.1, 0.1, 0.17, 6), laranja), 0, 0, Math.PI / 2));
+    g.add(roda);
+    rodas.push(roda);
+  }
+  g.add(malha(caixa(0.5, 0.16, 0.44), laranja, 0, 0.48, -0.03), malha(caixa(0.5, 0.42, 0.08), laranja, 0, 0.72, -0.29));
+  g.add(haste([0, 0.4, 0.55], [0, 0.82, 0.36], 0.02, escuro));
+  const volante = malha(new THREE.TorusGeometry(0.12, 0.022, 6, 16), escuro, 0, 0.84, 0.35);
+  volante.rotation.x = -0.42;
+  g.add(volante);
+  // Mastro com uma câmera de dois olhos e painel solar atrás
+  g.add(malha(cil(0.02, 0.02, 0.75, 6), escuro, 0.36, 0.77, 0.7), malha(caixa(0.26, 0.13, 0.13), casco, 0.36, 1.19, 0.7));
+  for (const x of [0.3, 0.42]) g.add(gira(malha(cil(0.04, 0.04, 0.03, 10), B('#2b3a55'), x, 1.19, 0.775, false), Math.PI / 2));
+  g.add(gira(malha(caixa(0.95, 0.03, 0.5), M('#2f55c9', { roughness: 0.25, metalness: 0.5 }), 0, 0.82, -0.72), 0.35), malha(cil(0.02, 0.02, 0.4, 6), escuro, 0, 0.58, -0.66));
+  const antena = malha(cil(0.008, 0.008, 0.8, 5), escuro, -0.4, 0.8, -0.3);
+  g.add(antena, malha(esf(0.035, 8, 6), B('#7ef0ff'), -0.4, 1.22, -0.3, false));
+  return { grupo: g, rodas };
+}
+
+function lua() {
+  const g = new THREE.Group();
+  const r = rng(71);
+  g.add(ceu('#04050d', '#0a0e22', '#1a1c27'));
+
+  // Estrelas em duas camadas, uma delas piscando
+  const estrelas = [0, 1].map(k => {
+    const n = k ? 260 : 620, pos = new Float32Array(n * 3);
+    for (let i = 0; i < n; i++) {
+      const a = r() * TAU, y = -0.12 + r() * 1.1, h = Math.sqrt(Math.max(0, 1 - Math.min(1, y) ** 2));
+      pos.set([Math.cos(a) * h * 150, Math.min(1, y) * 150, Math.sin(a) * h * 150], i * 3);
+    }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    const p = new THREE.Points(geo, new THREE.PointsMaterial({ color: k ? '#bcd4ff' : '#ffffff', size: k ? 2.6 : 1.7, sizeAttenuation: false, fog: false, transparent: true, depthWrite: false }));
+    p.frustumCulled = false;
+    g.add(p);
+    return p;
+  });
+
+  // Chão: plano perto da mesa, ondulado ao longe
+  const altura = (x, z) => {
+    const d = Math.hypot(x, z);
+    return suave(10.5, 24, d) * (Math.sin(x * 0.16 + 1) * Math.cos(z * 0.13) * 1.3 + Math.sin(x * 0.37) * 0.35 + Math.cos(z * 0.31 + 2) * 0.35) + suave(42, 85, d) * 5;
+  };
+  const geoChao = new THREE.PlaneGeometry(220, 220, 110, 110);
+  geoChao.rotateX(-Math.PI / 2);
+  const pc = geoChao.attributes.position;
+  for (let i = 0; i < pc.count; i++) pc.setY(i, altura(pc.getX(i), pc.getZ(i)));
+  geoChao.computeVertexNormals();
+  g.add(malha(geoChao, M('#b4b8c4', { roughness: 1, flatShading: true }), 0, 0, 0, false));
+
+  // Plataforma da mesa, com luzes em volta
+  [['#8d95a3', 2.62], ['#cfd4dd', 2.44], ['#aeb5c2', 1.15]].forEach(([cor, raio], i) => {
+    const c = malha(new THREE.CircleGeometry(raio, 48), M(cor, { roughness: 0.5, metalness: 0.3 }), 0, 0.008 + i * 0.002, 0, false);
+    c.rotation.x = -Math.PI / 2;
+    g.add(c);
+  });
+  const luzes = [];
+  for (let i = 0; i < 12; i++) {
+    const a = (i / 12) * TAU;
+    const l = malha(cil(0.05, 0.05, 0.02, 8), B('#7ef0ff'), Math.cos(a) * 2.53, 0.02, Math.sin(a) * 2.53, false);
+    g.add(l);
+    luzes.push(l);
+  }
+
+  // Crateras (a maior serve para pular)
+  const mBorda = M('#c4c8d3', { roughness: 1, flatShading: true }), mFundo = M('#989caa', { roughness: 1 });
+  const CRATERA = [2.4, -7.2, 2.0];
+  for (const [x, z, raio] of [CRATERA, [-2.6, 4.6, 0.9], [5.6, 3.6, 1.2], [-7.2, 2.6, 1.4], [7.6, -6.2, 1.1], [-1.6, -9.4, 0.8], [-9, -2, 1.0], [9, 0.6, 0.9], [0.6, 7.2, 1.3], [-12, -9, 2.4], [13, 7, 2.2], [-6, 10, 1.8]]) {
+    const y = altura(x, z);
+    const borda = malha(new THREE.TorusGeometry(raio, raio * 0.15, 6, 20), mBorda, x, y, z);
+    borda.rotation.x = Math.PI / 2;
+    borda.scale.z = 0.45;
+    const fundo = malha(new THREE.CircleGeometry(raio * 0.98, 24), mFundo, x, y + 0.012, z, false);
+    fundo.rotation.x = -Math.PI / 2;
+    g.add(borda, fundo);
+  }
+
+  // Pedras soltas, longe dos caminhos
+  const mPedra = M('#8f93a3', { flatShading: true, roughness: 1 });
+  for (let i = 0; i < 26; i++) {
+    const a = r() * TAU, d = 10.5 + r() * 22;
+    const x = Math.cos(a) * d, z = Math.sin(a) * d;
+    const p = malha(new THREE.DodecahedronGeometry(0.25 + r() * 0.7, 0), mPedra, x, altura(x, z) + 0.1, z);
+    p.scale.y = 0.55 + r() * 0.4;
+    p.rotation.set(r(), r() * TAU, r());
+    g.add(p);
+  }
+  // Serras no horizonte
+  for (let i = 0; i < 15; i++) {
+    const a = (i / 15) * TAU + r() * 0.3, d = 72 + r() * 24, h = 9 + r() * 12;
+    const m = malha(new THREE.ConeGeometry(16 + r() * 12, h, 7, 1), M('#9a9eae', { flatShading: true, roughness: 1 }), Math.cos(a) * d, h / 2 + 3, Math.sin(a) * d, false);
+    m.rotation.y = r() * TAU;
+    g.add(m);
+  }
+
+  // Terra no céu
+  const terra = new THREE.Mesh(esf(15, 40, 24), M('#ffffff', { map: texturaTerra(), roughness: 0.75, emissive: '#16305f', emissiveIntensity: 0.35, fog: false }));
+  terra.position.set(-58, 54, -118);
+  terra.rotation.z = 0.4;
+  g.add(terra);
+  const halo = new THREE.Mesh(esf(16.2, 32, 20), B('#6fb7ff', { transparent: true, opacity: 0.14, side: THREE.BackSide, depthWrite: false, fog: false }));
+  halo.position.copy(terra.position);
+  g.add(halo);
+
+  // Satélite passando
+  const sat = new THREE.Group();
+  sat.add(malha(caixa(0.5, 0.5, 0.8), M('#e8b84a', { metalness: 0.6, roughness: 0.35 }), 0, 0, 0, false));
+  for (const x of [-0.95, 0.95]) sat.add(malha(caixa(1.2, 0.04, 0.6), M('#2f55c9', { metalness: 0.5, roughness: 0.3 }), x, 0, 0, false));
+  g.add(sat);
+
+  // Módulo lunar, bandeira, pedras, jipe e luneta
+  const mod = moduloLunar();
+  mod.grupo.position.set(-6.8, 0, -6.2);
+  mod.grupo.rotation.y = 0.7;
+  g.add(mod.grupo);
+
+  const band = new THREE.Group();
+  band.position.set(0.2, 0, -4.6);
+  const prata = M('#d9dde3', { metalness: 0.6, roughness: 0.3 });
+  band.add(malha(cil(0.02, 0.02, 1.95, 8), prata, 0, 0.975, 0), gira(malha(cil(0.012, 0.012, 0.74, 6), prata, 0.36, 1.9, 0), 0, 0, Math.PI / 2));
+  const pano = new THREE.Group();
+  pano.position.set(0.02, 1.66, 0);
+  pano.add(malha(caixa(0.7, 0.46, 0.012), M('#fff6e6', { roughness: 1 }), 0.36, 0, 0));
+  pano.add(gira(malha(cil(0.13, 0.13, 0.02, 20), M('#e5533d'), 0.36, -0.02, 0, false), Math.PI / 2), malha(caixa(0.1, 0.05, 0.022), M('#3f9b4b'), 0.36, 0.12, 0, false));
+  band.add(pano);
+  g.add(band);
+
+  const pedras = new THREE.Group();
+  pedras.position.set(2.0, 0, -4.3);
+  [[0, 0, 0.24], [0.34, 0.12, 0.15], [-0.3, 0.16, 0.13], [0.1, -0.3, 0.11]].forEach(([x, z, s], i) => {
+    const p = malha(new THREE.DodecahedronGeometry(s, 0), mPedra, x, s * 0.6, z);
+    p.rotation.set(i, i * 2, i * 0.7);
+    pedras.add(p);
+  });
+  const cristais = [[0.16, 0.2, '#7ef0ff'], [-0.12, -0.14, '#c8b6ff'], [0.3, -0.12, '#7ef0ff']].map(([x, z, cor], i) => {
+    const c = malha(cone(0.05, 0.24, 5), M(cor, { emissive: cor, emissiveIntensity: 0.9, roughness: 0.2 }), x, 0.12, z);
+    c.rotation.set(0.2 - i * 0.2, i, 0.25 * (i - 1));
+    pedras.add(c);
+    return c;
+  });
+  g.add(pedras);
+
+  const jipe = jipeLunar();
+  jipe.grupo.position.set(3.9, 0, -3.0);
+  jipe.grupo.rotation.y = -0.6;
+  g.add(jipe.grupo);
+
+  const lun = telescopio('#f1f3f6', [-55.6, 55, -120]);
+  lun.position.set(-4.4, 0, -0.2);
+  g.add(lun);
+
+  // Máquina de snacks, cápsula de trajes e quadro holográfico
+  const reg = registro(g);
+  const gel = maquinaSnacks();
+  gel.grupo.position.set(-3.9, 0, -2.4);
+  gel.grupo.rotation.y = 1.02;
+  g.add(gel.grupo);
+  const gr = capsulaTrajes();
+  gr.grupo.position.set(4.5, 0, -0.5);
+  gr.grupo.rotation.y = -Math.PI / 2;
+  g.add(gr.grupo);
+  const qd = quadroDePe({ moldura: '#5b6472', suporte: '#8d95a3', fundo: '#0e2238', tinta: '#8fe9ff', feito: '#ff7a3d', luz: true }, 'holo');
+  qd.grupo.position.set(-2.2, 0, -3.6);
+  qd.grupo.rotation.y = 0.52;
+  g.add(qd.grupo);
+
+  reg.add({ id: 'geladeira', nome: 'Máquina de snacks', pos: [-3.18, -1.96], olhar: [-3.9, -2.4], gesto: 'pegar', caixa: [1.2, 2.0, 1.2, -3.9, 1.0, -2.4] });
+  reg.add({ id: 'guarda', nome: 'Cápsula de trajes', pos: [3.5, -0.5], olhar: [5, -0.5], gesto: 'vestir', caixa: [1.5, 2.3, 1.4, 4.5, 1.15, -0.5] });
+  reg.add({ id: 'bandeira', nome: 'Saudar a bandeira', pos: [0.45, -3.8], olhar: [0.45, -6], gesto: 'saudar', caixa: [1.0, 2.0, 0.5, 0.5, 1.0, -4.6] });
+  reg.add({ id: 'pedras', nome: 'Coletar pedras lunares', pos: [1.72, -3.72], olhar: [2.0, -4.3], base: 'joelhos', gesto: 'coletar', caixa: [1.0, 0.6, 0.9, 2.0, 0.3, -4.3] });
+  reg.add({ id: 'jipe', nome: 'Dirigir o jipe lunar', pos: [3.9, -3.0], rot: -0.6, chegada: [3.28, -3.42], base: 'sentado', hip: 0.62, gesto: 'dirigir', caixa: [1.5, 1.3, 1.5, 3.9, 0.65, -3.0], marca: [3.9, 1.65, -3.0] });
+  reg.add({ id: 'luneta', nome: 'Olhar a Terra pela luneta', pos: [-4.09, 0.46], olhar: [-5.6, -2.7], gesto: 'espiar', caixa: [0.9, 1.5, 0.9, -4.4, 0.75, -0.2] });
+  reg.add({ id: 'cratera', nome: 'Pular na cratera', pos: [CRATERA[0], CRATERA[1]], rot: 0, gesto: 'pular', caixa: [3.4, 0.5, 3.4, CRATERA[0], 0.1, CRATERA[1]], marca: [CRATERA[0], 0.9, CRATERA[1]] });
+  reg.add({ id: 'modulo', nome: 'Acenar para a Terra', pos: [-5.0, -4.6], olhar: [-10, -15], gesto: 'acenar', caixa: [2.6, 3.0, 2.6, -6.8, 1.5, -6.2], marca: [-6.8, 3.4, -6.2] });
+
+  g.add(new THREE.HemisphereLight('#b9c6ff', '#4a4d5c', 1.2));
+  g.add(sol('#fff7ea', 3.3, 7, 9, 5));
+
+  return {
+    grupo: g,
+    neblina: null,
+    altura,
+    grav: 0.4,
+    objetos: reg.objetos, alvos: reg.alvos, quadro: qd,
+    atualizar(t, dt, cam, ctx) {
+      const em = ctx.ativos;
+      gel.animar(em.has('geladeira'), dt, t);
+      gr.animar(em.has('guarda'), dt, t);
+      reg.animar(t, ctx.marcas, em);
+      estrelas[1].material.opacity = 0.55 + Math.sin(t * 1.7) * 0.4;
+      terra.rotation.y = t * 0.02;
+      const a = t * 0.05;
+      sat.position.set(Math.cos(a) * 34, 24 + Math.sin(a * 2) * 3, Math.sin(a) * 34);
+      sat.rotation.set(t * 0.2, -a, 0.4);
+      mod.luz.visible = (t % 1.6) < 0.8;
+      luzes.forEach((l, i) => l.material.color.setHSL(0.52, 0.9, 0.5 + 0.25 * Math.sin(t * 2 - i * 0.52)));
+      pano.rotation.y = Math.sin(t * 0.8) * 0.05;
+      cristais.forEach((c, i) => { c.material.emissiveIntensity = 0.7 + Math.sin(t * 2.3 + i * 2) * 0.4; });
+      if (em.has('jipe')) {
+        jipe.rodas.forEach(w => { w.rotation.x += dt * 5; });
+        jipe.grupo.position.y = Math.abs(Math.sin(t * 7)) * 0.012;
+      } else jipe.grupo.position.y = 0;
+    }
+  };
+}
+
 export const CENARIOS = {
   casa: { nome: 'Casa', criar: casa, tema: { tampo: '#8a5a3b', pe: '#6b4630', cadeira: '#74492f' } },
   praia: { nome: 'Praia', criar: praia, tema: { tampo: '#d9b57c', pe: '#b98f58', cadeira: '#f5f1e8' } },
-  montanha: { nome: 'Montanha', criar: montanha, tema: { tampo: '#7a5533', pe: '#5c3f27', cadeira: '#6a4a30' } }
+  montanha: { nome: 'Montanha', criar: montanha, tema: { tampo: '#7a5533', pe: '#5c3f27', cadeira: '#6a4a30' } },
+  lua: { nome: 'Lua', criar: lua, tema: { tampo: '#dfe3ea', pe: '#8d95a3', cadeira: '#c5cbd6' } }
 };
