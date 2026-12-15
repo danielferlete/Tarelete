@@ -1127,8 +1127,8 @@ function casa() {
   gr.grupo.rotation.y = Math.PI / 2;
   pO.add(gr.grupo);
   const qd = quadroDePe({ moldura: '#8a5a3b', fundo: '#2f4a3c', tinta: '#f5f1e8', feito: '#e5533d' }, 'cavalete');
-  qd.grupo.position.set(2.75, 0, -2.75);
-  qd.grupo.rotation.y = -0.64;
+  qd.grupo.position.set(4.15, 0, -2.05);
+  qd.grupo.rotation.y = -1.2;
   g.add(qd.grupo);
   const vit = new THREE.Group();
   vit.position.set(4.5, 0, 2.2);
@@ -1412,8 +1412,8 @@ function praia() {
   gr.grupo.rotation.y = -Math.PI / 2;
   g.add(gr.grupo);
   const qd = quadroDePe({ moldura: '#b98f58', fundo: '#fff6e6', tinta: '#2b6f7f', feito: '#e5533d' }, 'postes');
-  qd.grupo.position.set(-2.6, 0, -3.0);
-  qd.grupo.rotation.y = 0.53;
+  qd.grupo.position.set(4.3, altura(4.3, 3.3), 3.3);
+  qd.grupo.rotation.y = -1.95;
   g.add(qd.grupo);
   const prancha = malha(esf(1, 16, 12), M('#f4d35e', { roughness: 0.35 }), 1.3, 0.06, -4.4);
   prancha.scale.set(0.3, 0.045, 1.15);
@@ -1670,8 +1670,8 @@ function montanha() {
   gr.grupo.rotation.y = -Math.PI / 2;
   g.add(gr.grupo);
   const qd = quadroDePe({ moldura: '#5c3f27', suporte: '#6b4a2f', fundo: '#e9d9b6', tinta: '#4a3526', feito: '#c8553d' }, 'troncos');
-  qd.grupo.position.set(-2.5, 0, -3.1);
-  qd.grupo.rotation.y = 0.46;
+  qd.grupo.position.set(-4.0, altura(-4.0, -1.85), -1.85);
+  qd.grupo.rotation.y = 1.15;
   g.add(qd.grupo);
   const lun = telescopio('#c8553d', [0.3, 2.2, -4]);
   lun.position.set(1.5, 0, -4.35);
@@ -1971,8 +1971,8 @@ function lua() {
   gr.grupo.rotation.y = -Math.PI / 2;
   g.add(gr.grupo);
   const qd = quadroDePe({ moldura: '#5b6472', suporte: '#8d95a3', fundo: '#0e2238', tinta: '#8fe9ff', feito: '#ff7a3d', luz: true }, 'holo');
-  qd.grupo.position.set(-2.2, 0, -3.6);
-  qd.grupo.rotation.y = 0.52;
+  qd.grupo.position.set(-4.0, 0, 2.3);
+  qd.grupo.rotation.y = 1.75;
   g.add(qd.grupo);
 
   reg.add({ id: 'geladeira', nome: 'Máquina de snacks', pos: [-3.18, -1.96], olhar: [-3.9, -2.4], gesto: 'pegar', caixa: [1.2, 2.0, 1.2, -3.9, 1.0, -2.4] });

@@ -5,21 +5,21 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import {
   criarPersonagem, normalizarChar, charAleatorio, PRESETS,
   PELES, CORES_CABELO, CORES_ROUPA, CORES_CALCA, CORES_OLHOS, CABELOS, OLHOS, BARBAS, MAQUIAGENS, MARCAS
-} from './personagem.js?v=20';
-import { criarMesa, CENARIOS, CORES_ASSENTO } from './cenarios.js?v=20';
-import { criarBoneco } from './boneco.js?v=20';
-import { criarEmotes, criarPet, criarItem, miniatura, fotoChar, fotoDe, fotoNaFila, descartarObjeto } from './itens3d.js?v=20';
+} from './personagem.js?v=21';
+import { criarMesa, CENARIOS, CORES_ASSENTO } from './cenarios.js?v=21';
+import { criarBoneco } from './boneco.js?v=21';
+import { criarEmotes, criarPet, criarItem, miniatura, fotoChar, fotoDe, fotoNaFila, descartarObjeto } from './itens3d.js?v=21';
 import {
   ITENS, ITEM, LIVROS, LIVRO, MS_POR_MOEDA, MS_LIVRO, CATEGORIAS_SNACK, EFEITOS,
   EQ_PADRAO, TOTAL_RECOMPENSAS, doSlot, normalizarEq, possui, precoDe, raridade
-} from './catalogo.js?v=20';
-import { ATRACOES, atracaoDaVez, criarAtracao } from './atracoes.js?v=20';
-import { criarMusica } from './musica.js?v=20';
-import { criarTelao, lerLink } from './telao.js?v=20';
-import { criarLousa } from './lousa.js?v=20';
-import { HUMORES, HUMOR, REACOES, REACAO, criarEmoji, criarReacao, criarHumores, criarReacoes, PREMIO } from './emojis.js?v=20';
-import { criarBackendFirebase, criarBackendLocal } from './sync.js?v=20';
-import { criarVoz } from './voz.js?v=20';
+} from './catalogo.js?v=21';
+import { ATRACOES, atracaoDaVez, criarAtracao } from './atracoes.js?v=21';
+import { criarMusica } from './musica.js?v=21';
+import { criarTelao, lerLink } from './telao.js?v=21';
+import { criarLousa } from './lousa.js?v=21';
+import { HUMORES, HUMOR, REACOES, REACAO, criarEmoji, criarReacao, criarHumores, criarReacoes, PREMIO } from './emojis.js?v=21';
+import { criarBackendFirebase, criarBackendLocal } from './sync.js?v=21';
+import { criarVoz } from './voz.js?v=21';
 
 const $ = s => document.querySelector(s);
 const LS = {
