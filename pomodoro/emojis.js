@@ -40,7 +40,7 @@ export const HUMORES = [
 export const HUMOR = Object.fromEntries(HUMORES.map(h => [h.id, h]));
 
 export const REACOES = [
-  ['palmas', 'Palmas'], ['coracao', 'Coração'], ['joinha', 'Joinha'], ['risada', 'Risada'], ['uau', 'Uau'],
+  ['palmas', 'Palmas'], ['maos', 'Mãos para cima'], ['coracao', 'Coração'], ['joinha', 'Joinha'], ['risada', 'Risada'], ['uau', 'Uau'],
   ['festa', 'Festa'], ['fogo', 'Fogo'], ['estrela', 'Estrela'], ['foguete', 'Foguete'], ['pena', 'Que pena'],
   ['ampulheta', 'Ampulheta', 'atrasadas'], ['cafe', 'Café', 'depois'], ['sol', 'Sol', 'manha'], ['diamante', 'Diamante', 'menos'],
   ['email', 'E-mail', 'reuniao']
@@ -377,6 +377,24 @@ const MODELOS = {
     }
     g.rotation.z = -0.45;
     g.scale.setScalar(1.25);
+    return emGrupo(g);
+  },
+  // Duas mãos abertas para o alto, palmas para a frente, com os risquinhos de comemoração em cima.
+  maos() {
+    const g = new THREE.Group(), m = M(AMARELO, { roughness: 0.5 }), risco = M('#4a90d9', { roughness: 0.4, emissive: '#4a90d9', emissiveIntensity: 0.3 });
+    for (const s of [-1, 1]) {
+      const h = mao(m);
+      h.scale.x = -s;              // polegares para dentro
+      h.position.set(s * 0.46, -0.2, 0);
+      h.rotation.z = -s * 0.2;
+      g.add(h);
+    }
+    for (const [x, y, r] of [[0, 0.78, 0], [-0.24, 0.7, 0.5], [0.24, 0.7, -0.5]]) {
+      const c = malha(new THREE.CapsuleGeometry(0.04, 0.16, 4, 8), risco, x, y, 0);
+      c.rotation.z = r;
+      g.add(c);
+    }
+    g.scale.setScalar(1.15);
     return emGrupo(g);
   },
   coracao() { const h = coracao3d(); h.scale.setScalar(1.6); return emGrupo(h); },

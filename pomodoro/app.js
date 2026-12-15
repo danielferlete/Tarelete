@@ -5,21 +5,21 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import {
   criarPersonagem, normalizarChar, charAleatorio, PRESETS,
   PELES, CORES_CABELO, CORES_ROUPA, CORES_CALCA, CORES_OLHOS, CABELOS, OLHOS, BARBAS, MAQUIAGENS, MARCAS
-} from './personagem.js?v=14';
-import { criarMesa, CENARIOS, CORES_ASSENTO } from './cenarios.js?v=14';
-import { criarBoneco } from './boneco.js?v=14';
-import { criarEmotes, criarPet, criarItem, miniatura, fotoChar, fotoDe, fotoNaFila, descartarObjeto } from './itens3d.js?v=14';
+} from './personagem.js?v=15';
+import { criarMesa, CENARIOS, CORES_ASSENTO } from './cenarios.js?v=15';
+import { criarBoneco } from './boneco.js?v=15';
+import { criarEmotes, criarPet, criarItem, miniatura, fotoChar, fotoDe, fotoNaFila, descartarObjeto } from './itens3d.js?v=15';
 import {
   ITENS, ITEM, LIVROS, LIVRO, MS_POR_MOEDA, MS_LIVRO, CATEGORIAS_SNACK, EFEITOS,
   EQ_PADRAO, TOTAL_RECOMPENSAS, doSlot, normalizarEq, possui, precoDe, raridade
-} from './catalogo.js?v=14';
-import { ATRACOES, atracaoDaVez, criarAtracao } from './atracoes.js?v=14';
-import { criarMusica } from './musica.js?v=14';
-import { criarTelao, lerLink } from './telao.js?v=14';
-import { criarLousa } from './lousa.js?v=14';
-import { HUMORES, HUMOR, REACOES, REACAO, criarEmoji, criarReacao, criarHumores, criarReacoes, PREMIO } from './emojis.js?v=14';
-import { criarBackendFirebase, criarBackendLocal } from './sync.js?v=14';
-import { criarVoz } from './voz.js?v=14';
+} from './catalogo.js?v=15';
+import { ATRACOES, atracaoDaVez, criarAtracao } from './atracoes.js?v=15';
+import { criarMusica } from './musica.js?v=15';
+import { criarTelao, lerLink } from './telao.js?v=15';
+import { criarLousa } from './lousa.js?v=15';
+import { HUMORES, HUMOR, REACOES, REACAO, criarEmoji, criarReacao, criarHumores, criarReacoes, PREMIO } from './emojis.js?v=15';
+import { criarBackendFirebase, criarBackendLocal } from './sync.js?v=15';
+import { criarVoz } from './voz.js?v=15';
 
 const $ = s => document.querySelector(s);
 const LS = {
@@ -52,7 +52,7 @@ function normalizarVideo(v) {
 }
 
 // Reações às mensagens do chat.
-const RE_CHAT = { amei: ['❤️', 'Amei'], joia: ['👍', 'Joia'], triste: ['😢', 'Triste'], feliz: ['😄', 'Feliz'], fogo: ['🔥', 'Fogo'], foco: ['🎯', 'Foco'] };
+const RE_CHAT = { amei: ['❤️', 'Amei'], joia: ['👍', 'Joia'], triste: ['😢', 'Triste'], feliz: ['😄', 'Feliz'], fogo: ['🔥', 'Fogo'], foco: ['🎯', 'Foco'], maos: ['🙌', 'Mãos para cima'] };
 const normalizarReChat = r => (Array.isArray(r) ? r : []).slice(0, 12)
   .map(a => ({ u: String((a && a.u) || '').slice(0, 64), n: String((a && a.n) || '').slice(0, 20), k: String((a && a.k) || '') }))
   .filter((a, i, l) => a.u && Object.hasOwn(RE_CHAT, a.k) && l.findIndex(b => b.u === a.u) === i);
