@@ -130,6 +130,7 @@ export const ITENS = [
   { id: 'trico', slot: 'diversao', nome: 'Tricô', preco: 200, desc: 'Um cachecol a cada dez intervalos.' },
   { id: 'bilboque', slot: 'diversao', nome: 'Bilboquê', preco: 200, desc: 'Acertar a bolinha no copinho: mais difícil que parece.' },
   { id: 'futebol', slot: 'diversao', nome: 'Bola de futebol', preco: 220, emPe: true, desc: 'Embaixadinhas em pé, sem deixar cair.' },
+  { id: 'tarot', slot: 'diversao', nome: 'Tarot', preco: 240, naMesa: true, desc: 'Embaralhe e abra três cartas na mesa de trabalho. Quem estiver na pausa pode pedir uma consulta.' },
   { id: 'malabares', slot: 'diversao', nome: 'Malabares', preco: 250, desc: 'Três bolinhas no ar, como as suas tarefas.' },
   { id: 'halteres', slot: 'diversao', nome: 'Halteres', preco: 260, emPe: true, desc: 'Puxar ferro no intervalo: rosca alternada, em pé.' },
   { id: 'ukulele', slot: 'diversao', nome: 'Ukulele', preco: 350, musica: true, desc: 'Quatro cordas e uma pausa bem melhor. Chegue perto com o zoom para ouvir.' },

@@ -1,8 +1,8 @@
 // Modelos 3D dos itens do catálogo (snacks, diversões, plantas, computadores, pets e seus mimos),
 // as miniaturas usadas no guarda-roupa e na geladeira, e os "emotes" que flutuam sobre os personagens.
 import * as THREE from 'three';
-import { ITEM } from './catalogo.js?v=3';
-import { criarPersonagem } from './personagem.js?v=3';
+import { ITEM } from './catalogo.js?v=10';
+import { criarPersonagem } from './personagem.js?v=10';
 
 const TAU = Math.PI * 2;
 const M = (cor, o) => new THREE.MeshStandardMaterial(Object.assign({ color: cor, roughness: 0.7, metalness: 0 }, o));
@@ -184,7 +184,52 @@ function texturaCubo(semente) {
   return t;
 }
 
+// Carta de tarot deitada: verso roxo para cima, frente clara por baixo (vira girando em z).
+const CORES_TAROT = ['#e5533d', '#2a9d8f', '#e0a100'];
+function cartaTarot(i) {
+  const verso = M('#5b3fa8', { roughness: 0.5 }), frente = M('#fff6df', { roughness: 0.6 }), borda = M('#f1e3bd');
+  const c = malha(caixa(0.07, 0.004, 0.11), [borda, borda, verso, frente, borda, borda]);
+  c.add(malha(cil(0.016, 0.016, 0.0012, 5), M('#f2c14e', { emissive: '#8a6200', emissiveIntensity: 0.3 }), 0, 0.0024, 0));
+  c.add(malha(cil(0.02, 0.02, 0.0012, 16), M(CORES_TAROT[i % 3], { roughness: 0.5 }), 0, -0.0024, 0));
+  return c;
+}
+// Tiragem aberta na mesa: o monte e três cartas que viram uma a uma, de tempos em tempos.
+export function criarTarot() {
+  const g = new THREE.Group(), monte = malha(caixa(0.07, 0.03, 0.11), [M('#f1e3bd'), M('#f1e3bd'), M('#5b3fa8', { roughness: 0.5 }), M('#5b3fa8'), M('#f1e3bd'), M('#f1e3bd')], 0, 0.016, 0.105);
+  monte.rotation.y = Math.PI / 2 + 0.12;
+  monte.add(malha(cil(0.016, 0.016, 0.0012, 5), M('#f2c14e', { emissive: '#8a6200', emissiveIntensity: 0.3 }), 0, 0.0158, 0));
+  const pano = malha(cil(0.24, 0.24, 0.003, 28), M('#2d2050', { roughness: 0.9 }), 0, 0.002, 0);
+  pano.scale.z = 0.78;
+  pano.position.z = 0.04;
+  const cartas = [0, 1, 2].map(i => { const c = cartaTarot(i); c.position.set((i - 1) * 0.095, 0.007, 0); g.add(c); return c; });
+  g.add(pano, monte);
+  const CICLO = 11;
+  g.userData.animar = t => {
+    const u = ((t % CICLO) + CICLO) % CICLO;
+    cartas.forEach((c, i) => {
+      const abre = Math.min(1, Math.max(0, (u - 0.8 - i * 1.3) / 0.7)), fecha = Math.min(1, Math.max(0, (u - 9.6 - i * 0.2) / 0.6));
+      const k = abre - fecha, s = k * k * (3 - 2 * k);
+      c.rotation.z = s * Math.PI;
+      c.position.y = 0.007 + Math.sin(s * Math.PI) * 0.05;
+    });
+  };
+  g.userData.animar(0);
+  g.traverse(o => { if (o.isMesh) { o.castShadow = true; } });
+  return g;
+}
+
 const DIVERSOES = {
+  tarot() {
+    const g = grupo(malha(caixa(0.055, 0.02, 0.085), [M('#f1e3bd'), M('#f1e3bd'), M('#5b3fa8', { roughness: 0.5 }), M('#5b3fa8'), M('#f1e3bd'), M('#f1e3bd')]));
+    g.add(malha(cil(0.014, 0.014, 0.0012, 5), M('#f2c14e', { emissive: '#8a6200', emissiveIntensity: 0.3 }), 0, 0.0106, 0));
+    const solta = cartaTarot(0);
+    solta.scale.setScalar(0.78);
+    solta.position.set(0.02, 0.014, 0.012);
+    solta.rotation.set(0, 0.5, Math.PI);
+    g.add(solta);
+    g.userData = { onde: 'frente', pos: [0, 0.03, 0.03], incl: 0.6 };
+    return g;
+  },
   celular() {
     // A tela mostra uma rede social que rola a cada deslizada do dedo.
     const c = document.createElement('canvas');

@@ -2,9 +2,9 @@
 // busca o snack na geladeira e come quando clicam nele, marca o quadro de pomodoros, descansa
 // no cantinho, brinca com o pet e participa da atração do intervalo longo.
 import * as THREE from 'three';
-import { criarPersonagem } from './personagem.js?v=3';
-import { criarItem, criarPet, criarLivro, criarProp, descartarObjeto } from './itens3d.js?v=3';
-import { ITEM, LIVRO, normalizarEq } from './catalogo.js?v=3';
+import { criarPersonagem } from './personagem.js?v=10';
+import { criarItem, criarPet, criarLivro, criarProp, criarTarot, descartarObjeto } from './itens3d.js?v=10';
+import { ITEM, LIVRO, normalizarEq } from './catalogo.js?v=10';
 
 const ANEL = 2.05;    // raio do caminho em volta da mesa
 const OBST = 1.9;     // mesa + cadeiras: ninguém atravessa
@@ -94,6 +94,9 @@ export function criarBoneco(o) {
   const divId = () => (ITEM[eq.diversao] ? eq.diversao : 'celular');
   // Celular no modo música (at.v = 'm'): de fone, dançando em pé.
   const comFone = () => !!at && at.k === 'div' && at.v === 'm' && divId() === 'celular';
+  // Diversão que se usa sentado à mesa de trabalho (tarot), em vez de ir para o cantinho.
+  const divNaMesa = () => fase !== 'foco' && !!at && at.k === 'div' && !!ITEM[divId()].naMesa;
+  let tarot = null;
   const petNoChao = () => !!pet && !pet.noOmbro;
   // Em qual dos quatro lugares do cantinho sentar: quem escolhe é quem clicou (at.v).
   const vaga = () => { const n = at ? parseInt(at.v, 10) : NaN; return n >= 0 && n < 4 ? n : o.assento; };
@@ -148,7 +151,7 @@ export function criarBoneco(o) {
     const c = o.cenario();
     switch (at.k) {
       case 'geladeira': return (at.v && pegou === chaveAt()) || !c.objetos.geladeira ? 'assento' : 'geladeira';
-      case 'div': return !c.descanso ? 'assento' : ITEM[divId()].emPe || comFone() ? 'descansoPe' : 'descanso' + vaga();
+      case 'div': return !c.descanso || ITEM[divId()].naMesa ? 'assento' : ITEM[divId()].emPe || comFone() ? 'descansoPe' : 'descanso' + vaga();
       case 'descanso': return c.descanso ? 'descanso' + vaga() : 'assento';
       case 'atracao': { const atr = o.atracao && o.atracao(); return atr && atr.id === at.v ? 'atracao' : 'assento'; }
       case 'pet':
@@ -252,6 +255,7 @@ export function criarBoneco(o) {
   const comendo = () => !!(at && at.k === 'comer' && eq.snack && tComer < MORDIDA * MORDIDAS && comido !== chaveAt());
   function gestoSentado() {
     if (fase === 'foco') return pausado ? 'ocioso' : 'foco';
+    if (divNaMesa()) return 'folhear';
     if (at && at.k === 'ler' && LIVRO[at.v]) return 'ler';
     if (comendo()) return 'comer';
     if (fase === 'fim') return 'festa';
@@ -481,13 +485,18 @@ export function criarBoneco(o) {
       if (pai !== a.ancoraSnack) firmar(sn, mordida ? -0.5 * pers.gole : 0);
       if (u.animar) u.animar(t);
     }
+    // Tarot: a tiragem fica aberta na mesa enquanto a pessoa estiver com ela.
+    const querTarot = divNaMesa() && divId() === 'tarot' && estado === 'lugar' && aqui.id === 'assento';
+    if (querTarot && !tarot) { tarot = criarTarot(); tarot.userData.t0 = t; tarot.scale.setScalar(1.35); tarot.position.z = -0.06; a.ancoraPC.add(tarot); }
+    else if (!querTarot && tarot) { tarot.removeFromParent(); descartarObjeto(tarot); tarot = null; }
+    if (tarot) tarot.userData.animar(t - tarot.userData.t0);
     const pc = mesa.computador;
     if (pc) {
       if (pc.userData.animar) pc.userData.animar(t);
       // Lendo, o computador sai da frente para dar para ver o livro.
       const u = pc.userData;
       if (u.escala0 === undefined) { u.escala0 = pc.scale.x; u.aberto = 1; }
-      const guardar = fase !== 'foco' && !!at && at.k === 'ler' && !!LIVRO[at.v];
+      const guardar = (fase !== 'foco' && !!at && at.k === 'ler' && !!LIVRO[at.v]) || divNaMesa();
       u.aberto += ((guardar ? 0 : 1) - u.aberto) * Math.min(1, dt * 9);
       pc.visible = u.aberto > 0.03;
       pc.scale.setScalar(u.escala0 * Math.max(u.aberto, 0.001));
@@ -572,6 +581,7 @@ export function criarBoneco(o) {
       segurar('');
       for (const g of [mesa, chao]) for (const k in g) if (g[k]) { g[k].removeFromParent(); descartarObjeto(g[k]); g[k] = null; }
       if (pet) { pet.grupo.removeFromParent(); descartarObjeto(pet.grupo); pet = null; }
+      if (tarot) { tarot.removeFromParent(); descartarObjeto(tarot); tarot = null; }
       alvoSnack.removeFromParent();
       alvoSnack.geometry.dispose();
       alvoSnack.material.dispose();

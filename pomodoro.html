@@ -192,9 +192,28 @@ a.pill:hover{background:#fff}
 .cenario{width:auto;gap:8px;padding:5px 8px 5px 5px;border-radius:14px}
 .cenario i{width:32px;height:32px;border-radius:9px}
 .cenario[data-id=lua] i{background:radial-gradient(circle at 70% 28%,#4a90d9 0 15%,transparent 16%),radial-gradient(circle at 22% 20%,#fff 0 3%,transparent 4%),radial-gradient(circle at 42% 40%,#fff 0 2%,transparent 3%),linear-gradient(#0b0f24 0 62%,#b4b8c4 62%)}
-#btn-centralizar{display:flex;align-items:center;justify-content:center;gap:8px;padding:8px 12px;border-radius:14px;font-size:13px;font-weight:800;flex:none}
-#btn-centralizar:hover{background:#fff}
-#btn-centralizar svg{flex:none}
+#btn-centralizar,#btn-foto{display:flex;align-items:center;justify-content:center;gap:8px;padding:8px 12px;border-radius:14px;font-size:13px;font-weight:800;flex:none}
+#btn-centralizar:hover,#btn-foto:hover{background:#fff}
+#btn-centralizar svg,#btn-foto svg{flex:none}
+/* Modo foto: some toda a interface, fica só a cena 3D e o disparador */
+body.modo-foto>:not(#camada-telao):not(#cena):not(#veu):not(#foto-barra):not(#foto-previa){display:none!important}
+#foto-barra{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:16px;z-index:40}
+#foto-barra[hidden],#foto-previa[hidden]{display:none}
+#foto-sair,#foto-dica{padding:8px 14px;border-radius:999px;font-size:13px;font-weight:800;white-space:nowrap}
+#foto-sair{justify-self:end}
+#foto-dica{justify-self:start;color:var(--suave)}
+#foto-tirar{width:68px;height:68px;padding:5px;border-radius:50%;border:4px solid #fff;background:transparent;box-shadow:0 4px 18px rgba(0,0,0,.35)}
+#foto-tirar i{display:block;width:100%;height:100%;border-radius:50%;background:#fff;transition:transform .12s}
+#foto-tirar:hover i{transform:scale(.93)}
+#foto-tirar:active i{transform:scale(.8)}
+#foto-previa{position:fixed;inset:0;display:grid;place-items:center;padding:16px;background:rgba(24,20,18,.6);z-index:70}
+.foto-cartao{display:flex;flex-direction:column;gap:12px;padding:12px;border-radius:22px;max-width:min(900px,100%);animation:foto-entra .3s ease-out}
+@keyframes foto-entra{from{transform:scale(.92) rotate(-1.5deg);opacity:0}}
+#foto-img{display:block;max-width:100%;max-height:calc(100dvh - 140px);border-radius:14px;background:#000}
+.foto-acoes{display:flex;gap:8px}
+.foto-acoes .botao{text-align:center;text-decoration:none}
+#flash{position:fixed;inset:0;background:#fff;z-index:80;pointer-events:none;animation:flash .35s ease-out forwards}
+@keyframes flash{from{opacity:.9}to{opacity:0}}
 #painel-chat{position:static;width:auto;min-height:0}
 #chat-lista{display:flex;flex-direction:column;gap:6px;overflow-y:auto;min-height:0;max-height:38dvh}
 .msg{font-size:13px;line-height:1.35;overflow-wrap:anywhere}
@@ -243,6 +262,43 @@ button.pill:hover{background:#fff}
 .grade-emoji{display:grid;grid-template-columns:repeat(4,1fr);gap:2px;padding-bottom:4px}
 .menu .grade-emoji button{display:flex;flex-direction:column;align-items:center;gap:1px;padding:6px 2px;font-size:11px;line-height:1.15;text-align:center}
 .grade-emoji img{width:54px;height:54px}
+.nota-livro{padding:2px 12px 4px;font-size:10px;line-height:1.2;font-weight:700;color:var(--suave);text-align:center}
+#menu-reagir .nota-livro{padding:1px 8px 2px}
+#menu-reagir[data-linhas="2"]{border-radius:24px}
+.premio-livro{display:block;margin-top:1px;color:#8a6200!important;font-size:10.5px!important}
+#modal-premio{z-index:60}
+.acao.tarot{background:#5b3fa8;color:#fff}
+.tarot-janela{position:relative;width:min(560px,100%);padding:18px 18px 16px;border-radius:24px;text-align:center;background:linear-gradient(180deg,#2d2050,#1c1436);color:#fff;border-color:rgba(255,255,255,.18)}
+.tarot-janela .fechar{position:absolute;right:10px;top:10px;color:#fff}
+.tarot-janela h2{margin:0 30px 4px;font-size:20px;font-weight:900;color:#f2c14e}
+#tarot-sub{margin:0 0 14px;font-size:12.5px;line-height:1.35;font-weight:700;color:#cfc5ee}
+#tarot-cartas{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:14px;perspective:900px}
+.carta-tarot{padding:0;border:0;background:none;aspect-ratio:5/8;min-height:0;color:inherit}
+.carta-dentro{position:relative;display:block;width:100%;height:100%;transform-style:preserve-3d;transition:transform .7s cubic-bezier(.3,1.3,.5,1)}
+.carta-tarot[data-aberta] .carta-dentro{transform:rotateY(180deg)}
+.carta-verso,.carta-frente{position:absolute;inset:0;border-radius:12px;-webkit-backface-visibility:hidden;backface-visibility:hidden;overflow:hidden}
+.carta-verso{display:grid;place-items:center;font-size:34px;color:#f2c14e;background:repeating-linear-gradient(45deg,#5b3fa8 0 8px,#52389a 8px 16px);border:3px solid #f2c14e;box-shadow:inset 0 0 0 5px #5b3fa8,inset 0 0 0 6px rgba(242,193,78,.6)}
+.carta-frente{display:flex;flex-direction:column;align-items:center;gap:3px;padding:8px 7px;background:#fff6df;color:#2b2622;border:3px solid #f2c14e;transform:rotateY(180deg)}
+.carta-frente small{font-size:9.5px;font-weight:900;letter-spacing:.08em;text-transform:uppercase;color:#8a6200}
+.carta-frente i{font-style:normal;font-size:34px;line-height:1.15;color:#5b3fa8}
+.carta-frente b{font-size:13.5px;font-weight:900;line-height:1.15}
+.carta-texto{font-size:10.5px;line-height:1.3;font-weight:700;color:#5a4f47}
+.tarot-acoes{display:flex;gap:8px}
+.tarot-acoes .botao:not(.principal){flex:1;background:rgba(255,255,255,.14);color:#fff;border-color:rgba(255,255,255,.25)}
+.tarot-acoes .botao.principal{flex:none;background:#f2c14e;color:#3a2700}
+@media (max-width:520px){#tarot-cartas{gap:6px}.carta-frente{padding:6px 4px}.carta-frente i{font-size:24px}.carta-frente b{font-size:11.5px}.carta-texto{font-size:9px;line-height:1.22}.carta-tarot{aspect-ratio:5/9.6}}
+@media (prefers-reduced-motion:reduce){.carta-dentro{transition:none}}
+.premio{width:min(330px,100%);padding:20px 20px 16px;border-radius:26px;text-align:center;background:linear-gradient(180deg,#fffdf3,#fff1c7);animation:premio-entra .45s cubic-bezier(.2,1.4,.4,1)}
+@keyframes premio-entra{from{transform:scale(.6);opacity:0}}
+.premio-foto{position:relative;width:132px;height:132px;margin:0 auto 6px;display:grid;place-items:center;border-radius:50%;background:radial-gradient(circle,#fff 0 38%,#ffe38f 62%,rgba(255,227,143,0) 72%)}
+.premio-foto img{width:118px;height:118px;animation:premio-pula 1.6s ease-in-out infinite}
+@keyframes premio-pula{0%,100%{transform:translateY(0) rotate(-3deg)}50%{transform:translateY(-7px) rotate(3deg)}}
+.premio h2{margin:0 0 6px;font-size:24px;font-weight:900;color:var(--tomate)}
+.premio p{margin:0 0 8px;font-size:13.5px;line-height:1.4;font-weight:700;color:var(--suave)}
+#premio-nome{display:inline-block;padding:5px 16px;border-radius:999px;background:#ffc93c;color:#5c3d00;font-size:17px;font-weight:900}
+#premio-onde{display:block;margin:8px 0 14px;font-size:11.5px;font-weight:700;color:var(--suave)}
+.premio-acoes{display:flex;gap:8px}
+@media (prefers-reduced-motion:reduce){.premio,.premio-foto img{animation:none}}
 #menu-reagir{width:auto;max-width:calc(100vw - 24px);padding:5px 8px;border-radius:999px}
 #menu-reagir .grade-emoji{grid-template-columns:repeat(10,auto);padding:0}
 #menu-reagir .grade-emoji button{padding:3px;border-radius:50%}
@@ -356,7 +412,9 @@ button.pill:hover{background:#fff}
   #lado-direito{display:contents}
   #cenarios{position:fixed;left:50%;bottom:120px;transform:translateX(-50%);display:flex;gap:6px;z-index:9}
   #btn-centralizar{position:fixed;right:12px;bottom:172px;width:42px;height:42px;padding:0;border-radius:50%;z-index:9}
-  #btn-centralizar span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+  #btn-centralizar span,#btn-foto span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+  #btn-foto{position:fixed;right:12px;bottom:222px;width:42px;height:42px;padding:0;border-radius:50%;z-index:9}
+  #foto-dica{display:none}
   #painel-chat{position:fixed;right:12px;bottom:120px;width:min(300px,calc(100vw - 24px));max-height:calc(100dvh - 330px);z-index:9}
   .painel[data-aberto=false]{width:auto!important;border-radius:999px}
   .painel[data-aberto=false] .cabecalho{padding:10px 14px;gap:8px;font-size:13px}
@@ -500,6 +558,10 @@ button.pill:hover{background:#fff}
     <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="6.5"/><circle cx="12" cy="12" r="1.7" fill="currentColor" stroke="none"/><path d="M12 2v3.5M12 18.5V22M2 12h3.5M18.5 12H22"/></svg>
     <span>Recentralizar</span>
   </button>
+  <button class="vidro" id="btn-foto" type="button" title="Modo foto: esconde a interface e deixa só a sala">
+    <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 8.5a2 2 0 0 1 2-2h2l1.4-2h6.2l1.4 2h2a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2z"/><circle cx="12" cy="12.8" r="3.6"/></svg>
+    <span>Modo foto</span>
+  </button>
   <aside class="vidro painel" id="painel-chat" data-aberto="false" aria-label="Chat da sala" hidden>
     <button class="cabecalho" id="chat-cabecalho" type="button" aria-expanded="false"><span>Chat<b class="selo" id="chat-novas" hidden></b></span><span class="seta">▼</span></button>
     <div class="corpo">
@@ -519,6 +581,7 @@ button.pill:hover{background:#fff}
   <button class="acao" data-acao="geladeira" type="button">Geladeira</button>
   <button class="acao" data-acao="ler" type="button" aria-pressed="false">Ler</button>
   <button class="acao" data-acao="div" type="button" aria-pressed="false" aria-haspopup="true" aria-expanded="false">Diversão</button>
+  <button class="acao tarot" data-acao="tarot" type="button" hidden>Consultar tarot</button>
   <button class="acao" data-acao="pet" type="button" aria-pressed="false" aria-haspopup="true" aria-expanded="false" hidden>Pet</button>
   <button class="acao" data-acao="passear" type="button" aria-haspopup="true" aria-expanded="false">Passear</button>
   <button class="acao" data-acao="telao" type="button" aria-haspopup="true" aria-expanded="false">Telão</button>
@@ -534,6 +597,22 @@ button.pill:hover{background:#fff}
 <div class="vidro menu" id="menu-reagir" hidden></div>
 <div class="vidro" id="assentos" aria-label="Assentos da mesa"></div>
 <div id="toast" role="status"></div>
+
+<div id="foto-barra" hidden>
+  <button class="vidro" id="foto-sair" type="button">Sair</button>
+  <button id="foto-tirar" type="button" aria-label="Tirar foto" title="Tirar foto"><i></i></button>
+  <span class="vidro" id="foto-dica">Arraste para girar</span>
+</div>
+<div id="foto-previa" hidden>
+  <div class="vidro foto-cartao" role="dialog" aria-modal="true" aria-label="Sua foto">
+    <img id="foto-img" alt="Foto da sala"/>
+    <div class="foto-acoes">
+      <a class="botao principal" id="foto-salvar" download>Salvar</a>
+      <button class="botao" id="foto-outra" type="button">Tirar outra</button>
+      <button class="botao" id="foto-fechar" type="button">Sair</button>
+    </div>
+  </div>
+</div>
 
 <div class="fundo-modal" id="modal-guarda" data-modo="editar" hidden>
   <div class="janela vidro" role="dialog" aria-modal="true" aria-labelledby="guarda-titulo">
@@ -578,6 +657,33 @@ button.pill:hover{background:#fff}
     </header>
     <div class="aba-corpo" id="leitor-corpo"></div>
     <div class="detalhe" id="leitor-detalhe" hidden></div>
+  </div>
+</div>
+
+<div class="fundo-modal" id="modal-tarot" hidden>
+  <div class="vidro tarot-janela" role="dialog" aria-modal="true" aria-labelledby="tarot-titulo">
+    <button class="fechar" id="tarot-x" type="button" aria-label="Fechar">×</button>
+    <h2 id="tarot-titulo">Sua tiragem de tarot</h2>
+    <p id="tarot-sub"></p>
+    <div id="tarot-cartas"></div>
+    <div class="tarot-acoes">
+      <button class="botao" id="tarot-outra" type="button">Embaralhar e tirar de novo</button>
+      <button class="botao principal" id="tarot-fechar" type="button">Fechar</button>
+    </div>
+  </div>
+</div>
+
+<div class="fundo-modal" id="modal-premio" hidden>
+  <div class="vidro premio" role="dialog" aria-modal="true" aria-labelledby="premio-titulo">
+    <div class="premio-foto"><img id="premio-img" alt=""/></div>
+    <h2 id="premio-titulo">Parabéns!</h2>
+    <p id="premio-texto"></p>
+    <b id="premio-nome"></b>
+    <small id="premio-onde"></small>
+    <div class="premio-acoes">
+      <button class="botao principal" id="premio-usar" type="button">Usar agora</button>
+      <button class="botao" id="premio-ok" type="button">Fechar</button>
+    </div>
   </div>
 </div>
 
@@ -633,6 +739,6 @@ button.pill:hover{background:#fff}
   </div>
 </div>
 
-<script type="module" src="pomodoro/app.js?v=6"></script>
+<script type="module" src="pomodoro/app.js?v=10"></script>
 </body>
 </html>

@@ -5,19 +5,19 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import {
   criarPersonagem, normalizarChar, charAleatorio, PRESETS,
   PELES, CORES_CABELO, CORES_ROUPA, CORES_CALCA, CORES_OLHOS, CABELOS, OLHOS, BARBAS, MAQUIAGENS, MARCAS
-} from './personagem.js?v=3';
-import { criarMesa, CENARIOS, CORES_ASSENTO } from './cenarios.js?v=3';
-import { criarBoneco } from './boneco.js?v=3';
-import { criarEmotes, criarPet, criarItem, miniatura, fotoChar, fotoDe, fotoNaFila, descartarObjeto } from './itens3d.js?v=3';
+} from './personagem.js?v=10';
+import { criarMesa, CENARIOS, CORES_ASSENTO } from './cenarios.js?v=10';
+import { criarBoneco } from './boneco.js?v=10';
+import { criarEmotes, criarPet, criarItem, miniatura, fotoChar, fotoDe, fotoNaFila, descartarObjeto } from './itens3d.js?v=10';
 import {
   ITENS, ITEM, LIVROS, LIVRO, MS_POR_MOEDA, MS_LIVRO, CATEGORIAS_SNACK, EFEITOS,
   EQ_PADRAO, TOTAL_RECOMPENSAS, doSlot, normalizarEq, possui, precoDe, raridade
-} from './catalogo.js?v=3';
-import { ATRACOES, atracaoDaVez, criarAtracao } from './atracoes.js?v=3';
-import { criarMusica } from './musica.js?v=3';
-import { criarTelao, lerLink } from './telao.js?v=3';
-import { HUMORES, HUMOR, REACOES, REACAO, criarEmoji, criarReacao, criarHumores, criarReacoes } from './emojis.js?v=3';
-import { criarBackendFirebase, criarBackendLocal } from './sync.js?v=3';
+} from './catalogo.js?v=10';
+import { ATRACOES, atracaoDaVez, criarAtracao } from './atracoes.js?v=10';
+import { criarMusica } from './musica.js?v=10';
+import { criarTelao, lerLink } from './telao.js?v=10';
+import { HUMORES, HUMOR, REACOES, REACAO, criarEmoji, criarReacao, criarHumores, criarReacoes, PREMIO } from './emojis.js?v=10';
+import { criarBackendFirebase, criarBackendLocal } from './sync.js?v=10';
 
 const $ = s => document.querySelector(s);
 const LS = {
@@ -104,6 +104,8 @@ const moedasDe = c => Math.floor(c.focoMs / MS_POR_MOEDA) + c.bonus - c.gasto;
 const moedas = () => (estado.conta ? Math.floor((estado.conta.focoMs + pend.ms) / MS_POR_MOEDA) + estado.conta.bonus - estado.conta.gasto : 0);
 const tem = id => !!estado.conta && possui(estado.conta.inv, id);
 const lidoMs = id => (estado.conta ? Math.min(MS_LIVRO, (estado.conta.livros[id] || 0) + (pend.livros[id] || 0)) : 0);
+// Humores e reações de prêmio só valem depois de ler o livro deles até o fim.
+const liberado = x => !!x && (!x.livro || lidoMs(x.livro) >= MS_LIVRO);
 const lidoPct = id => Math.floor((lidoMs(id) / MS_LIVRO) * 100);
 
 let contaBruta = null, contaPend = 0, contaFila = Promise.resolve(), cancelarConta = null, criando = false;
@@ -872,13 +874,14 @@ function creditar(s, c, t) {
   }
   credito.feitos = c.feitos;
 }
+// A leitura só anda com a pausa correndo: parado, em foco, em espera ou com a sessão concluída, não conta.
 function contarLeitura(c, t) {
   const at = estado.at, b = meuBoneco();
-  if (!at || at.k !== 'ler' || !LIVRO[at.v] || c.fase === 'foco' || !b || b.onde !== 'assento' || !tUltimoTique) return;
+  if (!at || at.k !== 'ler' || !LIVRO[at.v] || c.fase !== 'pausa' || c.pausado || !b || b.onde !== 'assento' || !tUltimoTique) return;
   const antes = lidoMs(at.v);
   if (antes >= MS_LIVRO) return;
   pend.livros[at.v] = (pend.livros[at.v] || 0) + Math.max(0, Math.min(t - tUltimoTique, 60000));
-  if (lidoMs(at.v) >= MS_LIVRO) { toast(`Você terminou “${LIVRO[at.v].titulo}”.`); tocar('moeda'); descarregar(); }
+  if (lidoMs(at.v) >= MS_LIVRO) { tocar('moeda'); descarregar(); if (PREMIO[at.v]) mostrarPremio(at.v); else toast(`Você terminou “${LIVRO[at.v].titulo}”.`); }
 }
 
 // Quadro de pomodoros: quando um termina, alguém da mesa vai lá marcar.
@@ -1191,6 +1194,12 @@ function renderDoca() {
   botoesDoca.pet.setAttribute('aria-pressed', String(!!at && at.k === 'pet'));
   if (ITEM[eq.diversao]) botoesDoca.div.title = (botoesDoca.div.title ? botoesDoca.div.title + ' · ' : '') + ITEM[eq.diversao].nome;
   botoesDoca.voltar.hidden = !(sentado && at && !['ler', 'comer'].includes(at.k));
+  // Alguém abriu o tarot na mesa: quem está na pausa pode pedir uma consulta.
+  const cartomante = sentado && livre ? quemLeTarot() : -1;
+  botoesDoca.tarot.hidden = cartomante < 0;
+  if (cartomante >= 0) botoesDoca.tarot.textContent = 'Consultar tarot · ' + (estado.sala.seats[cartomante].nome || 'colega');
+  botoesDoca.tarot.setAttribute('aria-pressed', String(!!at && at.k === 'tarot'));
+  avisarConsultas();
   botoesDoca.humor.classList.toggle('ligado', !!estado.conta.humor);
   botoesDoca.reagir.style.opacity = sentado ? '' : '.45';
   botoesDoca.reagir.title = sentado ? '' : 'Sente à mesa primeiro';
@@ -1283,8 +1292,9 @@ function usarDiversao(modo = '') {
   pedido = '';
   const at = estado.at, fone = modo === 'm' && estado.conta.eq.diversao === 'celular';
   if (at && at.k === 'div' && (at.v === 'm') === fone) return void definirAt(null);
-  definirAt({ k: 'div', v: fone ? 'm' : vagaLivre(), t: agora() });
-  const it = ITEM[estado.conta.eq.diversao];
+  const it = ITEM[estado.conta.eq.diversao], naMesa = !!it && !!it.naMesa;
+  definirAt({ k: 'div', v: fone ? 'm' : naMesa ? '' : vagaLivre(), t: agora() });
+  if (it && it.id === 'tarot') return void abrirTarot('');
   if (it && it.musica) toast(estado.som ? `${it.nome}: chegue perto com o zoom para ouvir melhor.` : `${it.nome}: ligue o Som para ouvir a música.`);
   else if (fone) toast(estado.som ? 'De fone: bem de perto dá para ouvir o que vaza.' : 'Dançando de fone.');
 }
@@ -1435,6 +1445,7 @@ doca.addEventListener('click', e => {
   if (!permitido()) return;
   if (acao === 'geladeira') pedirJanela('geladeira');
   else if (acao === 'ler') abrirLeitor();
+  else if (acao === 'tarot') consultarTarot();
   else if (acao === 'div') { if (estado.conta.eq.diversao !== 'celular') usarDiversao(); else if (menuDiv.hidden) abrirMenuDiv(); else fecharMenuDiv(); }
   else if (acao === 'pet') { if (menuPet.hidden) abrirMenuPet(); else fecharMenuPet(); }
   else if (acao === 'passear') { if (menuPasseio.hidden) abrirMenuPasseio(); else fecharMenuPasseio(); }
@@ -1864,7 +1875,7 @@ function renderLeitor() {
   const corpo = $('#leitor-corpo'), lendo = estado.at && estado.at.k === 'ler' ? estado.at.v : '';
   const rolagem = corpo.scrollTop;
   corpo.textContent = '';
-  corpo.appendChild(el('p', 'vazio', 'Escolha um título: seu personagem lê até a pausa acabar. Cada livro leva uns 40 minutos de pausa.')).style.marginBottom = '10px';
+  corpo.appendChild(el('p', 'vazio', 'Escolha um título: seu personagem lê até a pausa acabar. A leitura só avança durante as pausas, e cada livro leva uns 40 minutos de pausa.')).style.marginBottom = '10px';
   const lista = el('div', 'livros');
   for (const l of LIVROS) {
     const meuLivro = tem(l.id), pct = lidoPct(l.id);
@@ -1874,6 +1885,8 @@ function renderLeitor() {
     capa.style.setProperty('--cor', l.cor);
     const txt = el('span', 'txt');
     txt.append(el('b', '', l.titulo), el('small', '', l.autor));
+    const pr = PREMIO[l.id];
+    if (pr) txt.appendChild(el('small', 'premio-livro', `${pct >= 100 ? '★ Liberou' : '★ Ao terminar, libera'} ${pr.tipo === 'humor' ? 'o humor' : 'a reação'} ${pr.nome}`));
     const barra = el('div', 'barra'), cheio = el('i');
     cheio.style.width = pct + '%';
     barra.appendChild(cheio);
@@ -2215,7 +2228,7 @@ function abrirMenuTelao() {
 // Humor: fica na conta e aparece como um emoji em cima do personagem até a pessoa tirar.
 function definirHumor(id) {
   id = humorValido(id);
-  if (!estado.conta || estado.conta.humor === id) return;
+  if (!estado.conta || estado.conta.humor === id || (id && !liberado(HUMOR[id]))) return;
   mutarConta(c => { c.humor = id; });
   publicarAssento(true);
   renderDoca();
@@ -2241,7 +2254,7 @@ function abrirMenuHumor() {
   const atual = estado.conta.humor, grade = el('div', 'grade-emoji');
   menuHumor.textContent = '';
   menuHumor.appendChild(el('b', 'menu-titulo', 'Como você está?'));
-  for (const h of HUMORES) {
+  for (const h of HUMORES.filter(liberado)) {
     const b = botaoEmoji('humor-' + h.id, h.nome, () => criarEmoji(h.id), [0.3, 0.42, 0], 1.72);
     b.setAttribute('aria-pressed', String(atual === h.id));
     b.onclick = () => { definirHumor(atual === h.id ? '' : h.id); fecharMenuHumor(); };
@@ -2253,6 +2266,7 @@ function abrirMenuHumor() {
     tirar.onclick = () => { definirHumor(''); fecharMenuHumor(); };
     menuHumor.appendChild(tirar);
   }
+  if (!HUMORES.every(liberado)) menuHumor.appendChild(el('div', 'nota-livro', 'Termine um livro para desbloquear mais.'));
   menuHumor.appendChild(el('div', 'nota', estado.meu < 0 ? 'Aparece em cima do seu personagem quando você sentar.' : 'Fica em cima do seu personagem até você tirar.'));
   menuHumor.hidden = false;
   botoesDoca.humor.setAttribute('aria-expanded', 'true');
@@ -2260,7 +2274,7 @@ function abrirMenuHumor() {
 
 // Reação: uma rajada de emojis que sobe de cima do personagem, para todos verem.
 function reagir(id) {
-  if (!Object.hasOwn(REACAO, id)) return;
+  if (!Object.hasOwn(REACAO, id) || !liberado(REACAO[id])) return;
   if (estado.meu < 0) return void toast('Sente à mesa para reagir.');
   const t = performance.now();
   if (t - ultimaReacao < 700) return;
@@ -2278,18 +2292,153 @@ function abrirMenuReagir() {
   fecharMenuDiv();
   fecharMenuTelao();
   fecharMenuHumor();
-  if (!menuReagir.firstChild) {
-    const grade = el('div', 'grade-emoji');
-    for (const r of REACOES) {
-      const b = botaoEmoji('reacao-' + r.id, r.nome, () => criarReacao(r.id), [0, 0, 0], 1.45);
-      b.onclick = () => reagir(r.id);
-      grade.appendChild(b);
-    }
-    menuReagir.append(grade);
+  const minhas = REACOES.filter(liberado), grade = el('div', 'grade-emoji');
+  menuReagir.textContent = '';
+  for (const r of minhas) {
+    const b = botaoEmoji('reacao-' + r.id, r.nome, () => criarReacao(r.id), [0, 0, 0], 1.45);
+    b.onclick = () => reagir(r.id);
+    grade.appendChild(b);
   }
+  menuReagir.append(grade);
+  menuReagir.dataset.linhas = minhas.length > 10 ? '2' : '1';
+  if (minhas.length < REACOES.length) menuReagir.appendChild(el('div', 'nota-livro', 'Termine um livro para desbloquear mais.'));
   menuReagir.hidden = false;
   botoesDoca.reagir.setAttribute('aria-expanded', 'true');
 }
+
+// Tela de recompensa: aparece quando a leitura de um livro chega a 100%.
+const modalPremio = $('#modal-premio');
+let premioAberto = null;
+function mostrarPremio(livro) {
+  const pr = PREMIO[livro], l = LIVRO[livro];
+  if (!pr || !l) return;
+  premioAberto = pr;
+  const humor = pr.tipo === 'humor', img = $('#premio-img');
+  img.removeAttribute('src');
+  if (humor) porFoto(img, so => fotoDe('humor-' + pr.id, () => criarEmoji(pr.id), [0.3, 0.42, 0], 1.72, so));
+  else porFoto(img, so => fotoDe('reacao-' + pr.id, () => criarReacao(pr.id), [0, 0, 0], 1.45, so));
+  $('#premio-texto').textContent = `Você terminou de ler “${l.titulo}” e ganhou ${humor ? 'um novo humor' : 'uma nova reação'}:`;
+  $('#premio-nome').textContent = pr.nome;
+  $('#premio-onde').textContent = humor ? 'Ele já está no botão Humor.' : 'Ela já está no botão Reagir.';
+  modalPremio.hidden = false;
+  $('#premio-usar').focus();
+}
+function fecharPremio() { modalPremio.hidden = true; premioAberto = null; }
+$('#premio-ok').onclick = fecharPremio;
+$('#premio-usar').onclick = () => {
+  const pr = premioAberto;
+  fecharPremio();
+  if (!pr) return;
+  if (pr.tipo === 'humor') definirHumor(pr.id); else reagir(pr.id);
+};
+modalPremio.onclick = e => { if (e.target === modalPremio) fecharPremio(); };
+
+// ───────────────────────── Tarot ─────────────────────────
+// Baralho próprio, com o tema da casa. Cada tiragem abre três cartas: passado, presente e futuro.
+const CARTAS_TAROT = [
+  ['O Prazo', '⌛', 'Ele sempre chega. Comece pela parte que você está evitando.'],
+  ['A Pausa', '☾', 'Descansar também é trabalho. Levante, respire e volte inteiro.'],
+  ['O Café', '☕', 'Energia emprestada: use agora, mas pague com água e sono.'],
+  ['A Reunião', '✉', 'Nem tudo precisa de plateia. Resolva por escrito o que couber em três linhas.'],
+  ['O Foco', '◎', 'Uma coisa de cada vez. A aba que você fechar hoje agradece amanhã.'],
+  ['A Distração', '❋', 'Algo brilhante vai chamar você. Anote e deixe para o intervalo.'],
+  ['O Recomeço', '☀', 'Um dia ruim não apaga a semana. O próximo pomodoro começa do zero.'],
+  ['A Lista', '✎', 'O que está na cabeça pesa mais do que o que está no papel. Escreva.'],
+  ['O Colega', '♥', 'Alguém por perto pode destravar em cinco minutos o que você carrega há dias.'],
+  ['A Preguiça', '☁', 'Ela não é inimiga: está avisando que a tarefa está grande demais. Corte ao meio.'],
+  ['O Troféu', '♛', 'Uma vitória vem aí. Pequena, mas sua: comemore antes de emendar a próxima.'],
+  ['O Imprevisto', '⚡', 'O plano vai mudar. Deixe uma folga na agenda e ele vira só um detalhe.'],
+  ['A Estrela', '★', 'Você está melhor do que acha. Olhe o que já entregou este mês.'],
+  ['O Não', '✋', 'Um pedido vai chegar. Dizer não a ele é dizer sim ao que importa.'],
+  ['A Música', '♪', 'O ritmo certo faz a tarefa andar sozinha. Escolha a trilha e vá.'],
+  ['O Fim de Expediente', '⚑', 'Fechar o computador também é uma entrega. Hoje, pare na hora.']
+];
+const POSICOES_TAROT = ['Passado', 'Presente', 'Futuro'];
+const modalTarot = $('#modal-tarot');
+// Assento de outra pessoa que está com o tarot aberto na mesa (-1 se ninguém).
+function quemLeTarot() {
+  for (let i = 0; i < 4; i++) {
+    const o = estado.sala.seats[i];
+    if (i !== estado.meu && o && o.at && o.at.k === 'div' && o.eq && o.eq.diversao === 'tarot') return i;
+  }
+  return -1;
+}
+function tirarCartas() {
+  const baralho = CARTAS_TAROT.slice(), mesaT = $('#tarot-cartas');
+  mesaT.textContent = '';
+  POSICOES_TAROT.forEach((posicao, i) => {
+    const [nome, simbolo, texto] = baralho.splice(Math.floor(Math.random() * baralho.length), 1)[0];
+    const c = el('button', 'carta-tarot', null, { type: 'button', 'aria-label': `${posicao}: carta fechada. Clique para virar.` });
+    const dentro = el('span', 'carta-dentro'), verso = el('span', 'carta-verso', '✦'), frente = el('span', 'carta-frente');
+    frente.append(el('small', '', posicao), el('i', '', simbolo), el('b', '', nome), el('span', 'carta-texto', texto));
+    dentro.append(verso, frente);
+    c.appendChild(dentro);
+    const virar = () => { if (c.dataset.aberta) return; c.dataset.aberta = '1'; c.setAttribute('aria-label', `${posicao}: ${nome}. ${texto}`); tocar('msg'); };
+    c.onclick = virar;
+    setTimeout(() => { if (!modalTarot.hidden && c.isConnected) virar(); }, 900 + i * 1100);
+    mesaT.appendChild(c);
+  });
+}
+function abrirTarot(cartomante) {
+  $('#tarot-titulo').textContent = cartomante ? `Consulta com ${cartomante}` : 'Sua tiragem de tarot';
+  $('#tarot-sub').textContent = cartomante ? `${cartomante} abriu três cartas para você.` : 'Três cartas abertas na sua mesa de trabalho. Quem estiver na pausa pode pedir uma consulta.';
+  tirarCartas();
+  modalTarot.hidden = false;
+}
+function fecharTarot() {
+  modalTarot.hidden = true;
+  if (estado.at && estado.at.k === 'tarot') definirAt(null);   // a consulta acaba; quem abriu o baralho continua com ele na mesa
+}
+function consultarTarot() {
+  const i = quemLeTarot();
+  if (i < 0) return void toast('Ninguém está com o tarot aberto agora.');
+  definirAt({ k: 'tarot', v: String(i), t: agora() });
+  abrirTarot(estado.sala.seats[i].nome || 'colega');
+}
+// Avisa quem está com o baralho quando alguém pede uma consulta.
+const consultasVistas = new Set();
+function avisarConsultas() {
+  const meuAt = estado.at;
+  for (let i = 0; i < 4; i++) {
+    const o = estado.sala.seats[i];
+    if (i === estado.meu || !o || !o.at || o.at.k !== 'tarot') continue;
+    const chave = o.uid + ':' + o.at.t;
+    if (consultasVistas.has(chave)) continue;
+    consultasVistas.add(chave);
+    if (o.at.v === String(estado.meu) && meuAt && meuAt.k === 'div' && estado.conta.eq.diversao === 'tarot' && agora() - o.at.t < 20000) toast(`${o.nome || 'Alguém'} pediu uma consulta ao seu tarot.`);
+  }
+}
+$('#tarot-fechar').onclick = $('#tarot-x').onclick = fecharTarot;
+$('#tarot-outra').onclick = tirarCartas;
+modalTarot.addEventListener('pointerdown', e => { if (e.target === modalTarot) fecharTarot(); });
+
+// Modo foto: esconde a interface inteira, deixa só a cena 3D e um disparador. Funciona a qualquer momento.
+const fotoBarra = $('#foto-barra'), fotoPrevia = $('#foto-previa');
+function modoFoto(ligar) {
+  document.body.classList.toggle('modo-foto', ligar);
+  fotoBarra.hidden = !ligar;
+  fotoPrevia.hidden = true;
+}
+function tirarFoto() {
+  // O desenho some do canvas depois do quadro: desenha e copia na mesma hora.
+  renderer.render(cena, camera);
+  const url = canvas.toDataURL('image/jpeg', 0.92), d = new Date(), n = v => String(v).padStart(2, '0');
+  $('#foto-img').src = url;
+  $('#foto-salvar').href = url;
+  $('#foto-salvar').download = `pomotopia-${d.getFullYear()}-${n(d.getMonth() + 1)}-${n(d.getDate())}-${n(d.getHours())}${n(d.getMinutes())}${n(d.getSeconds())}.jpg`;
+  const flash = el('div');
+  flash.id = 'flash';
+  flash.onanimationend = () => flash.remove();
+  document.body.appendChild(flash);
+  setTimeout(() => flash.remove(), 600);
+  fotoBarra.hidden = true;
+  fotoPrevia.hidden = false;
+}
+$('#btn-foto').onclick = () => modoFoto(true);
+$('#foto-sair').onclick = $('#foto-fechar').onclick = () => modoFoto(false);
+$('#foto-tirar').onclick = tirarFoto;
+$('#foto-outra').onclick = () => { fotoPrevia.hidden = true; fotoBarra.hidden = false; };
+addEventListener('keydown', e => { if (e.key === 'Escape' && document.body.classList.contains('modo-foto')) modoFoto(false); });
 
 // ───────────────────────── Clique nas cadeiras e nos objetos ─────────────────────────
 
@@ -2596,7 +2745,7 @@ async function iniciar() {
   if (new URLSearchParams(location.search).has('local')) {
     estado.backend = criarBackendLocal();
     // Para testar pelo console no modo local.
-    window.pomodoro = { telao, humores, reacoes, reagir, definirHumor, passarVideo, pararVideo, verTelao, estado, bonecos, pend, mutar, mutarConta, acoes, tique, calcular, agora, camera, controles, cenario: () => cenario, atracao: () => atracao, etapas, cena, mesa, renderer, usar: usarObjeto, usarDiversao, mudarEq, mudarChar, ITEM, ITENS, musica, volumesMusica, usarAtracao, brincarPet, abrirMenuPet, comerSnack, avancar: s => { for (let i = 0; i < s * 20; i++) simular(0.05); } };
+    window.pomodoro = { mostrarPremio, abrirTarot, consultarTarot, quemLeTarot, telao, humores, reacoes, reagir, definirHumor, passarVideo, pararVideo, verTelao, estado, bonecos, pend, mutar, mutarConta, acoes, tique, calcular, agora, camera, controles, cenario: () => cenario, atracao: () => atracao, etapas, cena, mesa, renderer, usar: usarObjeto, usarDiversao, mudarEq, mudarChar, ITEM, ITENS, musica, volumesMusica, usarAtracao, brincarPet, abrirMenuPet, comerSnack, avancar: s => { for (let i = 0; i < s * 20; i++) simular(0.05); } };
   } else {
     try {
       estado.backend = await criarBackendFirebase();

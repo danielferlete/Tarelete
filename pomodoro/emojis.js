@@ -26,15 +26,31 @@ export const HUMORES = [
   { id: 'cansado', nome: 'Cansado', o: 'm', b: 'f', s: 't', x: 'suor' },
   { id: 'sono', nome: 'Com sono', o: 'u', b: 'o', x: 'zzz' },
   { id: 'triste', nome: 'Triste', o: 'p', b: 't', s: 't', x: 'lagrima' },
-  { id: 'raiva', nome: 'Com raiva', o: 'p', b: 't', s: 'b', c: 'r', x: 'raiva' }
+  { id: 'raiva', nome: 'Com raiva', o: 'p', b: 't', s: 'b', c: 'r', x: 'raiva' },
+  // livro: só libera depois de ler esse título até o fim.
+  { id: 'debochado', nome: 'Debochado', o: 'm', b: 'k', s: 'd', livro: 'inimigos' },
+  { id: 'descolado', nome: 'Descolado', b: 'k', x: 'oculos', livro: 'aviao' },
+  { id: 'apaixonado', nome: 'Apaixonado', b: 'S', x: 'B amor', livro: 'sofa' },
+  { id: 'panico', nome: 'Em pânico', o: 'g', b: 'O', s: 't', c: 'a', x: 'suor', livro: 'prazo' },
+  { id: 'enjoado', nome: 'Enjoado', o: 'm', b: 'w', s: 't', c: 'v', livro: 'anemicos' },
+  { id: 'inspirado', nome: 'Inspirado', o: 'P', b: 'S', s: 'a', x: 'lampada', livro: 'foco' },
+  { id: 'vencedor', nome: 'Vencedor', b: 'S', x: 'B trofeus', livro: 'quatro' },
+  { id: 'guerra', nome: 'Em guerra', o: 'p', b: 'O', s: 'b', c: 'r', x: 'chamas', livro: 'despertador' }
 ];
 export const HUMOR = Object.fromEntries(HUMORES.map(h => [h.id, h]));
 
 export const REACOES = [
   ['palmas', 'Palmas'], ['coracao', 'Coração'], ['joinha', 'Joinha'], ['risada', 'Risada'], ['uau', 'Uau'],
-  ['festa', 'Festa'], ['fogo', 'Fogo'], ['estrela', 'Estrela'], ['foguete', 'Foguete'], ['pena', 'Que pena']
-].map(([id, nome]) => ({ id, nome }));
+  ['festa', 'Festa'], ['fogo', 'Fogo'], ['estrela', 'Estrela'], ['foguete', 'Foguete'], ['pena', 'Que pena'],
+  ['ampulheta', 'Ampulheta', 'atrasadas'], ['cafe', 'Café', 'depois'], ['sol', 'Sol', 'manha'], ['diamante', 'Diamante', 'menos'],
+  ['email', 'E-mail', 'reuniao']
+].map(([id, nome, livro]) => ({ id, nome, livro: livro || '' }));
 export const REACAO = Object.fromEntries(REACOES.map(r => [r.id, r]));
+// Prêmio de cada livro: { tipo: 'humor' | 'reacao', id, nome }.
+export const PREMIO = Object.fromEntries([
+  ...HUMORES.filter(h => h.livro).map(h => [h.livro, { tipo: 'humor', id: h.id, nome: h.nome }]),
+  ...REACOES.filter(r => r.livro).map(r => [r.livro, { tipo: 'reacao', id: r.id, nome: r.nome }])
+]);
 
 // ───────────────────────── Rosto pintado ─────────────────────────
 
@@ -43,7 +59,9 @@ const CX = LARG * 0.25, CY = ALT / 2;           // o meio do rosto fica na frent
 const TINTA = '#3b2a20', BOCA = '#6e2b25', LINGUA = '#ff7d8e', BRANCO = '#ffffff', AGUA = '#62c1ff';
 const CORES = {
   '': ['#ffe36b', '#ffb52e'],   // amarelo de emoji, de cima para baixo
-  r: ['#ff7a5c', '#dc3c2c']     // vermelho de raiva
+  r: ['#ff7a5c', '#dc3c2c'],    // vermelho de raiva
+  a: ['#7fb8f5', '#ffd04a'],    // testa azul de pânico
+  v: ['#c3dc6e', '#86b23f']     // verde de enjoo
 };
 
 function pintarRosto(h) {
@@ -88,6 +106,7 @@ function pintarRosto(h) {
     if (h.s === 'b') linha([[x + s * 0.13, 0.5], [x - s * 0.13, 0.36]], 0.055);
     else if (h.s === 't') linha([[x + s * 0.13, 0.37], [x - s * 0.13, 0.5]], 0.05);
     else if (h.s === 'a') arco(x, 0.38, 0.14, 1.2, 1.8, 0.045);
+    else if (h.s === 'd') { if (s < 0) linha([[x - 0.13, 0.39], [x + 0.13, 0.39]], 0.05); else arco(x, 0.44, 0.14, 1.15, 1.85, 0.05); }   // deboche: uma reta, outra erguida
     // Olhos
     switch (h.o) {
       case 'p': elipse(x, y, 0.075, 0.11, TINTA); elipse(x + 0.026, y + 0.045, 0.024, 0.03, BRANCO); break;
@@ -114,6 +133,8 @@ function pintarRosto(h) {
     case 't': arco(0, -0.62, 0.28, 1.22, 1.78, 0.055); break;
     case 'f': arco(0, -0.52, 0.14, 1.2, 1.8, 0.048); break;
     case 'r': linha([[-0.15, -0.38], [0.15, -0.38]], 0.05); break;
+    case 'k': linha([[-0.17, -0.42], [-0.02, -0.43], [0.13, -0.38], [0.24, -0.27]], 0.05); break;   // sorriso de canto
+    case 'w': linha([-0.24, -0.16, -0.08, 0, 0.08, 0.16, 0.24].map((x, i) => [x, -0.42 + (i % 2 ? 0.045 : -0.045)]), 0.048); break;   // boca ondulada
     case 'o': elipse(0, -0.4, 0.06, 0.075, BOCA); break;
     case 'O': elipse(0, -0.42, 0.13, 0.18, BOCA); elipse(0, -0.535, 0.085, 0.055, LINGUA); break;
     case 'S': case 'D': {   // sorriso aberto (D: gargalhada)
@@ -172,6 +193,11 @@ function letraZ(m) {
   return g;
 }
 
+// Põe uma peça na superfície do rosto, com o +z dela virado para fora.
+function noRosto(o, ax, ay, r) {
+  o.position.copy(pos(ax, ay, r));
+  o.lookAt(o.position.clone().multiplyScalar(2));
+}
 // Cada extra recebe o grupo do emoji e a lista de animações (funções do tempo, em segundos).
 const EXTRAS = {
   lagrima(g) { const d = gota(0.85); d.position.copy(pos(-0.38, -0.1, 1.04)); g.add(d); },
@@ -210,6 +236,73 @@ const EXTRAS = {
     f.add(malha(esf(0.11), M('#ffd23f'), 0, 0.08, 0), malha(cil(0.03, 0.03, 0.2, 6), M('#3f9b4b'), 0, -0.1, 0));
     f.position.set(0, 1.12, 0);
     g.add(f);
+  },
+  // Óculos escuros
+  oculos(g) {
+    const m = M('#1d2230', { roughness: 0.18, metalness: 0.3 });
+    for (const s of [-1, 1]) {
+      const l = new THREE.Group(), d = malha(cil(0.27, 0.27, 0.1, 24), m);
+      d.rotation.x = Math.PI / 2;
+      l.add(d);
+      noRosto(l, s * 0.37, 0.17, 0.98);
+      l.scale.y = 0.82;
+      g.add(l);
+      const haste = malha(caixa(0.07, 0.07, 0.75), m);
+      haste.position.copy(pos(s * 1.05, 0.2, 1.0));
+      haste.rotation.y = s * 1.05;
+      g.add(haste);
+    }
+    const ponte = malha(caixa(0.26, 0.07, 0.08), m);
+    noRosto(ponte, 0, 0.24, 1.0);
+    g.add(ponte);
+  },
+  // Corações no lugar dos olhos
+  amor(g, an) {
+    const hs = [-1, 1].map(s => { const h = new THREE.Group(), c = coracao3d(); c.scale.setScalar(0.34); h.add(c); noRosto(h, s * 0.36, 0.17, 1.03); g.add(h); return h; });
+    an.push(t => hs.forEach(h => h.scale.setScalar(1 + 0.12 * Math.sin(t * 6))));
+  },
+  // Um troféu dourado no lugar de cada olho
+  trofeus(g, an) {
+    const ouro = M('#f5a800', { roughness: 0.3, metalness: 0.35, emissive: '#c26a00', emissiveIntensity: 0.45 }), pe = M('#5a3a22', { roughness: 0.6 });
+    const ts = [-1, 1].map(s => {
+      const tr = new THREE.Group();
+      tr.add(malha(cil(0.5, 0.26, 0.62, 16), ouro, 0, 0.3, 0), malha(cil(0.08, 0.08, 0.26, 8), ouro, 0, -0.12, 0), malha(cil(0.36, 0.4, 0.2, 14), pe, 0, -0.33, 0));
+      for (const l of [-1, 1]) tr.add(malha(new THREE.TorusGeometry(0.2, 0.055, 6, 12), ouro, l * 0.5, 0.34, 0));
+      const h = new THREE.Group();
+      tr.scale.setScalar(0.4);
+      h.add(tr);
+      noRosto(h, s * 0.38, 0.14, 1.08);
+      g.add(h);
+      return tr;
+    });
+    an.push(t => ts.forEach((tr, i) => { tr.scale.setScalar(0.4 * (1 + 0.08 * Math.sin(t * 5 + i))); ouro.emissiveIntensity = 0.4 + 0.2 * Math.sin(t * 5); }));
+  },
+  // Cabeça pegando fogo
+  chamas(g, an) {
+    const fora = M('#ff7a1a', { roughness: 0.6, emissive: '#ff4a00', emissiveIntensity: 0.8 }), dentro = M('#ffd23f', { roughness: 0.6, emissive: '#ffb300', emissiveIntensity: 0.9 });
+    const fs = [[0, 0.95, 0, 0.46, 1.0], [-0.48, 0.8, 0.1, 0.36, 0.72], [0.5, 0.78, 0.05, 0.36, 0.76], [-0.2, 0.86, -0.4, 0.34, 0.68], [0.24, 0.84, -0.36, 0.34, 0.7], [-0.82, 0.48, 0, 0.26, 0.5], [0.84, 0.46, 0, 0.26, 0.5]].map(([x, y, z, r, h], i) => {
+      const f = new THREE.Group();
+      f.add(malha(cone(r, h, 10), fora, 0, h / 2, 0), malha(cone(r * 0.52, h * 0.62, 8), dentro, 0, h * 0.34, r * 0.42));
+      f.position.set(x, y, z);
+      f.rotation.z = -x * 0.5;
+      f.userData = { h: 1, i };
+      g.add(f);
+      return f;
+    });
+    an.push(t => fs.forEach(f => { const k = 1 + 0.16 * Math.sin(t * 9 + f.userData.i * 1.7); f.scale.set(1 / Math.sqrt(k), k, 1 / Math.sqrt(k)); }));
+  },
+  // Lâmpada acesa em cima da cabeça
+  lampada(g, an) {
+    const l = new THREE.Group(), luz = M('#ffe066', { roughness: 0.3, emissive: '#ffc400', emissiveIntensity: 0.9 });
+    l.add(malha(esf(0.3, 16, 12), luz, 0, 0.2, 0), malha(cil(0.15, 0.13, 0.2, 12), M('#9aa3ad', { roughness: 0.4, metalness: 0.5 }), 0, -0.14, 0));
+    for (let i = 0; i < 5; i++) {
+      const a = -0.9 + i * 0.45, r = malha(caixa(0.05, 0.17, 0.05), luz, Math.sin(a) * 0.52, 0.2 + Math.cos(a) * 0.52, 0);
+      r.rotation.z = -a;
+      l.add(r);
+    }
+    l.position.set(0, 1.42, 0);
+    g.add(l);
+    an.push(t => { luz.emissiveIntensity = 0.75 + 0.35 * Math.sin(t * 5); l.position.y = 1.42 + Math.sin(t * 2.2) * 0.04; });
   },
   // Alvo com um dardo no meio
   alvo(g) {
@@ -321,7 +414,46 @@ const MODELOS = {
     g.rotation.z = -0.6;
     g.scale.setScalar(1.15);
     return emGrupo(g);
-  }
+  },
+  ampulheta() {
+    const g = new THREE.Group(), vidro = M('#bfe6ff', { roughness: 0.1, transparent: true, opacity: 0.55 }), areia = M('#f2c14e', { roughness: 0.8 }), madeira = M('#8a5a34', { roughness: 0.7 });
+    const cima = malha(cone(0.42, 0.62, 16), vidro, 0, 0.31, 0), baixo = malha(cone(0.42, 0.62, 16), vidro, 0, -0.31, 0), a1 = malha(cone(0.26, 0.38, 14), areia, 0, 0.2, 0), a2 = malha(cone(0.36, 0.3, 14), areia, 0, -0.46, 0);
+    cima.rotation.x = a1.rotation.x = Math.PI;
+    g.add(cima, baixo, a1, a2, malha(cil(0.02, 0.02, 0.5, 6), areia, 0, -0.1, 0), malha(cil(0.5, 0.5, 0.1, 18), madeira, 0, 0.67, 0), malha(cil(0.5, 0.5, 0.1, 18), madeira, 0, -0.67, 0));
+    for (const s of [-1, 1]) g.add(malha(cil(0.035, 0.035, 1.3, 6), madeira, s * 0.44, 0, 0));
+    g.rotation.z = -0.25;
+    g.scale.setScalar(1.15);
+    return emGrupo(g);
+  },
+  cafe() {
+    const g = new THREE.Group(), louca = M('#fbfbf7', { roughness: 0.3 }), alca = malha(new THREE.TorusGeometry(0.22, 0.06, 8, 16), louca, 0.52, -0.1, 0), cafe = malha(cil(0.42, 0.42, 0.03, 20), M('#4a2c1a', { roughness: 0.3 }), 0, 0.24, 0), fumo = M('#ffffff', { roughness: 0.9, transparent: true, opacity: 0.75 });
+    g.add(malha(cil(0.47, 0.36, 0.7, 20), louca, 0, -0.1, 0), alca, cafe, malha(cil(0.72, 0.55, 0.07, 22), louca, 0, -0.5, 0));
+    [[-0.14, 0.5, 0.09], [0.02, 0.68, 0.11], [-0.1, 0.9, 0.08], [0.16, 0.56, 0.07], [0.2, 0.82, 0.09]].forEach(([x, y, r]) => g.add(malha(esf(r, 10, 8), fumo, x, y, 0)));
+    g.position.y = -0.1;
+    g.scale.setScalar(1.15);
+    return emGrupo(g);
+  },
+  sol() {
+    const g = new THREE.Group(), m = M('#ffd23f', { roughness: 0.4, emissive: '#ffb300', emissiveIntensity: 0.6 }), raio = M('#ff9f1c', { roughness: 0.5, emissive: '#ff7a00', emissiveIntensity: 0.4 });
+    g.add(malha(esf(0.55, 20, 14), m));
+    for (let i = 0; i < 8; i++) { const a = (i / 8) * TAU, r = malha(cone(0.13, 0.36, 8), raio, Math.cos(a) * 0.85, Math.sin(a) * 0.85, 0); r.rotation.z = a - Math.PI / 2; g.add(r); }
+    return emGrupo(g);
+  },
+  diamante() {
+    const g = new THREE.Group(), m = new THREE.MeshStandardMaterial({ color: '#59d8ff', roughness: 0.12, metalness: 0.2, flatShading: true, emissive: '#1b7fb5', emissiveIntensity: 0.35 }), baixo = malha(cone(0.8, 0.95, 8), m, 0, -0.3, 0);
+    baixo.rotation.x = Math.PI;
+    g.add(baixo, malha(cil(0.5, 0.8, 0.32, 8), m, 0, 0.335, 0));
+    g.rotation.z = -0.12;
+    return emGrupo(g);
+  },
+  email() {
+    const g = new THREE.Group(), aba = new THREE.Shape();
+    aba.moveTo(-0.78, 0.5); aba.lineTo(0.78, 0.5); aba.lineTo(0, -0.1); aba.closePath();
+    const tampa = malha(new THREE.ExtrudeGeometry(aba, { depth: 0.04, bevelEnabled: false }), M('#dfe6ee', { roughness: 0.6 }), 0, 0, 0.07), ponto = malha(esf(0.22, 14, 10), M('#e5402e', { roughness: 0.4, emissive: '#8a1206', emissiveIntensity: 0.4 }), 0.74, 0.5, 0.14);
+    g.add(malha(caixa(1.6, 1.04, 0.14), M('#ffffff', { roughness: 0.6 })), tampa, ponto);
+    g.rotation.z = -0.15;
+    return emGrupo(g);
+  },
 };
 export const criarReacao = id => (tem(MODELOS, id) ? MODELOS[id]() : null);
 
