@@ -216,7 +216,16 @@ body.modo-foto>:not(#camada-telao):not(#cena):not(#veu):not(#foto-barra):not(#fo
 @keyframes flash{from{opacity:.9}to{opacity:0}}
 #painel-chat{position:static;width:auto;min-height:0}
 #chat-lista{display:flex;flex-direction:column;gap:6px;overflow-y:auto;min-height:0;max-height:38dvh}
-.msg{font-size:13px;line-height:1.35;overflow-wrap:anywhere}
+.msg{font-size:13px;line-height:1.35;overflow-wrap:anywhere;display:grid;grid-template-columns:1fr auto;column-gap:4px;align-items:start}
+.msg-reagir{border:0;background:transparent;border-radius:8px;width:24px;height:22px;padding:0;font-size:15px;line-height:1;color:var(--suave);opacity:.55}
+.msg-reagir:hover,.msg-reagir[aria-expanded=true]{opacity:1;background:rgba(0,0,0,.08);color:var(--tinta)}
+.msg-opcoes,.msg-res{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:4px;margin-top:3px}
+.msg-opcoes{padding:3px;border-radius:999px;background:#fff;box-shadow:0 2px 8px rgba(30,20,10,.16);width:max-content;max-width:100%}
+.msg-opcoes button{border:0;background:transparent;border-radius:50%;width:28px;height:28px;padding:0;font-size:16px;line-height:1}
+.msg-opcoes button:hover{background:rgba(0,0,0,.08)}
+.re-chip{display:inline-flex;align-items:center;gap:4px;border:1px solid var(--borda);background:rgba(255,255,255,.7);border-radius:999px;padding:1px 8px 1px 5px;font-size:11px;font-weight:800;color:var(--suave);max-width:100%}
+.re-chip span{font-size:13px}
+.re-chip.minha{border-color:var(--tomate);color:var(--tinta);background:#fff}
 .msg b{font-weight:900;margin-right:5px}
 .msg.minha b{color:var(--tomate)}
 
@@ -227,6 +236,14 @@ button.pill:hover{background:#fff}
 #moedas{font-weight:900}
 #usuario-nome{color:var(--suave);max-width:120px;overflow:hidden;text-overflow:ellipsis}
 #painel-conta{position:fixed;top:60px;right:12px;width:272px;padding:16px;border-radius:20px;z-index:30}
+#painel-pessoas{position:fixed;top:60px;right:12px;width:min(300px,calc(100vw - 24px));padding:16px;border-radius:20px;z-index:30}
+#painel-pessoas h3{margin:0 0 10px;font-size:15px;font-weight:900}
+#pessoas-lista{list-style:none;margin:0 0 10px;padding:0;display:grid;gap:8px}
+#pessoas-lista li{display:flex;align-items:center;gap:8px;font-size:13px;font-weight:800}
+#pessoas-lista li i{width:10px;height:10px;border-radius:50%;flex:none}
+#pessoas-lista li span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#pessoas-lista li small{margin-left:6px;font-weight:700;color:var(--tomate)}
+#painel-pessoas .vazio+.vazio{margin-top:8px;font-size:11.5px}
 #conta-nome{font-size:15px;font-weight:900}
 #conta-stats{display:grid;grid-template-columns:1fr auto;gap:7px 12px;margin:12px 0 14px;font-size:13px}
 #conta-stats dt{color:var(--suave);font-weight:700}
@@ -317,6 +334,26 @@ button.pill:hover{background:#fff}
 #toast{bottom:170px}
 #dica-objeto{position:fixed;left:0;top:0;padding:5px 11px;border-radius:999px;background:rgba(28,24,22,.86);color:#fff;font-size:12.5px;font-weight:800;white-space:nowrap;pointer-events:none;z-index:8;will-change:transform}
 .balao{position:absolute;left:0;top:0;max-width:220px;padding:7px 12px;border-radius:14px;background:#fff;color:var(--tinta);font-size:13px;font-weight:700;line-height:1.3;box-shadow:0 6px 18px rgba(30,20,10,.28);overflow-wrap:anywhere;will-change:transform;z-index:1}
+.balao.digitando{display:flex;gap:4px;padding:10px 12px}
+.balao.digitando i{width:6px;height:6px;border-radius:50%;background:var(--suave);animation:digita 1.1s infinite}
+.balao.digitando i:nth-child(2){animation-delay:.18s}
+.balao.digitando i:nth-child(3){animation-delay:.36s}
+@keyframes digita{0%,60%,100%{transform:none;opacity:.35}30%{transform:translateY(-4px);opacity:1}}
+.lousa-janela{width:min(980px,100%,calc((100dvh - 230px)*1.5 + 32px))}
+.lousa-barra{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;padding:0 16px 10px}
+.lousa-grupo{display:flex;flex-wrap:wrap;align-items:center;gap:5px}
+.lousa-grupo.fim{margin-left:auto}
+.lousa-adesivo{border:1px solid transparent;background:transparent;border-radius:9px;width:30px;height:30px;padding:0;font-size:18px;line-height:1}
+.lousa-adesivo[aria-pressed=true]{background:#fff;border-color:var(--tinta)}
+.lousa-area{position:relative;margin:0 16px;aspect-ratio:3/2;border-radius:10px;overflow:hidden;background:#fffefa;box-shadow:0 0 0 1px var(--borda),0 6px 18px rgba(30,20,10,.12)}
+.lousa-area canvas{display:block;width:100%;height:100%;touch-action:none;cursor:crosshair}
+.lousa-area canvas[data-f=mover]{cursor:move}
+.lousa-area canvas[data-f=borracha]{cursor:cell}
+.lousa-area canvas[data-f=postit],.lousa-area canvas[data-f=adesivo]{cursor:copy}
+.lousa-area canvas[data-f=texto]{cursor:text}
+.lousa-caixa{position:absolute;border:0;outline:2px dashed rgba(0,0,0,.3);border-radius:2px;resize:none;overflow:hidden;margin:0}
+.lousa-caixa.postit{outline:0;box-shadow:0 4px 10px rgba(40,30,10,.3)}
+.lousa-dica{margin:8px 16px 14px;font-size:12px;color:var(--suave)}
 .balao::after{content:"";position:absolute;left:50%;bottom:-6px;width:12px;height:12px;background:#fff;transform:translateX(-50%) rotate(45deg);border-radius:2px}
 
 /* Janelas: guarda-roupa, geladeira e leitor */
@@ -479,12 +516,20 @@ button.pill:hover{background:#fff}
   <div class="pill vidro">
     <small>Sala</small><span id="sala-nome">tarelete</span>
     <button class="mini" id="btn-convidar" type="button"><span class="so-largo">Copiar convite</span><span class="so-estreito">Convidar</span></button>
+    <button class="mini" id="btn-pessoas" type="button" aria-haspopup="true" aria-expanded="false" title="Quem está na sala: ver e remover pessoas">Pessoas <b id="pessoas-n">0</b></button>
     <button class="mini" id="btn-nova-sala" type="button">Nova<span class="so-largo">&nbsp;sala</span></button>
   </div>
   <button class="pill vidro" id="btn-conta" type="button" aria-haspopup="true" aria-expanded="false" title="Sua conta, moedas e estatísticas" hidden>
     <i class="moeda" aria-hidden="true"></i><b id="moedas">0</b><span id="usuario-nome"></span>
   </button>
 </header>
+
+<div class="vidro" id="painel-pessoas" role="dialog" aria-label="Pessoas da sala" hidden>
+  <h3>Pessoas na mesa</h3>
+  <ul id="pessoas-lista"></ul>
+  <p class="vazio" id="pessoas-vazio">Ninguém sentado agora.</p>
+  <p class="vazio">Qualquer pessoa da sala pode tirar alguém da mesa. Quem fica mais de 5 minutos sem conexão sai sozinho.</p>
+</div>
 
 <div class="vidro" id="painel-conta" role="dialog" aria-label="Sua conta" hidden>
   <div id="conta-nome"></div>
@@ -591,9 +636,11 @@ button.pill:hover{background:#fff}
   <button class="acao" data-acao="ler" type="button" aria-pressed="false">Ler</button>
   <button class="acao" data-acao="div" type="button" aria-pressed="false" aria-haspopup="true" aria-expanded="false">Diversão</button>
   <button class="acao tarot" data-acao="tarot" type="button" hidden>Consultar tarot</button>
+  <button class="acao tarot" data-acao="foto" type="button" hidden>Posar para foto</button>
   <button class="acao" data-acao="pet" type="button" aria-pressed="false" aria-haspopup="true" aria-expanded="false" hidden>Pet</button>
   <button class="acao" data-acao="passear" type="button" aria-haspopup="true" aria-expanded="false">Passear</button>
   <button class="acao" data-acao="telao" type="button" aria-haspopup="true" aria-expanded="false">Telão</button>
+  <button class="acao" data-acao="lousa" type="button" title="Quadro branco da sala">Quadro</button>
   <button class="acao" data-acao="humor" type="button" aria-haspopup="true" aria-expanded="false">Humor</button>
   <button class="acao" data-acao="reagir" type="button" aria-haspopup="true" aria-expanded="false">Reagir</button>
   <button class="acao voltar" data-acao="voltar" type="button" hidden>Voltar à mesa</button>
@@ -666,6 +713,18 @@ button.pill:hover{background:#fff}
     </header>
     <div class="aba-corpo" id="leitor-corpo"></div>
     <div class="detalhe" id="leitor-detalhe" hidden></div>
+  </div>
+</div>
+
+<div class="fundo-modal" id="modal-lousa" hidden>
+  <div class="janela vidro lousa-janela" role="dialog" aria-modal="true" aria-labelledby="lousa-titulo">
+    <header class="janela-topo">
+      <h2 id="lousa-titulo">Quadro da sala</h2>
+      <button class="fechar" data-fechar type="button" aria-label="Fechar">×</button>
+    </header>
+    <div class="lousa-barra"></div>
+    <div class="lousa-area"><canvas aria-label="Quadro branco"></canvas></div>
+    <p class="lousa-dica"></p>
   </div>
 </div>
 
@@ -748,6 +807,6 @@ button.pill:hover{background:#fff}
   </div>
 </div>
 
-<script type="module" src="pomodoro/app.js?v=13"></script>
+<script type="module" src="pomodoro/app.js?v=14"></script>
 </body>
 </html>

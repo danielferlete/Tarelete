@@ -104,6 +104,7 @@ export const ITENS = [
   { id: 'tr_astronauta', slot: 'traje', nome: 'Traje lunar', preco: 500, desc: 'Feito para a Lua. Combina com o capacete espacial.' },
 
   // Pets
+  { id: 'galinha', slot: 'pet', nome: 'Galinha', preco: 150, desc: 'Cisca migalhas debaixo da mesa e acorda cedo para o primeiro pomodoro.' },
   { id: 'rato', slot: 'pet', nome: 'Ratinho', preco: 200, desc: 'Pequeno, curioso e apaixonado por migalhas.' },
   { id: 'periquito', slot: 'pet', nome: 'Periquito', preco: 250, desc: 'Fica no seu ombro e opina sobre tudo.' },
   { id: 'gato', slot: 'pet', nome: 'Gato laranjinha', preco: 300, desc: 'Um neurônio só, usado com sabedoria.' },
@@ -131,6 +132,7 @@ export const ITENS = [
   { id: 'bilboque', slot: 'diversao', nome: 'Bilboquê', preco: 200, desc: 'Acertar a bolinha no copinho: mais difícil que parece.' },
   { id: 'futebol', slot: 'diversao', nome: 'Bola de futebol', preco: 220, emPe: true, desc: 'Embaixadinhas em pé, sem deixar cair.' },
   { id: 'tarot', slot: 'diversao', nome: 'Tarot', preco: 240, naMesa: true, desc: 'Embaralhe e abra três cartas na mesa de trabalho. Quem estiver na pausa pode pedir uma consulta.' },
+  { id: 'analogica', slot: 'diversao', nome: 'Câmera analógica', preco: 250, emPe: true, passeia: true, desc: 'Compacta de meio quadro, das antigas. Você sai fotografando tudo no cenário, e quem estiver na pausa pode pedir um retrato.' },
   { id: 'malabares', slot: 'diversao', nome: 'Malabares', preco: 250, desc: 'Três bolinhas no ar, como as suas tarefas.' },
   { id: 'halteres', slot: 'diversao', nome: 'Halteres', preco: 260, emPe: true, desc: 'Puxar ferro no intervalo: rosca alternada, em pé.' },
   { id: 'ukulele', slot: 'diversao', nome: 'Ukulele', preco: 350, musica: true, desc: 'Quatro cordas e uma pausa bem melhor. Chegue perto com o zoom para ouvir.' },

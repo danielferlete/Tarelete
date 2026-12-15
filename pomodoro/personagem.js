@@ -1,8 +1,8 @@
 // Personagem "chibi" (cabeça grande, corpo curto), montado só com primitivas do three.js.
 // Origem do grupo = ponto do chão onde ele está; o personagem olha para +Z.
 import * as THREE from 'three';
-import { ITENS } from './catalogo.js?v=13';
-import { resolverRoupa, texturaRoupa, texturaTatuagem, VOLTA_INTEIRA, misturar } from './roupas.js?v=13';
+import { ITENS } from './catalogo.js?v=14';
+import { resolverRoupa, texturaRoupa, texturaTatuagem, VOLTA_INTEIRA, misturar } from './roupas.js?v=14';
 
 export const PELES = ['#ffe3cc', '#f7cba4', '#e3ab7e', '#c98a5a', '#9c623c', '#6d4329'];
 export const CORES_CABELO = ['#1f1b1b', '#4b2e1f', '#8b5a2b', '#d6a544', '#b8402a', '#e9e5dd', '#7b61ff', '#ff7eb6', '#27a69a'];
@@ -1095,6 +1095,7 @@ export function criarPersonagem(cfgInicial, opcoes) {
         a.oEx = -0.4; a.cE = -0.9; a.gE = 0.2;
         break;
       }
+      case 'analogica':
       case 'camera': { // procura o enquadramento, clica e confere a foto
         const u = (s % 5.2) / 5.2;
         const mira = suave(0.05, 0.2, u) * (1 - suave(0.62, 0.74, u));

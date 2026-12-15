@@ -1,8 +1,8 @@
 // Modelos 3D dos itens do catálogo (snacks, diversões, plantas, computadores, pets e seus mimos),
 // as miniaturas usadas no guarda-roupa e na geladeira, e os "emotes" que flutuam sobre os personagens.
 import * as THREE from 'three';
-import { ITEM } from './catalogo.js?v=13';
-import { criarPersonagem } from './personagem.js?v=13';
+import { ITEM } from './catalogo.js?v=14';
+import { criarPersonagem } from './personagem.js?v=14';
 
 const TAU = Math.PI * 2;
 const M = (cor, o) => new THREE.MeshStandardMaterial(Object.assign({ color: cor, roughness: 0.7, metalness: 0 }, o));
@@ -379,6 +379,36 @@ const DIVERSOES = {
         g.position.set(0, mira * 0.36, 0.03 + mira * 0.02);
         g.rotation.x = 0.7 * (1 - mira);
         flash.opacity = sv(0.4, 0.41, u) * (1 - sv(0.44, 0.5, u)) * 0.9;
+      }
+    };
+    return g;
+  },
+  // Compacta antiga de meio quadro: corpo de couro preto, tampas cromadas e o anel de fotocélula em volta da lente.
+  analogica() {
+    const cromo = M('#d5d8de', { metalness: 0.75, roughness: 0.28 }), couro = M('#24262c', { roughness: 0.9 });
+    const flash = L('#fff7d6', { transparent: true, opacity: 0, depthWrite: false });
+    const clarao = new THREE.Mesh(esf(0.02, 10, 8), flash);   // pequeno fora do disparo, para não inflar a miniatura da loja
+    clarao.position.set(0, 0.03, 0.06);
+    const g = grupo(
+      malha(caixa(0.116, 0.04, 0.04), couro), malha(caixa(0.12, 0.017, 0.043), cromo, 0, 0.0285, 0), malha(caixa(0.12, 0.008, 0.043), cromo, 0, -0.024, 0),
+      girar(malha(cil(0.029, 0.029, 0.012, 22), cromo, 0.006, -0.002, 0.026), Math.PI / 2),
+      girar(malha(new THREE.TorusGeometry(0.0215, 0.0055, 6, 18), M('#9fa4ad', { metalness: 0.5, roughness: 0.6, flatShading: true }), 0.006, -0.002, 0.033), 0, 0, 0),
+      girar(malha(cil(0.015, 0.016, 0.022, 18), M('#16181d', { roughness: 0.3 }), 0.006, -0.002, 0.036), Math.PI / 2),
+      girar(malha(cil(0.011, 0.011, 0.003, 16), M('#5a4fa8', { roughness: 0.08, metalness: 0.5 }), 0.006, -0.002, 0.048), Math.PI / 2),
+      malha(caixa(0.024, 0.011, 0.004), M('#14161b', { roughness: 0.15, metalness: 0.3 }), 0.034, 0.0285, 0.021),
+      malha(cil(0.0065, 0.0065, 0.007, 10), cromo, -0.038, 0.04, 0.002), malha(cil(0.01, 0.01, 0.006, 14), cromo, 0.04, 0.039, 0), malha(caixa(0.022, 0.005, 0.016), cromo, -0.004, 0.039, 0),
+      clarao
+    );
+    const sv = (a, b, x) => { const k = Math.min(1, Math.max(0, (x - a) / (b - a))); return k * k * (3 - 2 * k); };
+    g.userData = {
+      onde: 'frente', pos: [0, 0, 0.03], incl: 0, vista: [0.6, 0.35, 1],
+      // No mesmo compasso do gesto de fotografar: sobe até o olho, dispara e desce.
+      animar: t => {
+        const u = (t % 5.2) / 5.2, mira = sv(0.05, 0.2, u) * (1 - sv(0.62, 0.74, u));
+        g.position.set(0, mira * 0.36, 0.03 + mira * 0.02);
+        g.rotation.x = 0.7 * (1 - mira);
+        flash.opacity = sv(0.4, 0.41, u) * (1 - sv(0.44, 0.5, u)) * 0.9;
+        clarao.scale.setScalar(flash.opacity > 0 ? 5 : 1);
       }
     };
     return g;
@@ -1070,6 +1100,70 @@ function periquito() {
   };
 }
 
+// Galinha branca: anda nas duas patas balançando a cabeça, cisca quando come e bate as asas ao brincar.
+function galinha() {
+  const g = new THREE.Group(), tudo = new THREE.Group();
+  g.add(tudo);
+  const pena = { roughness: 0.95 }, branco = M('#fbf8f1', pena), creme = M('#efe6d6', pena), vermelho = M('#e5433a', { roughness: 0.6 }), laranja = M('#f2a03d', { roughness: 0.6 }), escuro = M('#1d1b1f', { roughness: 0.3 });
+  const yc = 0.115;
+  const tronco = bola(branco, 0.07, 0.066, 0.092, 0, yc, 0);
+  tudo.add(tronco, bola(branco, 0.05, 0.05, 0.05, 0, yc + 0.03, 0.06));
+  // Rabo de penas, levantado
+  const rabo = new THREE.Group();
+  rabo.position.set(0, yc + 0.03, -0.075);
+  for (const [x, a] of [[0, -0.95], [0.022, -0.8], [-0.022, -0.8]]) rabo.add(girar(bola(x ? creme : branco, 0.022, 0.06, 0.012, x, 0.04, -0.012), a, 0, -x * 9));
+  tudo.add(rabo);
+  const asas = [1, -1].map(l => {
+    const pv = new THREE.Group();
+    pv.position.set(l * 0.062, yc + 0.03, 0);
+    pv.add(bola(creme, 0.016, 0.042, 0.062, l * 0.006, -0.03, -0.012));
+    tudo.add(pv);
+    return pv;
+  });
+  const yCab = yc + 0.105;
+  const cab = new THREE.Group();
+  cab.position.set(0, yCab, 0.085);
+  cab.add(bola(branco, 0.04, 0.042, 0.04), bola(branco, 0.03, 0.045, 0.03, 0, -0.04, -0.008));
+  cab.add(girar(malha(cone(0.014, 0.03, 6), laranja, 0, -0.004, 0.046), Math.PI / 2));
+  for (const [z, h] of [[0.018, 0.016], [0, 0.021], [-0.018, 0.016]]) cab.add(bola(vermelho, 0.008, h, 0.013, 0, 0.042, z));   // crista
+  cab.add(bola(vermelho, 0.008, 0.016, 0.008, 0, -0.03, 0.034));   // barbela
+  const olhos = [1, -1].map(l => { const e = bola(escuro, 0.005, 0.007, 0.005, l * 0.034, 0.008, 0.02); cab.add(e); return e; });
+  tudo.add(cab);
+  const pernas = [1, -1].map(l => {
+    const pv = new THREE.Group();
+    pv.position.set(l * 0.028, 0.06, 0.005);
+    pv.add(malha(cil(0.006, 0.006, 0.06, 6), laranja, 0, -0.03, 0), bola(laranja, 0.016, 0.005, 0.022, 0, -0.057, 0.01));
+    tudo.add(pv);
+    return pv;
+  });
+  const fase = Math.random() * 10;
+  let passo = 0, baixo = 0, cabX = 0;
+  return {
+    grupo: g,
+    boca: new THREE.Vector3(0, yCab - 0.004, 0.15),
+    atualizar(t, dt, modo, vel = 1) {
+      const anda = modo === 'andando', dorme = modo === 'dormindo', come = modo === 'comendo', brinca = modo === 'brincando';
+      if (anda) passo += dt * 13 * vel;
+      const k = Math.min(1, dt * 7);
+      baixo += ((dorme ? 1 : 0) - baixo) * k;
+      // Comendo, bica o chão em golpes rápidos.
+      cabX += ((dorme ? 0.5 : come ? (Math.sin(t * 11) > 0 ? 1.25 : 0.5) : 0) - cabX) * Math.min(1, dt * 14);
+      tudo.position.y = (anda ? Math.abs(Math.sin(passo)) * 0.012 : brinca ? Math.abs(Math.sin(t * 6 + fase)) * 0.05 : 0) - baixo * 0.05;
+      pernas.forEach((pv, i) => { pv.rotation.x = anda ? Math.sin(passo + i * Math.PI) * 0.75 : 0; pv.scale.y = 1 - baixo * 0.8; });
+      // A cabeça vai e vem a cada passo; parada, olha de lado em trancos.
+      const tranco = Math.round(Math.sin(t * 0.7 + fase) * 2) * 0.3;
+      cab.rotation.set(cabX, dorme || come ? 0 : tranco, 0);
+      cab.position.set(0, yCab - baixo * 0.03 - (come ? 0.045 : 0), 0.085 + (anda ? Math.sin(passo * 2) * 0.014 : 0) + (come ? 0.012 : 0));
+      const bate = brinca ? Math.abs(Math.sin(t * 22)) * 1.1 : ((t + fase) % 6.5) < 0.45 && !dorme ? Math.abs(Math.sin(t * 26)) * 0.9 : 0;
+      asas.forEach((pv, i) => { pv.rotation.z = (i ? -1 : 1) * bate; });
+      const fechado = dorme || ((t + fase) % 3.3) < 0.12;
+      olhos.forEach(e => { e.scale.y = fechado ? 0.001 : 0.007; });
+      tronco.scale.y = 0.066 * (1 + Math.sin(t * (dorme ? 1.3 : 2.4) + fase) * 0.03);
+      rabo.rotation.x = Math.sin(t * 2 + fase) * 0.06;
+    }
+  };
+}
+
 const GATO = { corpo: [0.078, 0.07, 0.13], cabeca: 0.08, pernaH: 0.06, pernaR: 0.022, focinho: [0.5, 0.34, 0.3], nariz: '#ff8fab', orelha: 'gato', rabo: 'gato' };
 const CAO = { corpo: [0.088, 0.082, 0.15], cabeca: 0.09, pernaH: 0.08, pernaR: 0.026, focinho: [0.5, 0.42, 0.52], orelha: 'cao', rabo: 'cao' };
 const bicho = (base, o) => () => quadrupede(Object.assign({}, base, o));
@@ -1085,7 +1179,8 @@ const PETS = {
   husky: bicho(CAO, { cor: '#f4f4f2', cor2: '#ffffff', cor3: '#5d6673', corCabeca: '#6f7885', costas: '#6f7885', mascara: '#f7f7f5', testa: '#f7f7f5', corOlho: '#6fc3ea', orelha: 'pontuda', rabo: 'enrolado', corRabo: '#6f7885', focinho: [0.46, 0.4, 0.56] }),
   rato: () => quadrupede({ cor: '#b9b6bd', cor2: '#f3ecee', corpo: [0.042, 0.04, 0.062], cabeca: 0.042, pernaH: 0.018, pernaR: 0.01, focinho: [0.42, 0.36, 0.5], nariz: '#ff8fab', orelha: 'rato', rabo: 'rato' }),
   coelho: () => quadrupede({ cor: '#f7f3ee', cor2: '#ffffff', corpo: [0.072, 0.076, 0.1], cabeca: 0.07, pernaH: 0.04, pernaR: 0.022, focinho: [0.5, 0.36, 0.3], nariz: '#ff8fab', orelha: 'coelho', rabo: 'coelho', pula: true }),
-  periquito
+  periquito,
+  galinha
 };
 
 export function criarPet(id) {

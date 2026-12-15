@@ -2,9 +2,9 @@
 // busca o snack na geladeira e come quando clicam nele, marca o quadro de pomodoros, descansa
 // no cantinho, brinca com o pet e participa da atração do intervalo longo.
 import * as THREE from 'three';
-import { criarPersonagem } from './personagem.js?v=13';
-import { criarItem, criarPet, criarLivro, criarProp, criarTarot, descartarObjeto } from './itens3d.js?v=13';
-import { ITEM, LIVRO, normalizarEq } from './catalogo.js?v=13';
+import { criarPersonagem } from './personagem.js?v=14';
+import { criarItem, criarPet, criarLivro, criarProp, criarTarot, descartarObjeto } from './itens3d.js?v=14';
+import { ITEM, LIVRO, normalizarEq } from './catalogo.js?v=14';
 
 const ANEL = 2.05;    // raio do caminho em volta da mesa
 const OBST = 1.9;     // mesa + cadeiras: ninguém atravessa
@@ -97,6 +97,38 @@ export function criarBoneco(o) {
   // Diversão que se usa sentado à mesa de trabalho (tarot), em vez de ir para o cantinho.
   const divNaMesa = () => fase !== 'foco' && !!at && at.k === 'div' && !!ITEM[divId()].naMesa;
   let tarot = null;
+  // Câmera analógica: em vez de ficar no cantinho, a pessoa passeia fotografando o cenário.
+  const fotografando = () => !!at && at.k === 'div' && !!ITEM[divId()].passeia;
+  const T_FOTO = 7.6;   // segundos parado em cada ponto: dá tempo de mirar, clicar e conferir a foto
+  let fotoN = 0, tFoto = 0, chaveFoto = '';
+  const relogio = () => (o.agora ? o.agora() : Date.now());
+  // Retrato: quem posa fica atrás da própria cadeira e o fotógrafo um pouco adiante, na roda em volta da mesa.
+  function pontosRetrato(j) {
+    const s = o.mesa.assentos[j];
+    V.set(0, 0, 0.06); s.grupo.localToWorld(V);
+    const ang = Math.atan2(V.z, V.x), R = 2.35;
+    return { modelo: [Math.cos(ang) * R, Math.sin(ang) * R], foto: [Math.cos(ang + 0.72) * R, Math.sin(ang + 0.72) * R] };
+  }
+  // O que há para fotografar: os objetos do cenário, o telão, os quadros, a mesa e a atração da vez.
+  // Devolve [onde ficar, para onde apontar].
+  function pontosFoto() {
+    const c = o.cenario(), l = [];
+    const deFrente = (g, dist) => { const r = g.rotation.y; l.push([[g.position.x + Math.sin(r) * dist, g.position.z + Math.cos(r) * dist], [g.position.x, g.position.z]]); };
+    for (const id of Object.keys(c.objetos)) {
+      const d = c.objetos[id], alvo = [d.caixa[3], d.caixa[5]];
+      let dx = d.pos[0] - alvo[0], dz = d.pos[1] - alvo[1], n = Math.hypot(dx, dz);
+      // Móvel de sentar ou deitar (o lugar de uso fica dentro dele): fotografa do lado da mesa.
+      if (n < 0.3 || d.base === 'sentado' || d.base === 'chao') { dx = -alvo[0]; dz = -alvo[1]; n = Math.hypot(dx, dz) || 1; dx /= n; dz /= n; l.push([[alvo[0] + dx * 1.9, alvo[1] + dz * 1.9], alvo]); }
+      else l.push([[alvo[0] + dx / n * (n + 1.25), alvo[1] + dz / n * (n + 1.25)], alvo]);
+    }
+    if (c.telao) deFrente(c.telao.grupo, 2.6);
+    if (c.lousa) deFrente(c.lousa.grupo, 1.9);
+    if (c.quadro) deFrente(c.quadro.grupo, 1.9);
+    l.push([[2.3, 2.3], [0, 0]]);
+    const atr = o.atracao && o.atracao();
+    if (atr && c.palco) { const [px, pz] = c.palco.pos, n = Math.hypot(px, pz) || 1; l.push([[px - px / n * 2.6, pz - pz / n * 2.6], [px, pz]]); }
+    return l;
+  }
   const petNoChao = () => !!pet && !pet.noOmbro;
   // Em qual dos quatro lugares do cantinho sentar: quem escolhe é quem clicou (at.v).
   const vaga = () => { const n = at ? parseInt(at.v, 10) : NaN; return n >= 0 && n < 4 ? n : o.assento; };
@@ -125,6 +157,18 @@ export function criarBoneco(o) {
       const l = c.descanso.lugares[Number(id.slice(8))];
       if (!l) return null;
       return { id, ref: 'descanso', pos: l.pos, rot: l.rot, base: 'sentado', hip: l.hip, gesto: 'relaxar', chegada: [l.pos[0] + Math.sin(l.rot) * 0.55, l.pos[1] + Math.cos(l.rot) * 0.55], elev: l.elev || 0 };
+    }
+    if (id.startsWith('foto')) {
+      if (id === 'fotoPose') {        // posando para o retrato, de frente para quem fotografa
+        const r = pontosRetrato(o.assento);
+        return { id, foto: true, pos: r.modelo, rot: olharDe(r.modelo, r.foto), base: 'pe', gesto: 'acenar', elev: 0 };
+      }
+      if (id.startsWith('fotoDe')) {  // fotografando alguém da mesa
+        const r = pontosRetrato(Number(id.slice(6)));
+        return { id, foto: true, pos: r.foto, rot: olharDe(r.foto, r.modelo), base: 'pe', gesto: 'camera', elev: 0 };
+      }
+      const pts = pontosFoto(), [pos, alvo] = pts[Number(id.slice(4)) % pts.length];
+      return { id, foto: true, pos, rot: olharDe(pos, alvo), base: 'pe', gesto: 'camera', elev: 0 };
     }
     if (id === 'atracao') {
       const atr = o.atracao && o.atracao();
@@ -172,7 +216,14 @@ export function criarBoneco(o) {
     const c = o.cenario();
     switch (at.k) {
       case 'geladeira': return (at.v && pegou === chaveAt()) || !c.objetos.geladeira ? 'assento' : 'geladeira';
-      case 'div': return ITEM[divId()].naMesa ? noSofa() : !c.descanso ? 'assento' : ITEM[divId()].emPe || comFone() ? 'descansoPe' : 'descanso' + vaga();
+      case 'foto': return 'fotoPose';
+      case 'div':
+        if (fotografando()) {
+          const j = o.modelo ? o.modelo() : -1;
+          if (j >= 0) return 'fotoDe' + j;
+          return 'foto' + fotoN;
+        }
+        return ITEM[divId()].naMesa ? noSofa() : !c.descanso ? 'assento' : ITEM[divId()].emPe || comFone() ? 'descansoPe' : 'descanso' + vaga();
       case 'descanso': return c.descanso ? 'descanso' + vaga() : 'assento';
       case 'atracao': { const atr = o.atracao && o.atracao(); return atr && atr.id === at.v ? 'atracao' : 'assento'; }
       case 'pet':
@@ -386,6 +437,9 @@ export function criarBoneco(o) {
     let velAgora = vel;
     if (tarefa && (fase === 'foco' || (tarefa.vida += dt) > 16)) concluirTarefa();
     if (chaveAt() !== chaveComer) { chaveComer = chaveAt(); tComer = 0; }
+    // Passeio do fotógrafo: começa pelo ponto em que os outros navegadores devem estar e troca depois de cada foto.
+    if (chaveAt() !== chaveFoto) { chaveFoto = chaveAt(); tFoto = 0; fotoN = fotografando() ? Math.max(0, Math.floor((relogio() - at.t) / 13000)) % 64 : 0; }
+    if (estado === 'lugar' && aqui.foto && aqui.id === 'foto' + fotoN && (tFoto += dt) > T_FOTO) { fotoN = (fotoN + 1) % 64; tFoto = 0; }
     const dId = idDestino();
     let correndo = false;
 
@@ -485,6 +539,7 @@ export function criarBoneco(o) {
     if (estado === 'lugar') {
       if (aqui.id === 'assento') { if (st.gesto === 'ler') chave = 'livro:' + at.v; }
       else if (aqui.ref === 'descanso') { if (st.gesto === 'ler') chave = 'livro:' + at.v; else if (at && at.k === 'div') chave = comFone() ? 'prop:fone' : 'item:' + divId(); }
+      else if (aqui.foto) { if (aqui.gesto === 'camera') chave = 'item:' + divId(); }
       else if (aqui.prop) chave = 'prop:' + aqui.prop;
     }
     if (chave !== chaveMao) segurar(chave);

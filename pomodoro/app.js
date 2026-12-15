@@ -5,20 +5,21 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import {
   criarPersonagem, normalizarChar, charAleatorio, PRESETS,
   PELES, CORES_CABELO, CORES_ROUPA, CORES_CALCA, CORES_OLHOS, CABELOS, OLHOS, BARBAS, MAQUIAGENS, MARCAS
-} from './personagem.js?v=13';
-import { criarMesa, CENARIOS, CORES_ASSENTO } from './cenarios.js?v=13';
-import { criarBoneco } from './boneco.js?v=13';
-import { criarEmotes, criarPet, criarItem, miniatura, fotoChar, fotoDe, fotoNaFila, descartarObjeto } from './itens3d.js?v=13';
+} from './personagem.js?v=14';
+import { criarMesa, CENARIOS, CORES_ASSENTO } from './cenarios.js?v=14';
+import { criarBoneco } from './boneco.js?v=14';
+import { criarEmotes, criarPet, criarItem, miniatura, fotoChar, fotoDe, fotoNaFila, descartarObjeto } from './itens3d.js?v=14';
 import {
   ITENS, ITEM, LIVROS, LIVRO, MS_POR_MOEDA, MS_LIVRO, CATEGORIAS_SNACK, EFEITOS,
   EQ_PADRAO, TOTAL_RECOMPENSAS, doSlot, normalizarEq, possui, precoDe, raridade
-} from './catalogo.js?v=13';
-import { ATRACOES, atracaoDaVez, criarAtracao } from './atracoes.js?v=13';
-import { criarMusica } from './musica.js?v=13';
-import { criarTelao, lerLink } from './telao.js?v=13';
-import { HUMORES, HUMOR, REACOES, REACAO, criarEmoji, criarReacao, criarHumores, criarReacoes, PREMIO } from './emojis.js?v=13';
-import { criarBackendFirebase, criarBackendLocal } from './sync.js?v=13';
-import { criarVoz } from './voz.js?v=13';
+} from './catalogo.js?v=14';
+import { ATRACOES, atracaoDaVez, criarAtracao } from './atracoes.js?v=14';
+import { criarMusica } from './musica.js?v=14';
+import { criarTelao, lerLink } from './telao.js?v=14';
+import { criarLousa } from './lousa.js?v=14';
+import { HUMORES, HUMOR, REACOES, REACAO, criarEmoji, criarReacao, criarHumores, criarReacoes, PREMIO } from './emojis.js?v=14';
+import { criarBackendFirebase, criarBackendLocal } from './sync.js?v=14';
+import { criarVoz } from './voz.js?v=14';
 
 const $ = s => document.querySelector(s);
 const LS = {
@@ -35,7 +36,7 @@ function el(tag, classe, texto, attrs) {
   return e;
 }
 
-const EXPIRA = 150000;  // assento sem sinal por esse tempo é considerado livre
+const EXPIRA = 300000;  // assento sem sinal por esse tempo (5 min) é considerado livre, e a pessoa sai da sessão
 const BATIDA = 30000;   // intervalo do sinal de presença
 const CENAS = Object.keys(CENARIOS);
 const MSG_FOCO = 'Durante o pomodoro é hora de focar. Isso volta no intervalo.';
@@ -49,6 +50,12 @@ function normalizarVideo(v) {
   if (!v || typeof v !== 'object' || !/^[\w-]{11}$/.test(String(v.id || ''))) return null;
   return { id: String(v.id), t: Number(v.t) || 0, ini: Math.min(86400, Math.max(0, Math.floor(Number(v.ini) || 0))), u: String(v.u || '').slice(0, 64), n: String(v.n || '').slice(0, 20) };
 }
+
+// Reações às mensagens do chat.
+const RE_CHAT = { amei: ['❤️', 'Amei'], joia: ['👍', 'Joia'], triste: ['😢', 'Triste'], feliz: ['😄', 'Feliz'], fogo: ['🔥', 'Fogo'], foco: ['🎯', 'Foco'] };
+const normalizarReChat = r => (Array.isArray(r) ? r : []).slice(0, 12)
+  .map(a => ({ u: String((a && a.u) || '').slice(0, 64), n: String((a && a.n) || '').slice(0, 20), k: String((a && a.k) || '') }))
+  .filter((a, i, l) => a.u && Object.hasOwn(RE_CHAT, a.k) && l.findIndex(b => b.u === a.u) === i);
 
 const estado = {
   backend: null, usuario: null, salaId: '', sala: null, servidor: null,
@@ -195,7 +202,7 @@ function salaNova() {
   const cena = LS.get('pomo-cena', 'casa');
   return {
     v: 2, rev: 0, cena: CENAS.includes(cena) ? cena : 'casa', cfg: normalizarCfg(LS.get('pomo-cfg', null)),
-    timer: { status: 'idle', inicio: 0, acum: 0, seed: 0 }, seats: {}, chat: [], video: null
+    timer: { status: 'idle', inicio: 0, acum: 0, seed: 0 }, seats: {}, fora: {}, chat: [], video: null
   };
 }
 // Tudo o que vem da sala foi escrito por outras pessoas: validar antes de usar.
@@ -207,6 +214,12 @@ function normalizarAt(a) {
   return at;
 }
 const normalizarEf = e => (e && (e.t === 'acelerado' || e.t === 'zen') ? { t: e.t, a: e.a === true } : null);
+// Quem foi tirado da mesa por alguém, e quando: { uid: hora }. Vale por 10 minutos.
+function normalizarFora(f) {
+  const o = {};
+  if (f && typeof f === 'object') for (const k of Object.keys(f).slice(0, 12)) { const t = Number(f[k]) || 0; if (k && k.length <= 64 && t > 0) o[k] = t; }
+  return o;
+}
 function normalizarSala(b) {
   if (!b || typeof b !== 'object') return salaNova();
   const t = b.timer || {};
@@ -220,8 +233,9 @@ function normalizarSala(b) {
       inicio: Number(t.inicio) || 0, acum: Math.max(0, Number(t.acum) || 0), seed: Math.max(0, Math.floor(Number(t.seed) || 0))
     },
     seats: {},
+    fora: normalizarFora(b.fora),
     chat: (Array.isArray(b.chat) ? b.chat : []).slice(-25)
-      .map(m => ({ i: String((m && m.i) || '').slice(0, 16), u: String((m && m.u) || '').slice(0, 64), n: String((m && m.n) || '').slice(0, 20), x: String((m && m.x) || '').slice(0, 140), t: Number(m && m.t) || 0 }))
+      .map(m => ({ i: String((m && m.i) || '').slice(0, 16), u: String((m && m.u) || '').slice(0, 64), n: String((m && m.n) || '').slice(0, 20), x: String((m && m.x) || '').slice(0, 140), t: Number(m && m.t) || 0, r: normalizarReChat(m && m.r) }))
       .filter(m => m.i && m.u && m.x),
     video: normalizarVideo(b.video)
   };
@@ -230,7 +244,7 @@ function normalizarSala(b) {
     if (o && typeof o.uid === 'string' && o.uid) {
       s.seats[i] = {
         uid: o.uid, nome: String(o.nome || '').slice(0, 20), char: normalizarChar(o.char), eq: normalizarEq(o.eq),
-        at: normalizarAt(o.at), ef: normalizarEf(o.ef), hu: humorValido(o.hu), re: normalizarRe(o.re), seen: Number(o.seen) || 0
+        at: normalizarAt(o.at), ef: normalizarEf(o.ef), hu: humorValido(o.hu), re: normalizarRe(o.re), dg: Math.max(0, Number(o.dg) || 0), seen: Number(o.seen) || 0
       };
     }
   }
@@ -239,6 +253,7 @@ function normalizarSala(b) {
 const vivo = (o, t) => (o && o.uid && t - o.seen < EXPIRA ? o : null);
 function limpar(s, t) {
   for (const k of Object.keys(s.seats)) if (!vivo(s.seats[k], t)) delete s.seats[k];
+  for (const k of Object.keys(s.fora)) if (t - s.fora[k] > 600000) delete s.fora[k];
 }
 
 // Etapas da sessão: os focos com uma pausa entre eles. A cada `cada` pomodoros a pausa é a longa
@@ -316,6 +331,29 @@ cena.add(mesa.grupo);
 const emotes = criarEmotes(cena);
 const humores = criarHumores(cena), reacoes = criarReacoes(cena);
 // Telão: o vídeo do YouTube que a sala está passando. O volume é de cada um.
+// Quadro branco da sala: o mesmo desenho em todos os cenários.
+let texLousa = null;
+const lousa = criarLousa({
+  modal: $('#modal-lousa'), backend: () => estado.backend, meuUid: () => uid(),
+  podeUsar: () => !!estado.usuario && !!estado.conta && !!estado.conta.char,
+  aoMudar: () => { if (texLousa) texLousa.needsUpdate = true; },
+  aoAvisar: (c, e) => {
+    if (c === 'cheio') toast('O quadro está cheio. Apague alguma coisa para continuar.');
+    else if (c === 'entrar') toast('Entre na sala para usar o quadro.');
+    else tratarErro(e);
+  }
+});
+texLousa = new THREE.CanvasTexture(lousa.tela);
+texLousa.colorSpace = THREE.SRGBColorSpace;
+texLousa.anisotropy = 4;
+function anexarLousa() {
+  if (!cenario || !cenario.lousa) return;
+  const m = cenario.lousa.tela.material;
+  m.map = m.emissiveMap = texLousa;
+  m.needsUpdate = true;
+  texLousa.needsUpdate = true;
+}
+
 const telao = criarTelao({
   camada: $('#camada-telao'), camera, agora,
   volume: lim(LS.get('pomo-telao-vol', 60), 0, 100, 60), mudo: LS.get('pomo-telao-mudo', false) === true,
@@ -340,6 +378,7 @@ function trocarCenario(id) {
   cena.add(cenario.grupo);
   cena.fog = cenario.neblina;
   telao.anexar(cenario.telao);
+  anexarLousa();
   renderMenuTelao();
   mesa.tema(CENARIOS[id].tema);
   for (const o of bonecos) if (o) o.b.reiniciar();
@@ -447,7 +486,7 @@ function sincronizarBoneco(i, o) {
   }
   if (!atual) {
     const b = criarBoneco({
-      pai: cena, mesa, assento: i, emotes, vez: () => vezNoObjeto(i), cenario: () => cenario, atracao: () => (atracaoAtiva() ? atracao : null), char: o.char, eq: o.eq,
+      pai: cena, mesa, assento: i, emotes, agora, modelo: () => modeloDe(i), vez: () => vezNoObjeto(i), cenario: () => cenario, atracao: () => (atracaoAtiva() ? atracao : null), char: o.char, eq: o.eq,
       aoChegar: onde => { if (o.uid === uid()) aoChegar(onde); },
       aoComer: id => { if (o.uid === uid()) aoComer(id); }
     });
@@ -478,12 +517,26 @@ function vezNoObjeto(i) {
   return vezes.get(i).n;
 }
 
-const rotulos = [], baloes = [];
+// Quem está posando para o fotógrafo do assento i (-1 se ninguém). Vários pedidos: um de cada vez, por ordem.
+function modeloDe(i) {
+  const seats = estado.sala ? estado.sala.seats : {};
+  let j = -1;
+  for (let k = 0; k < 4; k++) {
+    const o = seats[k];
+    if (k !== i && o && o.at && o.at.k === 'foto' && o.at.v === String(i) && (j < 0 || o.at.t < seats[j].at.t)) j = k;
+  }
+  return j;
+}
+
+const rotulos = [], baloes = [], pontinhos = [];
 for (let i = 0; i < 4; i++) {
-  const r = el('div', 'rotulo'), b = el('div', 'balao');
-  r.hidden = b.hidden = true;
-  $('#rotulos').append(r, b);
+  const r = el('div', 'rotulo'), b = el('div', 'balao'), d = el('div', 'balao digitando');
+  d.append(el('i'), el('i'), el('i'));
+  d.setAttribute('aria-label', 'Digitando');
+  r.hidden = b.hidden = d.hidden = true;
+  $('#rotulos').append(r, b, d);
   rotulos.push(r);
+  pontinhos.push(d);
   baloes.push({ el: b, timer: 0 });
 }
 const vProj = new THREE.Vector3();
@@ -495,21 +548,39 @@ function posicionarRotulos() {
     o.b.topo(vProj).project(camera);
     const fora = vProj.z > 1;
     const x = ((vProj.x * 0.5 + 0.5) * w).toFixed(1), y = ((-vProj.y * 0.5 + 0.5) * h).toFixed(1);
-    rotulos[i].style.visibility = baloes[i].el.style.visibility = fora ? 'hidden' : 'visible';
+    rotulos[i].style.visibility = baloes[i].el.style.visibility = pontinhos[i].style.visibility = fora ? 'hidden' : 'visible';
     if (fora) continue;
     rotulos[i].style.transform = `translate(${x}px,${y}px) translate(-50%,-100%)`;
-    if (!baloes[i].el.hidden) {
+    if (!baloes[i].el.hidden || !pontinhos[i].hidden) {
       // Com o humor à mostra, o balão sobe para não cobrir o emoji.
       let sobe = 34;
       if (humores.de(i)) { o.b.topo(vProj).y += 0.72; vProj.project(camera); sobe = Math.max(34, y - (-vProj.y * 0.5 + 0.5) * h + 4); }
-      baloes[i].el.style.transform = `translate(${x}px,${y}px) translate(-50%,-100%) translateY(${(-sobe).toFixed(1)}px)`;
+      baloes[i].el.style.transform = pontinhos[i].style.transform = `translate(${x}px,${y}px) translate(-50%,-100%) translateY(${(-sobe).toFixed(1)}px)`;
     }
   }
+}
+// Três pontinhos em cima de quem está escrevendo no chat (somem quando a mensagem chega).
+const DIGITANDO = 7000;
+function renderDigitando() {
+  const t = agora(), s = estado.sala;
+  for (let i = 0; i < 4; i++) {
+    const o = s && vivo(s.seats[i], t);
+    pontinhos[i].hidden = !(o && bonecos[i] && o.dg && t - o.dg < DIGITANDO && t >= o.dg - 5000 && baloes[i].el.hidden);
+  }
+}
+// Avisa a mesa que estou digitando: uma gravação no começo e outra a cada 4 s enquanto durar.
+function avisarDigitando(sim) {
+  if (estado.meu < 0) { estado.dg = 0; return; }
+  const t = agora();
+  if (sim ? t - (estado.dg || 0) < 4000 : !estado.dg) return;
+  estado.dg = sim ? t : 0;
+  publicarAssento(true);
 }
 function mostrarBalao(i, texto) {
   const b = baloes[i];
   b.el.textContent = texto;
   b.el.hidden = false;
+  pontinhos[i].hidden = true;
   clearTimeout(b.timer);
   b.timer = setTimeout(() => { b.el.hidden = true; }, 4500 + texto.length * 55);
 }
@@ -564,6 +635,7 @@ function aoSnapshot(bruto) {
       // Continuo sentado (outra aba ou volta rápida): retoma o que estava fazendo.
       const o = estado.sala.seats[estado.meu];
       estado.quero = estado.meu;
+      sentouEm = ultimoSinal = agora();
       estado.at = o.at;
       estado.ef = o.ef;
       estado.re = o.re;
@@ -622,7 +694,7 @@ function tentarVoltar() {
   sentar(i);
 }
 
-const meuAssento = t => ({ uid: uid(), nome: estado.conta.nome, char: estado.conta.char, eq: estado.conta.eq, at: estado.at, ef: estado.ef, hu: estado.conta.humor, re: estado.re, seen: t });
+const meuAssento = t => ({ uid: uid(), nome: estado.conta.nome, char: estado.conta.char, eq: estado.conta.eq, at: estado.at, ef: estado.ef, hu: estado.conta.humor, re: estado.re, dg: estado.dg || 0, seen: t });
 let dicaObjetosVista = false;
 function sentar(i, depois) {
   if (!estado.usuario) return;
@@ -630,6 +702,7 @@ function sentar(i, depois) {
   if (!estado.conta.char) return void abrirCriacao();
   const eu = uid();
   estado.quero = i;
+  sentouEm = ultimoSinal = agora();
   estado.at = null;
   const ok = mutar((s, t) => {
     limpar(s, t);
@@ -644,6 +717,29 @@ function sentar(i, depois) {
   if (!ok) return;
   focarCamera(i);
   if (!dicaObjetosVista && podeBrincar()) { dicaObjetosVista = true; toast('Antes de começar e nos intervalos, clique nos objetos do cenário.'); }
+}
+// Saí da mesa sem ter pedido: alguém me tirou, ou fiquei tempo demais sem conexão.
+let sentouEm = 0, ultimoSinal = 0;
+function sairSemPedir(msg) {
+  querVoz = false;
+  if (voz) voz.sair();
+  estado.quero = -1;
+  estado.at = null;
+  pedido = '';
+  descarregar();
+  toast(msg);
+  renderDoca();
+}
+// Qualquer pessoa da sala pode tirar alguém da mesa (quem ficou com a aba aberta e saiu, por exemplo).
+function removerPessoa(alvo) {
+  if (alvo === uid()) return void levantar();
+  mutar((s, t) => {
+    let tinha = false;
+    for (const k of Object.keys(s.seats)) if (s.seats[k].uid === alvo) { delete s.seats[k]; tinha = true; }
+    if (!tinha) return s.fora[alvo] ? s : undefined;
+    s.fora[alvo] = t;
+    return s;
+  });
 }
 function levantar() {
   const eu = uid();
@@ -674,16 +770,22 @@ function sairDoAssento(salaId) {
 function batida() {
   const i = estado.quero, eu = uid();
   if (i < 0 || !eu || !estado.conta || !estado.conta.char) return;
-  let perdido = false;
+  let perdido = '';
   gravarSala(estado.salaId, bruto => {
-    perdido = false;
+    perdido = '';
     const s = normalizarSala(bruto), t = agora();
     limpar(s, t);
-    if (s.seats[i] && s.seats[i].uid !== eu) { perdido = true; return undefined; }
+    if (s.seats[i] && s.seats[i].uid !== eu) { perdido = 'ocupado'; return undefined; }
+    if (!s.seats[i] && s.fora[eu] > sentouEm) { perdido = 'tirado'; return undefined; }
+    // Mais de 5 minutos sem dar sinal (sem conexão, computador dormindo): saiu da sessão.
+    if (!s.seats[i] && t - ultimoSinal > EXPIRA) { perdido = 'tempo'; return undefined; }
     s.seats[i] = meuAssento(t);
     return s;
   }).then(() => {
-    if (perdido && estado.quero === i) { estado.quero = -1; toast('Seu assento foi ocupado enquanto você estava fora.'); }
+    if (!perdido) { ultimoSinal = agora(); return; }
+    if (estado.quero !== i) return;
+    if (perdido === 'ocupado') { estado.quero = -1; toast('Seu assento foi ocupado enquanto você estava fora.'); }
+    else sairSemPedir(perdido === 'tirado' ? MSG_TIRADO : 'Você ficou mais de 5 minutos sem conexão e saiu da mesa. Sente de novo para voltar.');
   }).catch(tratarErro);
 }
 
@@ -711,8 +813,29 @@ function definirAt(at) {
   const vaga = minhaVaga();
   if (at && vaga && !at.s && ehDeMesa(at) && cenario && cenario.descanso) at.s = vaga;
   estado.at = at;
+  ultimaAcao = agora();
   publicarAssento(true);
   renderDoca();
+}
+// Fora do foco, quem fica 5 minutos sem escolher nada troca de atividade sozinho: vai a um objeto
+// do cenário, senta no cantinho ou volta para a mesa. Ler, lanchar, tarot e janelas abertas não
+// são interrompidos.
+const VARIAR = 300000;
+let ultimaAcao = 0;
+function variarSozinho() {
+  const t = agora(), at = estado.at;
+  const ocupado = estado.meu < 0 || !podeBrincar() || !cenario || !estado.conta || !estado.conta.char
+    || (at && ['ler', 'comer', 'tarot', 'foto', 'geladeira', 'guarda', 'atracao'].includes(at.k))
+    || (at && at.k === 'div' && !!ITEM[estado.conta.eq.diversao] && !!ITEM[estado.conta.eq.diversao].passeia)
+    || !!document.querySelector('.fundo-modal:not([hidden])');
+  if (ocupado || !ultimaAcao || t < ultimaAcao) { ultimaAcao = t; return; }
+  if (t - ultimaAcao < VARIAR) return;
+  const ids = Object.keys(cenario.objetos).filter(id => id !== 'geladeira' && id !== 'guarda' && !(at && at.k === id));
+  if (at) ids.push('');   // de vez em quando, de volta para a mesa
+  const id = ids[Math.floor(Math.random() * ids.length)];
+  pedido = '';
+  fecharTudo();
+  definirAt(!id ? null : { k: id, v: id === 'descanso' ? vagaLivre() : '', t });
 }
 
 const acoes = {
@@ -790,6 +913,8 @@ function entrarSala(id) {
   quadro.feitos = null;
   $('#sala-nome').textContent = id;
   if (voz) voz.trocarSala(id);
+  lousa.trocarSala(id);
+  estado.dg = 0;
   renderSala();
   cancelarAssinatura = estado.backend.assinar(id, aoSnapshot, tratarErro);
 }
@@ -828,9 +953,11 @@ function cliqueAssento(i) {
   else toast(`Esse assento é de ${o.nome || 'outra pessoa'}.`);
 }
 
+const MSG_TIRADO = 'Alguém tirou você da mesa. Se quiser voltar, é só sentar de novo.';
 function renderSala() {
   const s = estado.sala, t = agora();
   if (!s) return;
+  if (estado.quero >= 0 && estado.usuario && s.fora[uid()] > sentouEm) sairSemPedir(MSG_TIRADO);
   if (s.cena !== cenaAtual) trocarCenario(s.cena);
   let meu = -1, livres = 0;
   for (let i = 0; i < 4; i++) {
@@ -851,7 +978,7 @@ function renderSala() {
     chip.title = !o ? 'Sentar aqui' : sou ? 'Levantar da mesa' : (o.nome || '');
     chip.disabled = !estado.usuario;
     rotulos[i].hidden = !o;
-    if (!o) baloes[i].el.hidden = true;
+    if (!o) baloes[i].el.hidden = pontinhos[i].hidden = true;
     rotulos[i].textContent = o ? (o.nome || 'Alguém') : '';
     rotulos[i].classList.toggle('eu', sou);
   }
@@ -868,6 +995,7 @@ function renderSala() {
   dica.textContent = livres ? 'Clique numa cadeira para sentar' : 'Mesa cheia — crie uma nova sala';
   renderChat();
   renderDoca();
+  renderPessoas();
   tique();
 }
 
@@ -934,6 +1062,9 @@ function conferirQuadro(s, c) {
 }
 
 function tique() {
+  renderDigitando();
+  variarSozinho();
+  conferirRetrato();
   const s = estado.sala;
   if (!s) return;
   const t = agora();
@@ -1181,7 +1312,7 @@ $('#btn-notif-fechar').onclick = () => { $('#aviso-notif').hidden = true; };
 renderLigas();
 
 addEventListener('keydown', e => {
-  if (e.code === 'Escape') { fecharTudo(); return; }
+  if (e.code === 'Escape') { fecharTudo(); lousa.fechar(); return; }
   if (e.code !== 'Space' || e.repeat) return;
   const alvo = e.target;
   if (alvo && (alvo.tagName === 'INPUT' || alvo.tagName === 'BUTTON' || alvo.tagName === 'A')) return;
@@ -1233,6 +1364,11 @@ function renderDoca() {
   botoesDoca.tarot.hidden = cartomante < 0;
   if (cartomante >= 0) botoesDoca.tarot.textContent = 'Consultar tarot · ' + (estado.sala.seats[cartomante].nome || 'colega');
   botoesDoca.tarot.setAttribute('aria-pressed', String(!!at && at.k === 'tarot'));
+  // Alguém está passeando com a câmera analógica: dá para pedir um retrato.
+  const fotografo = sentado && livre ? quemFotografa() : -1;
+  botoesDoca.foto.hidden = fotografo < 0;
+  if (fotografo >= 0) botoesDoca.foto.textContent = 'Posar para foto · ' + (estado.sala.seats[fotografo].nome || 'colega');
+  botoesDoca.foto.setAttribute('aria-pressed', String(!!at && at.k === 'foto'));
   avisarConsultas();
   conferirVoz();
   botoesDoca.humor.classList.toggle('ligado', !!estado.conta.humor);
@@ -1399,6 +1535,7 @@ function usarDiversao(modo = '') {
   const it = ITEM[estado.conta.eq.diversao], naMesa = !!it && !!it.naMesa;
   definirAt({ k: 'div', v: fone ? 'm' : naMesa ? '' : vagaLivre(), t: agora() });
   if (it && it.id === 'tarot') return void abrirTarot('');
+  if (it && it.passeia) return void toast(`${it.nome}: você sai fotografando o cenário. Quem estiver na pausa pode pedir um retrato.`);
   if (it && it.musica) toast(estado.som ? `${it.nome}: chegue perto com o zoom para ouvir melhor.` : `${it.nome}: ligue o Som para ouvir a música.`);
   else if (fone) toast(estado.som ? 'De fone: bem de perto dá para ouvir o que vaza.' : 'Dançando de fone.');
 }
@@ -1525,6 +1662,7 @@ function fecharTudo() {
   fecharMenuHumor();
   fecharMenuReagir();
   $('#painel-conta').hidden = true;
+  abrirPessoas(false);
   $('#btn-conta').setAttribute('aria-expanded', 'false');
   if (!criando) fecharGuarda();
   fecharGeladeira();
@@ -1544,6 +1682,7 @@ doca.addEventListener('click', e => {
   if (acao !== 'reagir') fecharMenuReagir();
   // Telão, humor e reações valem a qualquer hora, também durante o foco.
   if (acao === 'telao') return void (menuTelao.hidden ? abrirMenuTelao() : fecharMenuTelao());
+  if (acao === 'lousa') return void lousa.abrir();
   if (acao === 'humor') return void (menuHumor.hidden ? abrirMenuHumor() : fecharMenuHumor());
   if (acao === 'reagir') {
     if (estado.meu < 0) return void toast('Sente à mesa para reagir.');
@@ -1560,6 +1699,7 @@ doca.addEventListener('click', e => {
   if (acao === 'geladeira') pedirJanela('geladeira');
   else if (acao === 'ler') abrirLeitor();
   else if (acao === 'tarot') consultarTarot();
+  else if (acao === 'foto') posarParaFoto();
   else if (acao === 'voz') alternarVoz();
   else if (acao === 'mic') { if (voz) voz.alternarMudo(); }
   else if (acao === 'div') { if (estado.conta.eq.diversao !== 'celular') usarDiversao(); else if (menuDiv.hidden) abrirMenuDiv(); else fecharMenuDiv(); }
@@ -2133,7 +2273,7 @@ $('#tarefas-limpar').onclick = () => mutarConta(c => { c.tarefas = c.tarefas.fil
 // ───────────────────────── Chat ─────────────────────────
 
 const painelChat = $('#painel-chat');
-let chatVisto = null, chatAssinatura = '', chatNovas = 0;
+let chatVisto = null, chatAssinatura = '', chatNovas = 0, chatEscolha = '';
 function renderSelo() {
   $('#chat-novas').hidden = !chatNovas;
   $('#chat-novas').textContent = String(chatNovas);
@@ -2161,29 +2301,88 @@ function limparChat(t) {
 function renderChat() {
   const lista = $('#chat-lista'), corte = corteChat(agora());
   const s = { chat: estado.sala.chat.filter(m => m.t >= corte) };
-  const assinatura = s.chat.map(m => m.i).join(',');
+  const eu = uid();
+  const assinatura = chatEscolha + '|' + s.chat.map(m => m.i + ':' + m.r.map(r => r.u + r.k).join('+')).join(',');
   if (assinatura !== chatAssinatura) {
+    const noFim = lista.scrollHeight - lista.scrollTop - lista.clientHeight < 40;
+    const ids = s.chat.map(m => m.i).join(','), mudouLista = ids !== lista.dataset.ids;
+    lista.dataset.ids = ids;
     chatAssinatura = assinatura;
     lista.textContent = '';
     for (const m of s.chat) {
-      const linha = el('div', 'msg' + (m.u === uid() ? ' minha' : ''));
-      linha.append(el('b', '', m.n || 'Alguém'), m.x);
+      const linha = el('div', 'msg' + (m.u === eu ? ' minha' : ''));
+      const corpo = el('div', 'msg-corpo');
+      corpo.append(el('b', '', m.n || 'Alguém'), m.x);
+      const mais = el('button', 'msg-reagir', '☺');
+      mais.type = 'button';
+      mais.title = 'Reagir';
+      mais.setAttribute('aria-label', 'Reagir à mensagem de ' + (m.n || 'alguém'));
+      mais.setAttribute('aria-expanded', String(chatEscolha === m.i));
+      mais.onclick = () => { chatEscolha = chatEscolha === m.i ? '' : m.i; renderChat(); };
+      linha.append(corpo, mais);
+      if (chatEscolha === m.i) {
+        const opcoes = el('div', 'msg-opcoes');
+        for (const k of Object.keys(RE_CHAT)) {
+          const b = el('button', '', RE_CHAT[k][0]);
+          b.type = 'button';
+          b.title = RE_CHAT[k][1];
+          b.setAttribute('aria-label', RE_CHAT[k][1]);
+          b.onclick = () => reagirMsg(m.i, k);
+          opcoes.appendChild(b);
+        }
+        linha.appendChild(opcoes);
+      }
+      // Uma etiqueta por reação, com o nome de quem reagiu.
+      const res = el('div', 'msg-res');
+      for (const k of Object.keys(RE_CHAT)) {
+        const quem = m.r.filter(r => r.k === k);
+        if (!quem.length) continue;
+        const nomes = quem.map(r => (r.u === eu ? 'Você' : r.n || 'Alguém'));
+        const b = el('button', 're-chip' + (quem.some(r => r.u === eu) ? ' minha' : ''));
+        b.type = 'button';
+        b.append(el('span', '', RE_CHAT[k][0]), nomes.slice(0, 3).join(', ') + (nomes.length > 3 ? ' +' + (nomes.length - 3) : ''));
+        b.title = RE_CHAT[k][1] + ': ' + nomes.join(', ');
+        b.onclick = () => reagirMsg(m.i, k);
+        res.appendChild(b);
+      }
+      if (res.firstChild) linha.appendChild(res);
       lista.appendChild(linha);
     }
-    lista.scrollTop = lista.scrollHeight;
+    if (mudouLista || noFim) lista.scrollTop = lista.scrollHeight;
     $('#chat-vazio').hidden = s.chat.length > 0;
   }
   if (!salaCarregada) return;
   if (chatVisto === null) { chatVisto = new Set(s.chat.map(m => m.i)); return; }
   for (const m of s.chat) if (!chatVisto.has(m.i)) { chatVisto.add(m.i); novaMensagem(m); }
 }
+// Uma reação por pessoa em cada mensagem: clicar na mesma tira, clicar em outra troca.
+function reagirMsg(id, k) {
+  if (!estado.usuario || !estado.conta) return;
+  const eu = uid(), n = estado.conta.nome, m0 = estado.sala.chat.find(m => m.i === id);
+  if (!m0) return;
+  const por = !m0.r.some(r => r.u === eu && r.k === k);
+  chatEscolha = '';
+  mutar(s => {
+    const m = s.chat.find(x => x.i === id);
+    if (!m) return undefined;
+    m.r = m.r.filter(r => r.u !== eu);
+    if (por && m.r.length < 12) m.r.push({ u: eu, n, k });
+    return s;
+  });
+  renderChat();
+}
+$('#chat-texto').addEventListener('input', e => avisarDigitando(!!e.target.value.trim()));
+$('#chat-texto').addEventListener('blur', () => avisarDigitando(false));
 $('#chat-form').onsubmit = e => {
   e.preventDefault();
   const inp = $('#chat-texto'), x = inp.value.trim().slice(0, 140);
   if (!x || !estado.usuario || !estado.conta) return;
   inp.value = '';
-  const m = { i: idCurto(), u: uid(), n: estado.conta.nome, x };
+  const m = { i: idCurto(), u: uid(), n: estado.conta.nome, x, r: [] }, eu = uid();
+  estado.dg = 0;
   mutar((s, t) => {
+    // A mensagem já leva embora os pontinhos de "digitando" do meu assento.
+    for (const k of Object.keys(s.seats)) if (s.seats[k].uid === eu) s.seats[k].dg = 0;
     if (s.chat.some(k => k.i === m.i)) return s;
     s.chat.push(Object.assign({ t }, m));
     s.chat = s.chat.filter(k => k.t >= corteChat(t)).slice(-25);
@@ -2201,6 +2400,41 @@ for (const p of document.querySelectorAll('.painel')) {
   cab.onclick = () => abrir(p.dataset.aberto !== 'true');
   if (innerWidth <= 1140) abrir(false);
 }
+
+// Pessoas da sala: quem está à mesa, com a opção de tirar alguém.
+const painelPessoas = $('#painel-pessoas'), btnPessoas = $('#btn-pessoas');
+function renderPessoas() {
+  const s = estado.sala, t = agora(), eu = uid();
+  const gente = [];
+  for (let i = 0; i < 4; i++) { const o = s && vivo(s.seats[i], t); if (o) gente.push([i, o]); }
+  $('#pessoas-n').textContent = String(gente.length);
+  if (painelPessoas.hidden) return;
+  const chave = gente.map(([i, o]) => i + o.uid + o.nome + (t - o.seen > 75000 ? '!' : '')).join('|') + '|' + eu;
+  if (chave === painelPessoas.dataset.chave) return;
+  painelPessoas.dataset.chave = chave;
+  const lista = $('#pessoas-lista');
+  lista.textContent = '';
+  for (const [i, o] of gente) {
+    const li = el('li'), sou = o.uid === eu, ponto = el('i');
+    ponto.style.background = CORES_ASSENTO[i];
+    const nome = el('span', '', (o.nome || 'Alguém') + (sou ? ' (você)' : ''));
+    if (t - o.seen > 75000) nome.append(el('small', '', 'sem sinal'));
+    const b = el('button', 'mini', sou ? 'Sair da mesa' : 'Remover');
+    b.type = 'button';
+    b.onclick = () => { if (sou || confirm(`Tirar ${o.nome || 'essa pessoa'} da mesa?`)) removerPessoa(o.uid); };
+    li.append(ponto, nome, b);
+    lista.appendChild(li);
+  }
+  $('#pessoas-vazio').hidden = gente.length > 0;
+}
+function abrirPessoas(abre) {
+  painelPessoas.hidden = !abre;
+  btnPessoas.setAttribute('aria-expanded', String(abre));
+  painelPessoas.dataset.chave = '';
+  if (abre) renderPessoas();
+}
+btnPessoas.onclick = () => abrirPessoas(painelPessoas.hidden);
+document.addEventListener('pointerdown', e => { if (!painelPessoas.hidden && !e.target.closest('#painel-pessoas,#btn-pessoas')) abrirPessoas(false); });
 
 // Sala: convite e sala nova
 $('#btn-convidar').onclick = async () => {
@@ -2513,16 +2747,45 @@ function consultarTarot() {
   definirAt({ k: 'tarot', v: String(i), t: agora() });
   abrirTarot(estado.sala.seats[i].nome || 'colega');
 }
+// ── Câmera analógica: retrato de quem pedir
+const T_RETRATO = 15000;
+// Assento de outra pessoa que está fotografando o cenário (-1 se ninguém).
+function quemFotografa() {
+  for (let i = 0; i < 4; i++) {
+    const o = estado.sala.seats[i];
+    if (i !== estado.meu && o && o.at && o.at.k === 'div' && o.eq && ITEM[o.eq.diversao] && ITEM[o.eq.diversao].passeia) return i;
+  }
+  return -1;
+}
+function posarParaFoto() {
+  if (!permitido()) return;
+  if (estado.at && estado.at.k === 'foto') return void definirAt(null);
+  const i = quemFotografa();
+  if (i < 0) return void toast('Ninguém está com a câmera agora.');
+  pedido = '';
+  definirAt({ k: 'foto', v: String(i), t: agora() });
+  toast(`Faça uma pose: ${estado.sala.seats[i].nome || 'o fotógrafo'} vem tirar o seu retrato.`);
+}
+// O retrato dura alguns segundos e termina sozinho; se o fotógrafo guardar a câmera, também.
+function conferirRetrato() {
+  const at = estado.at;
+  if (!at || at.k !== 'foto' || estado.meu < 0) return;
+  const f = estado.sala.seats[Number(at.v)];
+  const ainda = !!f && !!f.at && f.at.k === 'div' && !!ITEM[f.eq.diversao] && !!ITEM[f.eq.diversao].passeia;
+  if (!ainda) { definirAt(null); return void toast('O fotógrafo guardou a câmera.'); }
+  if (agora() - at.t > T_RETRATO) { definirAt(null); tocar('marca'); toast(`Retrato feito por ${f.nome || 'colega'}!`); }
+}
 // Avisa quem está com o baralho quando alguém pede uma consulta.
 const consultasVistas = new Set();
 function avisarConsultas() {
   const meuAt = estado.at;
   for (let i = 0; i < 4; i++) {
     const o = estado.sala.seats[i];
-    if (i === estado.meu || !o || !o.at || o.at.k !== 'tarot') continue;
+    if (i === estado.meu || !o || !o.at || (o.at.k !== 'tarot' && o.at.k !== 'foto')) continue;
     const chave = o.uid + ':' + o.at.t;
     if (consultasVistas.has(chave)) continue;
     consultasVistas.add(chave);
+    if (o.at.k === 'foto') { if (o.at.v === String(estado.meu) && meuAt && meuAt.k === 'div' && agora() - o.at.t < 20000) toast(`${o.nome || 'Alguém'} pediu um retrato.`); continue; }
     if (o.at.v === String(estado.meu) && meuAt && meuAt.k === 'div' && estado.conta.eq.diversao === 'tarot' && agora() - o.at.t < 20000) toast(`${o.nome || 'Alguém'} pediu uma consulta ao seu tarot.`);
   }
 }
@@ -2588,11 +2851,13 @@ function alvoEm(e) {
   if (u.snack) return { snack: true };
   if (u.atracao) return { atracao: true };
   if (u.telao) return { telao: true };
+  if (u.lousa) return { lousa: true };
   return u.objeto ? { objeto: u.objeto } : { assento: u.assento };
 }
 function dicaDe(a) {
   if (!a || !estado.conta) return '';
   if (a.telao) return cenario.telao.nome + (estado.sala.video ? ': vídeo e volume' : ': passar um vídeo do YouTube');
+  if (a.lousa) return 'Quadro branco: desenhar, colar post-its e deixar recados';
   if (estado.meu < 0) return '';
   const eq = estado.conta.eq;
   if (a.pet) return ITEM[eq.pet] ? 'Brincar com ' + ITEM[eq.pet].nome.toLowerCase() : '';
@@ -2607,7 +2872,7 @@ canvas.addEventListener('pointermove', e => {
   const txt = dicaDe(a);
   dicaObjeto.hidden = !txt;
   if (txt) {
-    dicaObjeto.textContent = txt + (podeBrincar() || a.telao ? '' : ' · no intervalo');
+    dicaObjeto.textContent = txt + (podeBrincar() || a.telao || a.lousa ? '' : ' · no intervalo');
     dicaObjeto.style.transform = `translate(${e.clientX + 14}px,${e.clientY + 18}px)`;
   }
   canvas.style.cursor = (sobre >= 0 && mesa.assentos[sobre].livre) || txt ? 'pointer' : 'grab';
@@ -2625,6 +2890,7 @@ canvas.addEventListener('pointerup', e => {
   if (a.snack) return void comerSnack();
   if (a.atracao) return void usarAtracao();
   if (a.telao) return void abrirMenuTelao();
+  if (a.lousa) return void lousa.abrir();
   if (a.objeto) return void usarObjeto(a.objeto);
   const o = vivo(estado.sala.seats[a.assento], agora());
   if (!o) sentar(a.assento);
@@ -2640,6 +2906,8 @@ async function aoUsuario(u) {
   if (!u) {
     querVoz = false;
     if (voz) voz.trocarSala('');
+    lousa.trocarSala('');
+    lousa.fechar();
     estado.usuario = null;
     if (cancelarAssinatura) { cancelarAssinatura(); cancelarAssinatura = null; }
     estado.servidor = null;
@@ -2867,7 +3135,7 @@ async function iniciar() {
   if (new URLSearchParams(location.search).has('local')) {
     estado.backend = criarBackendLocal();
     // Para testar pelo console no modo local.
-    window.pomodoro = { lerLivro, comerSnack, mostrarPremio, abrirTarot, consultarTarot, quemLeTarot, telao, humores, reacoes, reagir, definirHumor, passarVideo, pararVideo, verTelao, estado, bonecos, pend, mutar, mutarConta, acoes, tique, calcular, agora, camera, controles, cenario: () => cenario, atracao: () => atracao, etapas, cena, mesa, renderer, usar: usarObjeto, usarDiversao, mudarEq, mudarChar, ITEM, ITENS, musica, volumesMusica, usarAtracao, brincarPet, abrirMenuPet, comerSnack, avancar: s => { for (let i = 0; i < s * 20; i++) simular(0.05); } };
+    window.pomodoro = { posarParaFoto, quemFotografa, adiantarVariar: ms => { ultimaAcao -= ms; }, removerPessoa, lousa, reagirMsg, lerLivro, comerSnack, mostrarPremio, abrirTarot, consultarTarot, quemLeTarot, telao, humores, reacoes, reagir, definirHumor, passarVideo, pararVideo, verTelao, estado, bonecos, pend, mutar, mutarConta, acoes, tique, calcular, agora, camera, controles, cenario: () => cenario, atracao: () => atracao, etapas, cena, mesa, renderer, usar: usarObjeto, usarDiversao, mudarEq, mudarChar, ITEM, ITENS, musica, volumesMusica, usarAtracao, brincarPet, abrirMenuPet, comerSnack, avancar: s => { for (let i = 0; i < s * 20; i++) simular(0.05); } };
   } else {
     try {
       estado.backend = await criarBackendFirebase();

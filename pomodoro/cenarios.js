@@ -398,6 +398,21 @@ function quadroDePe(estilo, tipo) {
   return { grupo: g, definir: p.definir };
 }
 
+// Quadro branco da sala (flipchart de pé). É o mesmo em todos os cenários: o desenho vem do app,
+// que usa `tela` como textura (lousa.js). A origem fica no chão e a frente olha para +Z.
+function lousaDePe(cor) {
+  const g = new THREE.Group(), w = 1.5, h = 1.0, yc = 1.42;
+  const m = M(cor, { metalness: 0.35, roughness: 0.5 });
+  const tela = new THREE.Mesh(new THREE.PlaneGeometry(w, h), M('#ffffff', { roughness: 0.9, emissive: '#ffffff', emissiveIntensity: 0.3 }));
+  tela.position.set(0, yc, 0.024);
+  tela.userData.lousa = true;
+  g.add(tela, malha(caixa(w + 0.08, h + 0.08, 0.04), m, 0, yc, 0));
+  g.add(malha(caixa(w * 0.6, 0.025, 0.09), m, 0, yc - h / 2 - 0.05, 0.06));
+  ['#22252b', '#e5533d', '#2f6fd6'].forEach((c, i) => g.add(gira(malha(cil(0.013, 0.013, 0.14, 6), M(c), -0.2 + i * 0.2, yc - h / 2 - 0.025, 0.07, false), 0, 0, Math.PI / 2)));
+  for (const s of [-1, 1]) g.add(malha(cil(0.022, 0.022, yc + h / 2, 8), m, s * 0.6, (yc + h / 2) / 2, -0.04), malha(caixa(0.06, 0.04, 0.62), m, s * 0.6, 0.02, -0.04));
+  return { grupo: g, tela };
+}
+
 // ── Geladeiras e guarda-roupas: um par para cada cenário. Frente virada para +Z.
 // Todos devolvem { grupo, animar(aberto, dt, t) }.
 
@@ -1140,6 +1155,11 @@ function casa() {
   tl.grupo.position.set(-3.45, 0, -4.97);
   pN.add(tl.grupo);
   reg.alvos.push(tl.tela);
+  const ls = lousaDePe('#b9bec7');
+  ls.grupo.position.set(-4.1, 0, -1.5);
+  ls.grupo.rotation.y = 1.2;
+  pO.add(ls.grupo);
+  reg.alvos.push(ls.tela);
 
   // Luzes
   g.add(new THREE.HemisphereLight('#ffe9cf', '#5b4636', 1.5));
@@ -1161,7 +1181,7 @@ function casa() {
     neblina: null,
     altura: () => 0,
     grav: 1,
-    objetos: reg.objetos, alvos: reg.alvos, quadro: qd, descanso: dc, telao: tl, palco: { pos: [-3.3, 3.5] },
+    objetos: reg.objetos, alvos: reg.alvos, quadro: qd, descanso: dc, telao: tl, lousa: ls, palco: { pos: [-3.3, 3.5] },
     atualizar(t, dt, cam, ctx) {
       tl.animar(t);
       const p = cam.position, em = ctx.ativos;
@@ -1414,6 +1434,11 @@ function praia() {
   tl.grupo.rotation.y = 0.75;
   g.add(tl.grupo);
   reg.alvos.push(tl.tela);
+  const ls = lousaDePe('#c9a05a');
+  ls.grupo.position.set(4.9, altura(4.9, -0.45), -0.45);
+  ls.grupo.rotation.y = -1.3;
+  g.add(ls.grupo);
+  reg.alvos.push(ls.tela);
 
   g.add(new THREE.HemisphereLight('#cfeaff', '#f3dfae', 1.55));
   g.add(sol('#fff1d6', 3.0, 5, 9, 6));
@@ -1423,7 +1448,7 @@ function praia() {
     neblina: new THREE.Fog('#c5ecff', 60, 190),
     altura,
     grav: 1,
-    objetos: reg.objetos, alvos: reg.alvos, quadro: qd, descanso: dc, telao: tl, palco: { pos: [-3.8, 3.8] },
+    objetos: reg.objetos, alvos: reg.alvos, quadro: qd, descanso: dc, telao: tl, lousa: ls, palco: { pos: [-3.8, 3.8] },
     atualizar(t, dt, cam, ctx) {
       tl.animar(t);
       const em = ctx.ativos;
@@ -1675,6 +1700,11 @@ function montanha() {
   tl.grupo.rotation.y = TELAO[2];
   g.add(tl.grupo);
   reg.alvos.push(tl.tela);
+  const ls = lousaDePe('#6b4a2f');
+  ls.grupo.position.set(-4.5, altura(-4.5, 1.25), 1.25);
+  ls.grupo.rotation.y = 1.5;
+  g.add(ls.grupo);
+  reg.alvos.push(ls.tela);
 
   const disco = new THREE.Mesh(esf(8, 20, 14), B('#ffe6b8', { fog: false }));
   disco.position.set(-105, 62, 64);
@@ -1698,7 +1728,7 @@ function montanha() {
     neblina: new THREE.Fog('#ffd2a6', 50, 190),
     altura,
     grav: 1,
-    objetos: reg.objetos, alvos: reg.alvos, quadro: qd, descanso: dc, telao: tl, palco: { pos: [3.7, 3.8] },
+    objetos: reg.objetos, alvos: reg.alvos, quadro: qd, descanso: dc, telao: tl, lousa: ls, palco: { pos: [3.7, 3.8] },
     atualizar(t, dt, cam, ctx) {
       tl.animar(t);
       const em = ctx.ativos;
@@ -1959,6 +1989,11 @@ function lua() {
   tl.grupo.rotation.y = 0.95;
   g.add(tl.grupo);
   reg.alvos.push(tl.tela);
+  const ls = lousaDePe('#d9dde3');
+  ls.grupo.position.set(4.6, 0, 1.3);
+  ls.grupo.rotation.y = -1.5;
+  g.add(ls.grupo);
+  reg.alvos.push(ls.tela);
 
   g.add(new THREE.HemisphereLight('#b9c6ff', '#4a4d5c', 1.2));
   g.add(sol('#fff7ea', 3.3, 7, 9, 5));
@@ -1968,7 +2003,7 @@ function lua() {
     neblina: null,
     altura,
     grav: 0.4,
-    objetos: reg.objetos, alvos: reg.alvos, quadro: qd, descanso: dc, telao: tl, palco: { pos: [3.3, 2.6] },
+    objetos: reg.objetos, alvos: reg.alvos, quadro: qd, descanso: dc, telao: tl, lousa: ls, palco: { pos: [3.3, 2.6] },
     atualizar(t, dt, cam, ctx) {
       tl.animar(t);
       const em = ctx.ativos;
