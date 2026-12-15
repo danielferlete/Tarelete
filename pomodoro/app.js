@@ -5,21 +5,21 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import {
   criarPersonagem, normalizarChar, charAleatorio, PRESETS,
   PELES, CORES_CABELO, CORES_ROUPA, CORES_CALCA, CORES_OLHOS, CABELOS, OLHOS, BARBAS, MAQUIAGENS, MARCAS
-} from './personagem.js?v=16';
-import { criarMesa, CENARIOS, CORES_ASSENTO } from './cenarios.js?v=16';
-import { criarBoneco } from './boneco.js?v=16';
-import { criarEmotes, criarPet, criarItem, miniatura, fotoChar, fotoDe, fotoNaFila, descartarObjeto } from './itens3d.js?v=16';
+} from './personagem.js?v=17';
+import { criarMesa, CENARIOS, CORES_ASSENTO } from './cenarios.js?v=17';
+import { criarBoneco } from './boneco.js?v=17';
+import { criarEmotes, criarPet, criarItem, miniatura, fotoChar, fotoDe, fotoNaFila, descartarObjeto } from './itens3d.js?v=17';
 import {
   ITENS, ITEM, LIVROS, LIVRO, MS_POR_MOEDA, MS_LIVRO, CATEGORIAS_SNACK, EFEITOS,
   EQ_PADRAO, TOTAL_RECOMPENSAS, doSlot, normalizarEq, possui, precoDe, raridade
-} from './catalogo.js?v=16';
-import { ATRACOES, atracaoDaVez, criarAtracao } from './atracoes.js?v=16';
-import { criarMusica } from './musica.js?v=16';
-import { criarTelao, lerLink } from './telao.js?v=16';
-import { criarLousa } from './lousa.js?v=16';
-import { HUMORES, HUMOR, REACOES, REACAO, criarEmoji, criarReacao, criarHumores, criarReacoes, PREMIO } from './emojis.js?v=16';
-import { criarBackendFirebase, criarBackendLocal } from './sync.js?v=16';
-import { criarVoz } from './voz.js?v=16';
+} from './catalogo.js?v=17';
+import { ATRACOES, atracaoDaVez, criarAtracao } from './atracoes.js?v=17';
+import { criarMusica } from './musica.js?v=17';
+import { criarTelao, lerLink } from './telao.js?v=17';
+import { criarLousa } from './lousa.js?v=17';
+import { HUMORES, HUMOR, REACOES, REACAO, criarEmoji, criarReacao, criarHumores, criarReacoes, PREMIO } from './emojis.js?v=17';
+import { criarBackendFirebase, criarBackendLocal } from './sync.js?v=17';
+import { criarVoz } from './voz.js?v=17';
 
 const $ = s => document.querySelector(s);
 const LS = {
@@ -2288,14 +2288,15 @@ function novaMensagem(m) {
   tocar('msg');
   if (painelChat.dataset.aberto !== 'true') { chatNovas++; renderSelo(); }
 }
-// O chat se apaga de 30 em 30 minutos: nas viradas de :00 e :30 somem as mensagens anteriores.
-const corteChat = t => Math.floor(t / 1800000) * 1800000;
-let chatCorte = 0, chatFaxina = 0;
+// Cada mensagem expira 30 minutos depois de enviada.
+const corteChat = t => t - 1800000;
+let chatFaxina = 0;
 function limparChat(t) {
   const corte = corteChat(t), s = estado.sala;
-  if (corte !== chatCorte) { chatCorte = corte; renderChat(); }
-  if (!salaCarregada || !estado.usuario || chatFaxina === corte || !s.chat.some(m => m.t < corte)) return;
-  chatFaxina = corte;
+  if (!s.chat.some(m => m.t < corte)) return;
+  renderChat();   // some da tela na hora; no documento da sala, uma faxina por minuto no máximo
+  if (!salaCarregada || !estado.usuario || Math.abs(t - chatFaxina) < 60000) return;
+  chatFaxina = t;
   mutar((k, agoraK) => { const c = corteChat(agoraK); k.chat = k.chat.filter(m => m.t >= c); return k; });
 }
 function renderChat() {
