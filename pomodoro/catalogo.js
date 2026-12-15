@@ -170,6 +170,7 @@ export const ITENS = [
   { id: 'batata', slot: 'snack', cat: 'gorduroso', nome: 'Batata frita', preco: 150, desc: 'Impossível comer uma só.' },
   { id: 'coxinha', slot: 'snack', cat: 'gorduroso', nome: 'Coxinha', preco: 180, desc: 'A base da pirâmide alimentar.' },
   { id: 'donut', slot: 'snack', cat: 'gorduroso', nome: 'Rosquinha', preco: 200, desc: 'Com cobertura e granulado.' },
+  { id: 'sorvete', slot: 'snack', cat: 'gorduroso', nome: 'Sorvete', preco: 200, desc: 'Casquinha de duas bolas, com calda e cereja. Coma antes que derreta.' },
   { id: 'pizza', slot: 'snack', cat: 'gorduroso', nome: 'Fatia de pizza', preco: 250, desc: 'Fria também vale.' },
   { id: 'agua', slot: 'snack', cat: 'bebida', nome: 'Água', gratis: true, desc: 'Hidrate-se.' },
   { id: 'suco', slot: 'snack', cat: 'bebida', nome: 'Suco de laranja', preco: 150, desc: 'Vitamina C e nenhum efeito colateral.' },

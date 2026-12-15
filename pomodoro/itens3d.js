@@ -1,8 +1,8 @@
 // Modelos 3D dos itens do catálogo (snacks, diversões, plantas, computadores, pets e seus mimos),
 // as miniaturas usadas no guarda-roupa e na geladeira, e os "emotes" que flutuam sobre os personagens.
 import * as THREE from 'three';
-import { ITEM } from './catalogo.js?v=15';
-import { criarPersonagem } from './personagem.js?v=15';
+import { ITEM } from './catalogo.js?v=16';
+import { criarPersonagem } from './personagem.js?v=16';
 
 const TAU = Math.PI * 2;
 const M = (cor, o) => new THREE.MeshStandardMaterial(Object.assign({ color: cor, roughness: 0.7, metalness: 0 }, o));
@@ -116,6 +116,15 @@ const SNACKS = {
       const a = i * 0.83;
       g.add(girar(malha(caixa(0.011, 0.004, 0.004), M(cores[i % 4]), Math.cos(a) * 0.036, 0.054, Math.sin(a) * 0.036), 0, a * 2.1, 0));
     }
+    return g;
+  },
+  // Casquinha de duas bolas, em pé num suporte, com calda e cereja.
+  sorvete() {
+    const g = grupo(malha(cil(0.03, 0.036, 0.022, 16), M('#f5f1e8', { roughness: 0.5 }), 0, 0.011, 0));
+    g.add(girar(malha(cone(0.03, 0.085, 14), M('#d9a05a', { roughness: 0.9, flatShading: true }), 0, 0.058, 0), Math.PI));
+    g.add(malha(cil(0.033, 0.03, 0.008, 14), M('#c98f45', { roughness: 0.9 }), 0, 0.103, 0));
+    g.add(bola(M('#ff9fbd', { roughness: 0.6 }), 0.036, 0.032, 0.036, 0, 0.126, 0), bola(M('#fff3d6', { roughness: 0.6 }), 0.03, 0.028, 0.03, 0, 0.166, 0));
+    g.add(bola(M('#7a4a2b', { roughness: 0.35 }), 0.022, 0.01, 0.022, 0, 0.186, 0), bola(M('#d92d3a', { roughness: 0.3 }), 0.011, 0.011, 0.011, 0, 0.2, 0));
     return g;
   },
   batata() {
