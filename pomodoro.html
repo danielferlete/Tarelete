@@ -237,7 +237,29 @@ button.pill:hover{background:#fff}
 #usuario-nome{color:var(--suave);max-width:120px;overflow:hidden;text-overflow:ellipsis}
 #painel-conta{position:fixed;top:60px;right:12px;width:272px;padding:16px;border-radius:20px;z-index:30}
 #painel-pessoas{position:fixed;top:60px;right:12px;width:min(300px,calc(100vw - 24px));padding:16px;border-radius:20px;z-index:30}
-#painel-pessoas h3{margin:0 0 10px;font-size:15px;font-weight:900}
+#painel-pessoas h3,#painel-livro h3{margin:0 0 10px;font-size:15px;font-weight:900}
+#btn-livro{padding:7px 10px;display:flex;align-items:center}
+#painel-livro{position:fixed;top:60px;right:12px;width:min(300px,calc(100vw - 24px));padding:16px;border-radius:20px;z-index:30}
+.livro-nums{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:14px}
+.livro-nums div{background:rgba(255,255,255,.7);border:1px solid var(--borda);border-radius:14px;padding:9px 11px}
+.livro-nums small{display:block;font-size:10.5px;font-weight:900;letter-spacing:.06em;text-transform:uppercase;color:var(--suave)}
+.livro-nums b{font-size:19px;font-weight:900}
+#livro-barras{display:grid;grid-template-columns:repeat(7,1fr);gap:6px;height:128px;align-items:end;border-bottom:2px solid var(--borda)}
+#livro-barras .col{display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%;position:relative;padding-top:14px}
+#livro-barras .col i{display:block;width:100%;max-width:26px;border-radius:7px 7px 0 0;background:#f0b7a8;transform-origin:bottom;animation:barra-sobe .7s cubic-bezier(.2,.8,.2,1) both}
+#livro-barras .col.hoje i{background:var(--tomate)}
+#livro-barras .col.futuro span{opacity:.45}
+.livro-nav{display:flex;align-items:center;gap:8px;margin-bottom:4px}
+.livro-nav span{flex:1;text-align:center;font-size:12.5px;font-weight:800}
+.livro-nav button{padding:3px 11px;font-size:15px;line-height:1.2}
+.livro-nav button:disabled{opacity:.35;cursor:default}
+#livro-barras .col small{font-size:9.5px;font-weight:800;color:var(--suave);margin-bottom:2px;white-space:nowrap}
+#livro-barras .col span{position:absolute;bottom:-19px;font-size:10.5px;font-weight:800;color:var(--suave)}
+#livro-barras .col.hoje span{color:var(--tinta)}
+#livro-barras{margin-bottom:22px}
+#livro-vazio{margin:0;font-size:12px}
+@keyframes barra-sobe{from{transform:scaleY(0)}to{transform:scaleY(1)}}
+@media (prefers-reduced-motion:reduce){#livro-barras .col i{animation:none}}
 #pessoas-lista{list-style:none;margin:0 0 10px;padding:0;display:grid;gap:8px}
 #pessoas-lista li{display:flex;align-items:center;gap:8px;font-size:13px;font-weight:800}
 #pessoas-lista li i{width:10px;height:10px;border-radius:50%;flex:none}
@@ -519,6 +541,9 @@ button.pill:hover{background:#fff}
     <button class="mini" id="btn-pessoas" type="button" aria-haspopup="true" aria-expanded="false" title="Quem está na sala: ver e remover pessoas">Pessoas <b id="pessoas-n">0</b></button>
     <button class="mini" id="btn-nova-sala" type="button">Nova<span class="so-largo">&nbsp;sala</span></button>
   </div>
+  <button class="pill vidro" id="btn-livro" type="button" aria-haspopup="true" aria-expanded="false" title="Estatísticas: seu tempo de foco" aria-label="Estatísticas de foco" hidden>
+    <svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true"><path d="M12 6.5C10 5 7 4.6 4 5v13c3-.4 6 0 8 1.5 2-1.5 5-1.9 8-1.5V5c-3-.4-6 0-8 1.5z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M12 6.5v13" stroke="currentColor" stroke-width="1.8"/></svg>
+  </button>
   <button class="pill vidro" id="btn-conta" type="button" aria-haspopup="true" aria-expanded="false" title="Sua conta, moedas e estatísticas" hidden>
     <i class="moeda" aria-hidden="true"></i><b id="moedas">0</b><span id="usuario-nome"></span>
   </button>
@@ -529,6 +554,21 @@ button.pill:hover{background:#fff}
   <ul id="pessoas-lista"></ul>
   <p class="vazio" id="pessoas-vazio">Ninguém sentado agora.</p>
   <p class="vazio">Qualquer pessoa da sala pode tirar alguém da mesa. Quem fica mais de 5 minutos sem conexão sai sozinho.</p>
+</div>
+
+<div class="vidro" id="painel-livro" role="dialog" aria-label="Estatísticas de foco" hidden>
+  <h3>Seu foco</h3>
+  <div class="livro-nums">
+    <div><small>Hoje</small><b id="livro-hoje">0 min</b></div>
+    <div><small id="livro-semana-rotulo">Esta semana</small><b id="livro-semana">0 min</b></div>
+  </div>
+  <div class="livro-nav">
+    <button class="mini" id="livro-antes" type="button" aria-label="Semana anterior" title="Semana anterior">‹</button>
+    <span id="livro-periodo" aria-live="polite"></span>
+    <button class="mini" id="livro-depois" type="button" aria-label="Semana seguinte" title="Semana seguinte">›</button>
+  </div>
+  <div id="livro-barras" role="img" aria-label="Tempo de foco em cada dia da semana, de segunda a domingo"></div>
+  <p class="vazio" id="livro-vazio">Termine um pomodoro para a primeira barra subir.</p>
 </div>
 
 <div class="vidro" id="painel-conta" role="dialog" aria-label="Sua conta" hidden>
@@ -807,6 +847,6 @@ button.pill:hover{background:#fff}
   </div>
 </div>
 
-<script type="module" src="pomodoro/app.js?v=21"></script>
+<script type="module" src="pomodoro/app.js?v=22"></script>
 </body>
 </html>

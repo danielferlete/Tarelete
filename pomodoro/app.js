@@ -5,21 +5,21 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import {
   criarPersonagem, normalizarChar, charAleatorio, PRESETS,
   PELES, CORES_CABELO, CORES_ROUPA, CORES_CALCA, CORES_OLHOS, CABELOS, OLHOS, BARBAS, MAQUIAGENS, MARCAS
-} from './personagem.js?v=21';
-import { criarMesa, CENARIOS, CORES_ASSENTO } from './cenarios.js?v=21';
-import { criarBoneco } from './boneco.js?v=21';
-import { criarEmotes, criarPet, criarItem, miniatura, fotoChar, fotoDe, fotoNaFila, descartarObjeto } from './itens3d.js?v=21';
+} from './personagem.js?v=22';
+import { criarMesa, CENARIOS, CORES_ASSENTO } from './cenarios.js?v=22';
+import { criarBoneco } from './boneco.js?v=22';
+import { criarEmotes, criarPet, criarItem, miniatura, fotoChar, fotoDe, fotoNaFila, descartarObjeto } from './itens3d.js?v=22';
 import {
   ITENS, ITEM, LIVROS, LIVRO, MS_POR_MOEDA, MS_LIVRO, CATEGORIAS_SNACK, EFEITOS,
   EQ_PADRAO, TOTAL_RECOMPENSAS, doSlot, normalizarEq, possui, precoDe, raridade
-} from './catalogo.js?v=21';
-import { ATRACOES, atracaoDaVez, criarAtracao } from './atracoes.js?v=21';
-import { criarMusica } from './musica.js?v=21';
-import { criarTelao, lerLink } from './telao.js?v=21';
-import { criarLousa } from './lousa.js?v=21';
-import { HUMORES, HUMOR, REACOES, REACAO, criarEmoji, criarReacao, criarHumores, criarReacoes, PREMIO } from './emojis.js?v=21';
-import { criarBackendFirebase, criarBackendLocal } from './sync.js?v=21';
-import { criarVoz } from './voz.js?v=21';
+} from './catalogo.js?v=22';
+import { ATRACOES, atracaoDaVez, criarAtracao } from './atracoes.js?v=22';
+import { criarMusica } from './musica.js?v=22';
+import { criarTelao, lerLink } from './telao.js?v=22';
+import { criarLousa } from './lousa.js?v=22';
+import { HUMORES, HUMOR, REACOES, REACAO, criarEmoji, criarReacao, criarHumores, criarReacoes, PREMIO } from './emojis.js?v=22';
+import { criarBackendFirebase, criarBackendLocal } from './sync.js?v=22';
+import { criarVoz } from './voz.js?v=22';
 
 const $ = s => document.querySelector(s);
 const LS = {
@@ -94,12 +94,16 @@ function normalizarConta(b) {
   const eq = normalizarEq(b.eq);
   for (const s of Object.keys(eq)) if (eq[s] && !possui(inv, eq[s])) eq[s] = EQ_PADRAO[s];
   const h = b.hoje && typeof b.hoje === 'object' ? b.hoje : {};
+  // Foco de cada dia (ms), para o gráfico da semana: guardam-se os 182 dias mais recentes (26 semanas).
+  const dias = {};
+  if (b.dias && typeof b.dias === 'object') for (const k of Object.keys(b.dias).filter(k => /^\d{4}-\d{2}-\d{2}$/.test(k)).sort().slice(-182)) { const v = Math.max(0, Number(b.dias[k]) || 0); if (v) dias[k] = v; }
+  if (/^\d{4}-\d{2}-\d{2}$/.test(String(h.d || '')) && Number(h.ms) > 0 && !dias[h.d]) dias[h.d] = Number(h.ms);   // contas de antes do gráfico
   const pets = {};   // nome que a pessoa deu a cada pet
   if (b.pets && typeof b.pets === 'object') for (const k of Object.keys(b.pets)) { const n = String(b.pets[k] || '').trim().slice(0, 14); if (n && ITEM[k] && ITEM[k].slot === 'pet') pets[k] = n; }
   return {
     v: 2, criado: Number(b.criado) || 0, nome: String(b.nome || '').slice(0, 20), char, inv, eq,
     focoMs: Math.max(0, Number(b.focoMs) || 0), pomos: natural(b.pomos), gasto: natural(b.gasto), bonus: natural(b.bonus),
-    livros, pets,
+    livros, pets, dias,
     humor: humorValido(b.humor),
     tarefas: (Array.isArray(b.tarefas) ? b.tarefas : []).slice(0, 40)
       .map(t => ({ id: String((t && t.id) || '').slice(0, 12), txt: String((t && t.txt) || '').slice(0, 80), ok: !!(t && t.ok), p: !!(t && t.p) }))
@@ -158,6 +162,7 @@ function descarregar() {
     c.pomos += lote.pomos;
     if (c.hoje.d !== dia) c.hoje = { d: dia, p: 0, ms: 0 };
     c.hoje.ms += lote.ms;
+    if (lote.ms) c.dias[dia] = (c.dias[dia] || 0) + lote.ms;
     c.hoje.p += lote.pomos;
     for (const k in lote.livros) c.livros[k] = Math.min(MS_LIVRO, (c.livros[k] || 0) + lote.livros[k]);
   }).then(ok => {
@@ -1744,6 +1749,7 @@ function fecharTudo() {
   fecharMenuHumor();
   fecharMenuReagir();
   $('#painel-conta').hidden = true;
+  $('#painel-livro').hidden = true;
   abrirPessoas(false);
   $('#btn-conta').setAttribute('aria-expanded', 'false');
   if (!criando) fecharGuarda();
@@ -2253,7 +2259,68 @@ function tempoLongo(ms) {
   const min = Math.floor(ms / 60000), h = Math.floor(min / 60);
   return h ? `${h}h ${String(min % 60).padStart(2, '0')}min` : `${min} min`;
 }
+// Livro de estatísticas: foco de hoje e de uma semana do calendário (segunda a domingo), em barras.
+const DIAS_SEMANA = ['seg', 'ter', 'qua', 'qui', 'sex', 'sáb', 'dom'], MESES = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
+const chaveDia = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+let livroChave = '', livroVolta = 0;   // livroVolta: quantas semanas para trás está o gráfico
+// Segunda-feira da semana que está "volta" semanas antes da atual.
+function segundaDe(volta) {
+  const d = new Date();
+  d.setHours(12, 0, 0, 0);
+  d.setDate(d.getDate() - (d.getDay() + 6) % 7 - volta * 7);
+  return d;
+}
+// Até onde dá para voltar: a semana do dia mais antigo guardado.
+function livroLimite() {
+  const antigo = Object.keys(estado.conta.dias).sort()[0];
+  if (!antigo) return 0;
+  const [a, m, d] = antigo.split('-').map(Number);
+  return Math.max(0, Math.round((segundaDe(0) - new Date(a, m - 1, d, 12)) / 86400000 / 7 + 0.4999));
+}
+function renderLivroStats() {
+  const p = $('#painel-livro'), c = estado.conta;
+  $('#btn-livro').hidden = !estado.usuario || !c;
+  if (p.hidden || !c) return;
+  const dia = hojeTexto(), limite = livroLimite(), dados = [];
+  livroVolta = Math.min(livroVolta, limite);
+  const seg = segundaDe(livroVolta);
+  for (let i = 0; i < 7; i++) {
+    const d = new Date(seg);
+    d.setDate(seg.getDate() + i);
+    const k = chaveDia(d);
+    dados.push({ k, d, nome: DIAS_SEMANA[i], ms: (c.dias[k] || 0) + (k === dia ? pend.ms : 0), hoje: k === dia, futuro: k > dia });
+  }
+  const semana = dados.reduce((s, d) => s + d.ms, 0), dom = dados[6].d;
+  $('#livro-hoje').textContent = tempoLongo((c.dias[dia] || 0) + pend.ms);
+  $('#livro-semana').textContent = tempoLongo(semana);
+  $('#livro-semana-rotulo').textContent = livroVolta === 0 ? 'Esta semana' : livroVolta === 1 ? 'Semana passada' : 'Na semana';
+  $('#livro-periodo').textContent = seg.getMonth() === dom.getMonth() ? `${seg.getDate()} a ${dom.getDate()} de ${MESES[dom.getMonth()]}` : `${seg.getDate()} de ${MESES[seg.getMonth()]} a ${dom.getDate()} de ${MESES[dom.getMonth()]}`;
+  $('#livro-antes').disabled = livroVolta >= limite;
+  $('#livro-depois').disabled = livroVolta <= 0;
+  // Só redesenha as barras quando algum minuto muda, para a animação não recomeçar a cada segundo.
+  const chave = dados.map(d => d.k + Math.floor(d.ms / 60000)).join('|');
+  if (chave === livroChave) return;
+  livroChave = chave;
+  const g = $('#livro-barras'), teto = Math.max(...dados.map(d => d.ms), 60000);
+  g.textContent = '';
+  for (const d of dados) {
+    const col = el('div', 'col' + (d.hoje ? ' hoje' : '') + (d.futuro ? ' futuro' : ''), null, { title: `${d.nome}, dia ${d.d.getDate()}: ${tempoLongo(d.ms)}` });
+    const min = Math.floor(d.ms / 60000);
+    col.append(el('small', '', d.ms ? (min >= 60 ? `${Math.floor(min / 60)}h${String(min % 60).padStart(2, '0')}` : `${min}m`) : ''), el('i'), el('span', '', d.nome));
+    col.children[1].style.height = (d.ms ? Math.max(4, Math.round(d.ms / teto * 96)) : 0) + 'px';   // a área das barras tem 96 px
+    g.appendChild(col);
+  }
+  const v = $('#livro-vazio');
+  v.hidden = semana > 0;
+  v.textContent = livroVolta === 0 ? 'Termine um pomodoro para a primeira barra subir.' : 'Nenhum foco registrado nessa semana.';
+}
+function abrirLivroStats(abre) {
+  $('#painel-livro').hidden = !abre;
+  $('#btn-livro').setAttribute('aria-expanded', String(abre));
+  if (abre) { livroChave = ''; livroVolta = 0; $('#painel-conta').hidden = true; $('#btn-conta').setAttribute('aria-expanded', 'false'); abrirPessoas(false); renderLivroStats(); }
+}
 function renderStats() {
+  renderLivroStats();
   const p = $('#painel-conta'), c = estado.conta;
   if (p.hidden || !c) return;
   const dia = hojeTexto(), hoje = c.hoje.d === dia ? c.hoje : { p: 0, ms: 0 };
@@ -2286,13 +2353,18 @@ function renderConta() {
   renderGeladeira();
   renderLeitor();
 }
+$('#btn-livro').onclick = () => abrirLivroStats($('#painel-livro').hidden);
+$('#livro-antes').onclick = () => { livroVolta++; renderLivroStats(); };
+$('#livro-depois').onclick = () => { livroVolta = Math.max(0, livroVolta - 1); renderLivroStats(); };
 $('#btn-conta').onclick = () => {
   const p = $('#painel-conta');
   p.hidden = !p.hidden;
+  if (!p.hidden) abrirLivroStats(false);
   $('#btn-conta').setAttribute('aria-expanded', String(!p.hidden));
   renderStats();
 };
 addEventListener('pointerdown', e => {
+  if (!$('#painel-livro').hidden && !e.target.closest('#painel-livro,#btn-livro')) abrirLivroStats(false);
   if (!$('#painel-conta').hidden && !e.target.closest('#painel-conta,#btn-conta')) { $('#painel-conta').hidden = true; $('#btn-conta').setAttribute('aria-expanded', 'false'); }
   if (!menuPasseio.hidden && !e.target.closest('#menu-passeio,#doca')) fecharMenuPasseio();
   if (!menuPet.hidden && !e.target.closest('#menu-pet,#doca')) fecharMenuPet();
@@ -3010,7 +3082,7 @@ async function aoUsuario(u) {
     if (!formLogin.isConnected) $('#login .cartao').insertBefore(formLogin, $('#login-erro'));
     campoSenha.value = '';
     $('#login-erro').hidden = true;
-    $('#painel-conta').hidden = true;
+    $('#painel-conta').hidden = true; $('#painel-livro').hidden = true;
     ultimoTexto = '';
     renderConta();
     renderSala();
