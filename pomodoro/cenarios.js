@@ -1,5 +1,5 @@
 // Mesa com 4 assentos e os cenários (casa, praia, montanha e lua), cada um com geladeira,
-// guarda-roupa, quadro de pomodoros e objetos para interagir no intervalo.
+// guarda-roupa, quadro de pomodoros, cantinho de descanso e objetos para interagir no intervalo.
 // Tudo é gerado por código: nenhuma imagem ou modelo externo.
 import * as THREE from 'three';
 
@@ -680,19 +680,124 @@ function quadro(w, h, fundo, formas) {
   return g;
 }
 
-function sofa(largura, corSofa) {
-  const g = new THREE.Group();
-  const m = M(corSofa, { roughness: 0.95 });
-  g.add(malha(caixa(largura, 0.36, 0.9), m, 0, 0.26, 0));
-  g.add(malha(caixa(largura, 0.62, 0.24), m, 0, 0.72, -0.33));
-  g.add(malha(caixa(0.24, 0.6, 0.9), m, largura / 2 + 0.02, 0.44, 0));
-  g.add(malha(caixa(0.24, 0.6, 0.9), m, -largura / 2 - 0.02, 0.44, 0));
-  const n = Math.max(1, Math.round(largura / 1.1));
-  const lw = (largura - 0.06) / n;
-  const mAssento = M(new THREE.Color(corSofa).multiplyScalar(1.15), { roughness: 0.95 });
-  for (let i = 0; i < n; i++) g.add(malha(caixa(lw - 0.04, 0.16, 0.66), mAssento, -largura / 2 + 0.03 + lw * (i + 0.5), 0.52, 0.1));
-  for (const pe of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) g.add(malha(cil(0.035, 0.03, 0.1, 8), M('#4a3526'), pe[0] * (largura / 2 - 0.05), 0.05, pe[1] * 0.36));
-  return g;
+// ───────────────────────── Cantinho de descanso ─────────────────────────
+// Sofá de dois lugares, poltrona e pufe em volta de um tapete: é onde o pessoal senta no
+// intervalo e usa os itens de diversão. Cada cenário tem o seu estilo.
+// Origem no meio do sofá, no chão; +Z é para onde as pessoas ficam viradas.
+
+const ESTILOS_CANTINHO = {
+  casa: { forma: 'tecido', sofa: '#4f8f86', almofadas: ['#e9b44c', '#f3e6d0', '#d9765c'], poltrona: '#d9903d', pufe: '#c8553d', base: '#4a3526', tapete: '#e8d9bf', tapete2: '#c97b5a' },
+  praia: { forma: 'vime', sofa: '#d9b57c', almofadas: ['#2a9d8f', '#fbf7ef', '#ff8fab'], poltrona: '#d9b57c', pufe: '#ff7b54', base: '#b98f58', tapete: '#5fc3d6', tapete2: '#fbf7ef' },
+  montanha: { forma: 'tronco', sofa: '#7a5533', almofadas: ['#c8372d', '#3a5a40', '#e9c46a'], poltrona: '#3f6b4f', pufe: '#8a5a3b', base: '#5c3f27', tapete: '#8a3b3b', tapete2: '#e9c46a' },
+  lua: { forma: 'modulo', sofa: '#eef1f5', almofadas: ['#4a90d9', '#5ff0e6', '#7b6cf0'], poltrona: '#dfe3ea', pufe: '#aab2bd', base: '#8d95a3', tapete: '#3a4a6b', tapete2: '#5ff0e6' }
+};
+
+function cantinho(e, espelho) {
+  const g = new THREE.Group(), s = espelho ? -1 : 1;
+  const mS = M(e.sofa, { roughness: 0.95 }), mP = M(e.poltrona, { roughness: 0.95 }), mB = M(e.base, { roughness: 0.8 });
+  const mA = e.almofadas.map(c => M(c, { roughness: 1 }));
+  const almofada = (m, x, y, z, w, rz) => gira(malha(caixa(w, w, 0.13), m, x, y, z), -0.22, 0, rz);
+  const vime = e.forma === 'vime';
+
+  // Tapete
+  const mT = M(e.tapete, { roughness: 1 }), mT2 = M(e.tapete2, { roughness: 1 });
+  [[1.2, mT, 0.006], [0.95, mT2, 0.009], [0.7, mT, 0.012]].forEach(([r, m, y]) => {
+    const tp = malha(cil(r, r, 0.012, 36), m, 0.05 * s, y, 0.95, false);
+    tp.scale.z = 0.7;
+    g.add(tp);
+  });
+
+  // Sofá de dois lugares
+  const sofa = new THREE.Group();
+  if (e.forma === 'tronco') {          // banco de toras com manta xadrez
+    const tora = (comp, r, x, y, z, deitada) => { const tr = malha(cil(r, r, comp, 10), mS, x, y, z); if (deitada) tr.rotation.z = Math.PI / 2; return tr; };
+    sofa.add(tora(1.7, 0.15, 0, 0.17, 0.12, true), tora(1.7, 0.15, 0, 0.17, -0.14, true), tora(1.7, 0.12, 0, 0.66, -0.36, true));
+    sofa.add(tora(0.7, 0.07, -0.72, 0.35, -0.36, false), tora(0.7, 0.07, 0.72, 0.35, -0.36, false));
+    sofa.add(malha(caixa(1.5, 0.08, 0.56), mA[0], 0, 0.36, 0), malha(caixa(1.5, 0.3, 0.06), mA[0], 0, 0.56, -0.25));
+    for (const x of [-0.45, 0, 0.45]) sofa.add(malha(caixa(0.06, 0.085, 0.57), mA[2], x, 0.36, 0));
+  } else if (e.forma === 'modulo') {   // módulo inflável com faixa de luz
+    const rolo = (comp, r, x, y, z, achata) => { const rl = malha(new THREE.CapsuleGeometry(r, comp, 6, 14), mS, x, y, z); rl.rotation.z = Math.PI / 2; rl.scale.x = achata; return rl; };
+    sofa.add(rolo(1.2, 0.3, 0, 0.21, 0, 0.7), rolo(1.2, 0.2, 0, 0.62, -0.36, 1));
+    sofa.add(malha(caixa(1.3, 0.04, 0.03), B('#5ff0e6'), 0, 0.1, 0.3, false));
+    for (const x of [-0.4, 0.4]) sofa.add(malha(caixa(0.7, 0.08, 0.5), mA[0], x, 0.4, 0.02));
+    for (const x of [-0.6, 0.6]) sofa.add(malha(cil(0.05, 0.07, 0.1, 10), mB, x, 0.05, 0));
+  } else {                             // estofado (casa) ou vime com almofadões (praia)
+    sofa.add(malha(caixa(1.6, vime ? 0.12 : 0.3, 0.56), vime ? mB : mS, 0, vime ? 0.27 : 0.2, 0));
+    sofa.add(malha(caixa(1.6, 0.5, vime ? 0.08 : 0.2), vime ? mB : mS, 0, 0.6, vime ? -0.32 : -0.36));
+    for (const x of [-0.9, 0.9]) sofa.add(malha(caixa(vime ? 0.08 : 0.2, vime ? 0.4 : 0.5, 0.76), vime ? mB : mS, x * (vime ? 0.92 : 1), 0.45, -0.08));
+    const mAss = M(new THREE.Color(vime ? '#fbf7ef' : e.sofa).multiplyScalar(vime ? 1 : 1.15), { roughness: 0.95 });
+    for (const x of [-0.4, 0.4]) sofa.add(malha(caixa(0.76, 0.12, 0.52), mAss, x, 0.38, 0.01), gira(malha(caixa(0.7, 0.34, 0.13), mAss, x, 0.62, -0.2), -0.15));
+    for (const [x, z] of [[-0.72, -0.3], [0.72, -0.3], [-0.72, 0.22], [0.72, 0.22]]) sofa.add(malha(cil(0.035, 0.03, vime ? 0.22 : 0.1, 8), mB, x, vime ? 0.11 : 0.05, z));
+  }
+  sofa.add(almofada(mA[1], -0.68 * s, 0.6, -0.12, 0.32, 0.2 * s), almofada(mA[2], 0.02, 0.58, -0.15, 0.28, -0.12));
+  g.add(sofa);
+
+  // Poltrona, virada para o meio
+  const pol = new THREE.Group();
+  if (e.forma === 'tronco') {          // cadeira de acampamento
+    const mTubo = M('#3a3f4b', { roughness: 0.5 });
+    for (const x of [-0.3, 0.3]) pol.add(haste([x, 0, -0.3], [x, 0.5, 0.28], 0.018, mTubo), haste([x, 0, 0.28], [x, 0.95, -0.34], 0.018, mTubo), malha(caixa(0.05, 0.03, 0.5), mTubo, x * 1.07, 0.6, 0));
+    pol.add(malha(caixa(0.62, 0.03, 0.5), mP, 0, 0.42, 0.02), gira(malha(caixa(0.62, 0.48, 0.03), mP, 0, 0.7, -0.27), -0.22));
+  } else if (e.forma === 'modulo') {   // poltrona-casulo
+    const casca = malha(new THREE.SphereGeometry(0.52, 20, 14, 0, Math.PI), M(e.poltrona, { roughness: 0.4, side: THREE.DoubleSide }), 0, 0.62, -0.02);
+    casca.rotation.y = Math.PI;
+    const encosto = malha(esf(1), mA[0], 0, 0.68, -0.3);
+    encosto.scale.set(0.3, 0.3, 0.1);
+    pol.add(casca, encosto, malha(cil(0.1, 0.2, 0.14, 14), mB, 0, 0.07, 0), malha(cil(0.36, 0.3, 0.14, 18), mA[0], 0, 0.37, 0.04));
+  } else {
+    pol.add(malha(caixa(0.78, vime ? 0.12 : 0.3, 0.56), vime ? mB : mP, 0, vime ? 0.27 : 0.2, 0), malha(caixa(0.78, 0.6, vime ? 0.08 : 0.2), vime ? mB : mP, 0, 0.65, vime ? -0.32 : -0.36));
+    for (const x of [-0.36, 0.36]) pol.add(malha(caixa(vime ? 0.07 : 0.14, 0.42, 0.7), vime ? mB : mP, x, 0.45, -0.05));
+    const mAss = vime ? mA[0] : M(new THREE.Color(e.poltrona).multiplyScalar(1.12), { roughness: 0.95 });
+    pol.add(malha(caixa(0.56, 0.12, 0.52), mAss, 0, 0.38, 0.01), gira(malha(caixa(0.54, 0.36, 0.13), mAss, 0, 0.64, -0.2), -0.15));
+    for (const [x, z] of [[-0.32, -0.3], [0.32, -0.3], [-0.32, 0.22], [0.32, 0.22]]) pol.add(malha(cil(0.035, 0.03, vime ? 0.22 : 0.1, 8), mB, x, vime ? 0.11 : 0.05, z));
+  }
+
+  // Pufe (ou boia, toco, bolha...)
+  const pufe = new THREE.Group();
+  if (vime) {                          // boia
+    const boia = malha(new THREE.TorusGeometry(0.2, 0.13, 10, 22), M(e.pufe, { roughness: 0.4 }), 0, 0.22, 0);
+    boia.rotation.x = Math.PI / 2;
+    pufe.add(boia, malha(cil(0.2, 0.2, 0.2, 16), M('#fbf7ef', { roughness: 0.5 }), 0, 0.2, 0));
+  } else if (e.forma === 'tronco') {   // toco com almofada
+    pufe.add(malha(cil(0.27, 0.31, 0.32, 12), M('#6a4a30'), 0, 0.16, 0), malha(cil(0.25, 0.25, 0.02, 12), M('#c9a56b'), 0, 0.325, 0), malha(cil(0.24, 0.26, 0.05, 14), mA[1], 0, 0.355, 0));
+  } else if (e.forma === 'modulo') {
+    const bolha = malha(esf(0.3, 18, 12), M(e.pufe, { roughness: 0.35, metalness: 0.4 }), 0, 0.19, 0);
+    bolha.scale.y = 0.64;
+    pufe.add(bolha, gira(malha(new THREE.TorusGeometry(0.3, 0.012, 6, 28), B('#5ff0e6'), 0, 0.19, 0, false), Math.PI / 2));
+  } else {
+    pufe.add(malha(cil(0.28, 0.31, 0.34, 20), M(e.pufe, { roughness: 1 }), 0, 0.17, 0), malha(cil(0.26, 0.28, 0.03, 20), M(new THREE.Color(e.pufe).multiplyScalar(1.18), { roughness: 1 }), 0, 0.352, 0));
+  }
+
+  const hip = e.forma === 'tronco' ? 0.47 : 0.5;
+  const ra = -0.5 * s, rp = 0.75 * s, xP = 1.5 * s, zP = 0.3, xF = -1.35 * s, zF = 0.85;
+  pol.position.set(xP, 0, zP);
+  pol.rotation.y = ra;
+  pufe.position.set(xF, 0, zF);
+  g.add(pol, pufe);
+  return {
+    grupo: g,
+    // Onde fica o quadril de quem senta: dois no sofá, um na poltrona e um no pufe.
+    lugares: [
+      { x: -0.4, z: 0.14, rot: 0, hip }, { x: 0.4, z: 0.14, rot: 0, hip },
+      { x: xP + Math.sin(ra) * 0.14, z: zP + Math.cos(ra) * 0.14, rot: ra, hip: 0.5 },
+      { x: xF + Math.sin(rp) * 0.14, z: zF + Math.cos(rp) * 0.14, rot: rp, hip: 0.43 }
+    ],
+    pe: { x: 0.05 * s, z: 1.55 },      // em pé, no tapete: bola e halteres
+    caixa: [3.8, 1.0, 1.75, 0.05 * s, 0.5, 0.3], marca: [0, 1.35, -0.1]
+  };
+}
+
+// Põe o cantinho no cenário e devolve onde cada pessoa senta (em coordenadas do cenário).
+function instalarCantinho(pai, reg, altura, estilo, px, pz, ry, espelho) {
+  const c = cantinho(ESTILOS_CANTINHO[estilo], espelho);
+  const y0 = altura(px, pz);
+  c.grupo.position.set(px, y0, pz);
+  c.grupo.rotation.y = ry;
+  pai.add(c.grupo);
+  const mundo = (x, z) => [px + x * Math.cos(ry) + z * Math.sin(ry), pz - x * Math.sin(ry) + z * Math.cos(ry)];
+  const lugares = c.lugares.map(l => { const pos = mundo(l.x, l.z); return { pos, rot: ry + l.rot, hip: l.hip, elev: y0 - altura(pos[0], pos[1]) }; });
+  reg.add({ id: 'descanso', nome: 'Sentar no cantinho de descanso', pos: lugares[0].pos, rot: lugares[0].rot, base: 'sentado', hip: lugares[0].hip, gesto: 'relaxar', caixa: c.caixa, marca: c.marca, pai: c.grupo });
+  return { lugares, pe: { pos: mundo(c.pe.x, c.pe.z), rot: ry } };
 }
 
 function casa() {
@@ -739,10 +844,6 @@ function casa() {
   gato.rotation.y = 2.2;
   g.add(gato);
 
-  // Pufe
-  g.add(malha(cil(0.38, 0.42, 0.36, 20), M('#e9b44c', { roughness: 1 }), 2.7, 0.18, 2.6));
-  g.add(malha(cil(0.36, 0.38, 0.03, 20), M('#f2c766', { roughness: 1 }), 2.7, 0.372, 2.6));
-
   // ── Parede norte: janela, cortinas, sofá, plantas
   const jan = new THREE.Group();
   jan.position.set(0, 2.15, -4.96);
@@ -760,15 +861,6 @@ function casa() {
   const varao = malha(cil(0.025, 0.025, 4.6, 8), M('#4a3526'), 0, 3.38, -4.84, false);
   varao.rotation.z = Math.PI / 2;
   pN.add(varao);
-  const sf = sofa(2.5, '#4f8f86');
-  sf.position.set(0, 0, -4.3);
-  pN.add(sf);
-  const almo = [['#e9b44c', -0.85, 0.2], ['#f3e6d0', -0.45, -0.15], ['#d9765c', 0.9, -0.2]];
-  for (const [cor, x, rz] of almo) {
-    const a = malha(caixa(0.42, 0.42, 0.14), M(cor, { roughness: 1 }), x, 0.82, -4.36);
-    a.rotation.set(-0.25, 0, rz);
-    pN.add(a);
-  }
   const p1 = planta(r, 1.5); p1.position.set(-3.9, 0, -4.2); p1.scale.setScalar(1.25); pN.add(p1);
   const p2 = planta(r, 1.1); p2.position.set(-2.5, 0, -4.4); pN.add(p2);
   const pv = planta(r, 0.5); pv.position.set(1.15, 1.13, -4.76); pv.scale.setScalar(0.45); pN.add(pv);
@@ -901,12 +993,11 @@ function casa() {
   reg.add({ id: 'geladeira', nome: 'Geladeira', pos: [3.55, -3.55], olhar: [3.55, -5], gesto: 'pegar', caixa: [1.0, 1.9, 0.95, 3.55, 0.95, -4.5], pai: pN });
   reg.add({ id: 'guarda', nome: 'Guarda-roupa', pos: [-3.7, -3.0], olhar: [-5, -3.0], gesto: 'vestir', caixa: [0.8, 2.1, 1.5, -4.6, 1.05, -3.0], pai: pO });
   reg.add({ id: 'lareira', nome: 'Aquecer as mãos na lareira', pos: [-3.85, 0.2], olhar: [-5, 0.2], gesto: 'aquecer', caixa: [0.8, 1.5, 1.9, -4.6, 0.75, 0.2], marca: [-4.15, 1.95, 0.2], pai: pO });
-  reg.add({ id: 'sofa', nome: 'Relaxar no sofá', pos: [0.2, -4.12], rot: 0, base: 'sentado', hip: 0.67, gesto: 'relaxar', caixa: [2.9, 1.0, 1.0, 0, 0.5, -4.3], marca: [0, 1.45, -4.2], pai: pN });
   reg.add({ id: 'gato', nome: 'Fazer carinho no gato', pos: [-2.75, 1.42], olhar: [-3.2, 1.75], base: 'joelhos', gesto: 'carinho', emote: ['♥', '#ff8fab', 1.1], caixa: [0.75, 0.5, 0.75, -3.2, 0.25, 1.75] });
   reg.add({ id: 'planta', nome: 'Regar a planta', pos: [-2.5, -3.72], olhar: [-2.5, -4.4], gesto: 'regar', prop: 'regador', caixa: [0.8, 1.4, 0.8, -2.5, 0.7, -4.4], pai: pN });
   reg.add({ id: 'vitrola', nome: 'Colocar um disco e dançar', pos: [3.65, 2.2], olhar: [5, 2.2], gesto: 'dancar', emote: ['♪', '#ffd166', 0.7], caixa: [0.8, 1.3, 0.8, 4.5, 0.65, 2.2], pai: pL });
   reg.add({ id: 'estante', nome: 'Folhear um livro da estante', pos: [4.02, -0.4], olhar: [5, -0.4], gesto: 'folhear', prop: 'livro', caixa: [0.5, 2.6, 2.2, 4.75, 1.3, -0.4], marca: [4.5, 2.85, -0.4], pai: pL });
-  reg.add({ id: 'pufe', nome: 'Sentar no pufe', pos: [2.7, 2.6], olhar: [0, 0], base: 'sentado', hip: 0.45, gesto: 'relaxar', caixa: [0.9, 0.5, 0.9, 2.7, 0.25, 2.6], marca: [2.7, 0.85, 2.6] });
+  const dc = instalarCantinho(g, reg, () => 0, 'casa', -0.35, -4.25, 0, false);
 
   // Luzes
   g.add(new THREE.HemisphereLight('#ffe9cf', '#5b4636', 1.5));
@@ -928,7 +1019,7 @@ function casa() {
     neblina: null,
     altura: () => 0,
     grav: 1,
-    objetos: reg.objetos, alvos: reg.alvos, quadro: qd,
+    objetos: reg.objetos, alvos: reg.alvos, quadro: qd, descanso: dc, palco: { pos: [-3.3, 3.5] },
     atualizar(t, dt, cam, ctx) {
       const p = cam.position, em = ctx.ativos;
       gel.animar(em.has('geladeira'), dt, t);
@@ -1174,6 +1265,7 @@ function praia() {
   reg.add({ id: 'bola', nome: 'Fazer embaixadinhas', pos: [-3.2, 1.6], olhar: [-2.9, 2.0], gesto: 'chutar', caixa: [0.7, 0.7, 0.7, -2.9, 0.3, 2.0] });
   reg.add({ id: 'prancha', nome: 'Surfar na areia', pos: [1.3, -4.4], rot: 0.5 + Math.PI / 2, gesto: 'surfar', elev: 0.1, caixa: [1.3, 0.5, 2.4, 1.3, 0.2, -4.4], marca: [1.3, 0.8, -4.4] });
   reg.add({ id: 'conchas', nome: 'Catar conchinhas', pos: [-1.6, -6.3], olhar: [-1.6, -9], base: 'joelhos', gesto: 'coletar', caixa: [3, 0.5, 1.4, -1.6, 0.1, -6.9], marca: [-1.6, 0.6, -6.6] });
+  const dc = instalarCantinho(g, reg, altura, 'praia', -1.5, -5.55, 0.12, true);
 
   g.add(new THREE.HemisphereLight('#cfeaff', '#f3dfae', 1.55));
   g.add(sol('#fff1d6', 3.0, 5, 9, 6));
@@ -1183,7 +1275,7 @@ function praia() {
     neblina: new THREE.Fog('#c5ecff', 60, 190),
     altura,
     grav: 1,
-    objetos: reg.objetos, alvos: reg.alvos, quadro: qd,
+    objetos: reg.objetos, alvos: reg.alvos, quadro: qd, descanso: dc, palco: { pos: [-3.8, 3.8] },
     atualizar(t, dt, cam, ctx) {
       const em = ctx.ativos;
       gel.animar(em.has('geladeira'), dt, t);
@@ -1425,6 +1517,7 @@ function montanha() {
   reg.add({ id: 'lago', nome: 'Pescar no lago', pos: [5.9, -6.97], olhar: [11, -13], gesto: 'pescar', prop: 'vara', caixa: [9, 0.8, 6, 9.5, 0, -11], marca: [6.3, 1.3, -7.4] });
   reg.add({ id: 'flores', nome: 'Colher flores', pos: [-2.28, 2.1], olhar: [-2.7, 2.5], base: 'joelhos', gesto: 'coletar', caixa: [0.9, 0.5, 0.9, -2.7, 0.25, 2.5] });
   reg.add({ id: 'luneta', nome: 'Observar os picos', pos: [1.5, -3.72], olhar: [1.5, -6], gesto: 'espiar', caixa: [0.9, 1.4, 0.9, 1.5, 0.7, -4.35] });
+  const dc = instalarCantinho(g, reg, altura, 'montanha', -1.0, -5.4, 0.08, false);
 
   const disco = new THREE.Mesh(esf(8, 20, 14), B('#ffe6b8', { fog: false }));
   disco.position.set(-105, 62, 64);
@@ -1448,7 +1541,7 @@ function montanha() {
     neblina: new THREE.Fog('#ffd2a6', 50, 190),
     altura,
     grav: 1,
-    objetos: reg.objetos, alvos: reg.alvos, quadro: qd,
+    objetos: reg.objetos, alvos: reg.alvos, quadro: qd, descanso: dc, palco: { pos: [3.7, 3.8] },
     atualizar(t, dt, cam, ctx) {
       const em = ctx.ativos;
       gel.animar(em.has('geladeira'), dt, t);
@@ -1702,6 +1795,7 @@ function lua() {
   reg.add({ id: 'luneta', nome: 'Olhar a Terra pela luneta', pos: [-4.09, 0.46], olhar: [-5.6, -2.7], gesto: 'espiar', caixa: [0.9, 1.5, 0.9, -4.4, 0.75, -0.2] });
   reg.add({ id: 'cratera', nome: 'Pular na cratera', pos: [CRATERA[0], CRATERA[1]], rot: 0, gesto: 'pular', caixa: [3.4, 0.5, 3.4, CRATERA[0], 0.1, CRATERA[1]], marca: [CRATERA[0], 0.9, CRATERA[1]] });
   reg.add({ id: 'modulo', nome: 'Acenar para a Terra', pos: [-5.0, -4.6], olhar: [-10, -15], gesto: 'acenar', caixa: [2.6, 3.0, 2.6, -6.8, 1.5, -6.2], marca: [-6.8, 3.4, -6.2] });
+  const dc = instalarCantinho(g, reg, altura, 'lua', -2.6, -6.2, 0.39, false);
 
   g.add(new THREE.HemisphereLight('#b9c6ff', '#4a4d5c', 1.2));
   g.add(sol('#fff7ea', 3.3, 7, 9, 5));
@@ -1711,7 +1805,7 @@ function lua() {
     neblina: null,
     altura,
     grav: 0.4,
-    objetos: reg.objetos, alvos: reg.alvos, quadro: qd,
+    objetos: reg.objetos, alvos: reg.alvos, quadro: qd, descanso: dc, palco: { pos: [3.3, 2.6] },
     atualizar(t, dt, cam, ctx) {
       const em = ctx.ativos;
       gel.animar(em.has('geladeira'), dt, t);

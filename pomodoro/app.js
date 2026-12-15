@@ -4,15 +4,17 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import {
   criarPersonagem, normalizarChar, charAleatorio, PRESETS,
-  PELES, CORES_CABELO, CORES_ROUPA, CORES_CALCA, CORES_OLHOS, CABELOS, OLHOS
-} from './personagem.js?v=2';
-import { criarMesa, CENARIOS, CORES_ASSENTO } from './cenarios.js?v=2';
-import { criarBoneco } from './boneco.js?v=2';
-import { criarEmotes, criarPet, criarItem, miniatura, descartarObjeto } from './itens3d.js?v=2';
+  PELES, CORES_CABELO, CORES_ROUPA, CORES_CALCA, CORES_OLHOS, CABELOS, OLHOS, BARBAS, MAQUIAGENS, MARCAS
+} from './personagem.js?v=3';
+import { criarMesa, CENARIOS, CORES_ASSENTO } from './cenarios.js?v=3';
+import { criarBoneco } from './boneco.js?v=3';
+import { criarEmotes, criarPet, criarItem, miniatura, fotoChar, fotoNaFila, descartarObjeto } from './itens3d.js?v=3';
 import {
-  ITENS, ITEM, LIVROS, LIVRO, PRECO, MS_POR_MOEDA, MS_LIVRO, CATEGORIAS_SNACK, EFEITOS,
-  EQ_PADRAO, TOTAL_RECOMPENSAS, doSlot, normalizarEq, possui
-} from './catalogo.js?v=2';
+  ITENS, ITEM, LIVROS, LIVRO, MS_POR_MOEDA, MS_LIVRO, CATEGORIAS_SNACK, EFEITOS,
+  EQ_PADRAO, TOTAL_RECOMPENSAS, doSlot, normalizarEq, possui, precoDe, raridade
+} from './catalogo.js?v=3';
+import { ATRACOES, atracaoDaVez, criarAtracao } from './atracoes.js?v=3';
+import { criarMusica } from './musica.js?v=3';
 import { criarBackendFirebase, criarBackendLocal } from './sync.js?v=2';
 
 const $ = s => document.querySelector(s);
@@ -56,13 +58,21 @@ const uid = () => (estado.usuario ? estado.usuario.uid : '');
 const hojeTexto = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
 const natural = v => Math.max(0, Math.floor(Number(v) || 0));
 
+// Peças do personagem que precisam estar no inventário (as grátis sempre estão).
+const SLOTS_CHAR = ['acessorio', 'tatuagem', 'pulso', 'top', 'baixo', 'traje'];
+const VAZIO_CHAR = { acessorio: 'nenhum', tatuagem: '', pulso: '', top: 'top_lisa', baixo: 'bx_calca', traje: '' };
+function limparChar(char, inv) {
+  for (const s of SLOTS_CHAR) if (char[s] && char[s] !== VAZIO_CHAR[s] && !possui(inv, char[s])) char[s] = VAZIO_CHAR[s];
+  return char;
+}
+
 function normalizarConta(b) {
   b = b && typeof b === 'object' ? b : {};
   const inv = {}, livros = {};
   if (b.inv && typeof b.inv === 'object') for (const k of Object.keys(b.inv)) if (b.inv[k] === true && (ITEM[k] || LIVRO[k])) inv[k] = true;
   if (b.livros && typeof b.livros === 'object') for (const k of Object.keys(b.livros)) if (LIVRO[k]) livros[k] = Math.min(MS_LIVRO, Math.max(0, Number(b.livros[k]) || 0));
   const char = b.char ? normalizarChar(b.char) : null;
-  if (char && !possui(inv, char.acessorio)) char.acessorio = 'nenhum';
+  if (char) limparChar(char, inv);
   const eq = normalizarEq(b.eq);
   for (const s of Object.keys(eq)) if (eq[s] && !possui(inv, eq[s])) eq[s] = EQ_PADRAO[s];
   const h = b.hoje && typeof b.hoje === 'object' ? b.hoje : {};
@@ -136,6 +146,7 @@ function descarregar() {
 
 let comprando = false;
 async function comprar(id, nome) {
+  const preco = precoDe(id);
   if (comprando || !estado.conta) return false;
   comprando = true;
   await descarregar();
@@ -144,8 +155,8 @@ async function comprar(id, nome) {
     const c = normalizarConta(bruto);
     ok = false;
     if (possui(c.inv, id)) { ok = true; return undefined; }
-    if (moedasDe(c) < PRECO) return undefined;
-    c.gasto += PRECO;
+    if (moedasDe(c) < preco) return undefined;
+    c.gasto += preco;
     c.inv[id] = true;
     ok = true;
     return c;
@@ -154,7 +165,7 @@ async function comprar(id, nome) {
   try { novo = await tx; } catch (e) { tratarErro(e); ok = false; }
   comprando = false;
   if (!ok) { toast('Moedas insuficientes: cada minuto de foco vale 1 moeda.'); return false; }
-  if (novo) { contaBruta = novo; if (contaPend === 0) aplicarConta(); else { estado.conta.inv[id] = true; estado.conta.gasto += PRECO; renderConta(); } }
+  if (novo) { contaBruta = novo; if (contaPend === 0) aplicarConta(); else { estado.conta.inv[id] = true; estado.conta.gasto += preco; renderConta(); } }
   tocar('moeda');
   toast(`Desbloqueado: ${nome}`);
   return true;
@@ -164,13 +175,13 @@ async function comprar(id, nome) {
 
 function normalizarCfg(c) {
   c = c || {};
-  return { qtd: lim(c.qtd, 1, 12, 4), foco: lim(c.foco, 1, 120, 25), pausa: lim(c.pausa, 1, 60, 5) };
+  return { qtd: lim(c.qtd, 1, 12, 4), foco: lim(c.foco, 1, 120, 25), pausa: lim(c.pausa, 1, 60, 5), longa: lim(c.longa, 1, 90, 15), cada: lim(c.cada, 1, 12, 2) };
 }
 function salaNova() {
   const cena = LS.get('pomo-cena', 'casa');
   return {
     v: 2, rev: 0, cena: CENAS.includes(cena) ? cena : 'casa', cfg: normalizarCfg(LS.get('pomo-cfg', null)),
-    timer: { status: 'idle', inicio: 0, acum: 0 }, seats: {}, chat: []
+    timer: { status: 'idle', inicio: 0, acum: 0, seed: 0 }, seats: {}, chat: []
   };
 }
 // Tudo o que vem da sala foi escrito por outras pessoas: validar antes de usar.
@@ -190,7 +201,7 @@ function normalizarSala(b) {
     cfg: normalizarCfg(b.cfg),
     timer: {
       status: ['idle', 'running', 'paused'].includes(t.status) ? t.status : 'idle',
-      inicio: Number(t.inicio) || 0, acum: Math.max(0, Number(t.acum) || 0)
+      inicio: Number(t.inicio) || 0, acum: Math.max(0, Number(t.acum) || 0), seed: Math.max(0, Math.floor(Number(t.seed) || 0))
     },
     seats: {},
     chat: (Array.isArray(b.chat) ? b.chat : []).slice(-25)
@@ -213,27 +224,48 @@ function limpar(s, t) {
   for (const k of Object.keys(s.seats)) if (!vivo(s.seats[k], t)) delete s.seats[k];
 }
 
+// Etapas da sessão: os focos com uma pausa entre eles. A cada `cada` pomodoros a pausa é a longa
+// (n conta as pausas longas, para sortear a atração de cada uma).
+let etapasChave = '', etapasMemo = null;
+function etapas(cfg) {
+  const chave = [cfg.qtd, cfg.foco, cfg.pausa, cfg.longa, cfg.cada].join('|');
+  if (chave === etapasChave) return etapasMemo;
+  const F = cfg.foco * 60000, lista = [];
+  let ini = 0, longas = 0;
+  for (let i = 0; i < cfg.qtd; i++) {
+    lista.push({ fase: 'foco', indice: i, ini, dur: F, longa: false, n: -1 });
+    ini += F;
+    if (i < cfg.qtd - 1) {
+      const longa = (i + 1) % cfg.cada === 0;
+      const dur = (longa ? cfg.longa : cfg.pausa) * 60000;
+      lista.push({ fase: 'pausa', indice: i, ini, dur, longa, n: longa ? longas++ : -1 });
+      ini += dur;
+    }
+  }
+  etapasChave = chave;
+  return (etapasMemo = { lista, total: ini });
+}
+const decorrido = (tm, t) => tm.acum + (tm.status === 'running' ? Math.max(0, t - tm.inicio) : 0);
 // Todo mundo calcula a mesma etapa a partir do mesmo instante de início.
 function calcular(s, t) {
-  const F = s.cfg.foco * 60000, P = s.cfg.pausa * 60000, N = s.cfg.qtd;
-  const total = N * F + (N - 1) * P, ciclo = F + P;
-  const tm = s.timer;
-  if (tm.status === 'idle') return { fase: 'ocioso', indice: 0, restante: F, duracao: F, feitos: 0, pausado: false };
-  const e = tm.acum + (tm.status === 'running' ? Math.max(0, t - tm.inicio) : 0);
-  if (e >= total) return { fase: 'fim', indice: N, restante: 0, duracao: F, feitos: N, pausado: false };
-  const k = Math.floor(e / ciclo), r = e - k * ciclo;
-  const pausado = tm.status === 'paused';
-  if (r < F) return { fase: 'foco', indice: k, restante: F - r, duracao: F, feitos: k, pausado };
-  return { fase: 'pausa', indice: k, restante: ciclo - r, duracao: P, feitos: k + 1, pausado };
+  const F = s.cfg.foco * 60000, N = s.cfg.qtd, tm = s.timer;
+  if (tm.status === 'idle') return { fase: 'ocioso', indice: 0, restante: F, duracao: F, feitos: 0, pausado: false, longa: false, n: -1 };
+  const e = decorrido(tm, t), { lista, total } = etapas(s.cfg);
+  if (e >= total) return { fase: 'fim', indice: N, restante: 0, duracao: F, feitos: N, pausado: false, longa: false, n: -1 };
+  const et = lista.find(x => e < x.ini + x.dur);
+  return {
+    fase: et.fase, indice: et.indice, restante: et.ini + et.dur - e, duracao: et.dur,
+    feitos: et.fase === 'foco' ? et.indice : et.indice + 1, pausado: tm.status === 'paused', longa: et.longa, n: et.n
+  };
 }
 // Quanto tempo de foco a sessão já teve (as pausas não contam).
 function focoTotal(s, t) {
   const tm = s.timer;
   if (tm.status === 'idle') return 0;
-  const F = s.cfg.foco * 60000, ciclo = F + s.cfg.pausa * 60000, N = s.cfg.qtd;
-  const e = Math.min(N * F + (N - 1) * (ciclo - F), tm.acum + (tm.status === 'running' ? Math.max(0, t - tm.inicio) : 0));
-  const k = Math.floor(e / ciclo);
-  return k * F + Math.min(F, e - k * ciclo);
+  const { lista, total } = etapas(s.cfg), e = Math.min(total, decorrido(tm, t));
+  let soma = 0;
+  for (const x of lista) if (x.fase === 'foco') soma += Math.max(0, Math.min(x.dur, e - x.ini));
+  return soma;
 }
 
 // ───────────────────────── Cena 3D ─────────────────────────
@@ -267,12 +299,15 @@ cena.add(mesa.grupo);
 const emotes = criarEmotes(cena);
 
 let cenario = null, cenaAtual = null;
+let atracao = null;   // profissional do intervalo longo que está em cena
+const atracaoAtiva = () => !!atracao && !atracao.saindo;
 const bonecos = [null, null, null, null];   // { uid, b }
 const meuBoneco = () => (estado.meu >= 0 && bonecos[estado.meu] ? bonecos[estado.meu].b : null);
 
 function trocarCenario(id) {
   if (!CENARIOS[id]) id = 'casa';
   const primeira = !cenario;
+  if (atracao) { atracao.descartar(); atracao = null; }
   if (cenario) { cena.remove(cenario.grupo); descartarObjeto(cenario.grupo); }
   cenario = CENARIOS[id].criar();
   cenaAtual = id;
@@ -282,8 +317,10 @@ function trocarCenario(id) {
   for (const o of bonecos) if (o) o.b.reiniciar();
   document.querySelectorAll('.cenario').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.id === id)));
   fecharMenuPasseio();
+  fecharMenuPet();
+  fecharMenuDiv();
   // O objeto em que eu estava ficou no cenário antigo.
-  if (estado.at && !['ler', 'div'].includes(estado.at.k)) queueMicrotask(() => { pedido = ''; definirAt(null); });
+  if (estado.at && !['ler', 'comer'].includes(estado.at.k)) queueMicrotask(() => { pedido = ''; definirAt(null); });
   if (!primeira) {
     const veu = $('#veu');
     veu.style.transition = 'none';
@@ -334,7 +371,7 @@ function seguirCamera(dt) {
     }
     enquadrado = null;
   }
-  if (b && (b.emMovimento || b.onde !== 'assento')) {
+  if (b && !b.voltas && (b.emMovimento || b.onde !== 'assento')) {
     const a = b.alvo;
     const chave = a[0].toFixed(1) + ',' + a[1].toFixed(1);
     if (chave !== enquadrado) { enquadrado = chave; enquadrar(a); }
@@ -351,8 +388,9 @@ function redimensionar() {
   renderer.setSize(w, h, false);
   camera.aspect = w / h;
   camera.fov = w < h ? 58 : 44;
-  // Desce a cena na tela: o topo fica coberto pelo painel do timer.
-  camera.setViewOffset(w, h, 0, -Math.round(h * (w <= 1140 ? 0.09 : 0.07)), w, h);
+  // Em tela estreita o timer fica numa faixa no topo: a cena desce um pouco. Na larga ele fica na lateral.
+  if (w <= 1140) camera.setViewOffset(w, h, 0, -Math.round(h * 0.06), w, h);
+  else camera.clearViewOffset();
   camera.updateProjectionMatrix();
   previa.dimensionar();
 }
@@ -368,8 +406,9 @@ function sincronizarBoneco(i, o) {
   }
   if (!atual) {
     const b = criarBoneco({
-      pai: cena, mesa, assento: i, emotes, cenario: () => cenario, char: o.char, eq: o.eq,
-      aoChegar: onde => { if (o.uid === uid()) aoChegar(onde); }
+      pai: cena, mesa, assento: i, emotes, cenario: () => cenario, atracao: () => (atracaoAtiva() ? atracao : null), char: o.char, eq: o.eq,
+      aoChegar: onde => { if (o.uid === uid()) aoChegar(onde); },
+      aoComer: id => { if (o.uid === uid()) aoComer(id); }
     });
     atual = bonecos[i] = { uid: o.uid, b };
   }
@@ -529,7 +568,7 @@ function sentar(i, depois) {
     if (s.seats[i] && s.seats[i].uid !== eu) return undefined;
     for (const k of Object.keys(s.seats)) if (s.seats[k].uid === eu) delete s.seats[k];
     // Mesa vazia com sessão antiga terminada: começa do zero.
-    if (!Object.keys(s.seats).length && calcular(s, t).fase === 'fim') s.timer = { status: 'idle', inicio: 0, acum: 0 };
+    if (!Object.keys(s.seats).length && calcular(s, t).fase === 'fim') s.timer = { status: 'idle', inicio: 0, acum: 0, seed: 0 };
     s.seats[i] = meuAssento(t);
     const r = depois ? depois(s, t) : s;
     return r === undefined ? s : r;
@@ -603,26 +642,27 @@ const acoes = {
   iniciar: (s, t) => {
     const f = calcular(s, t).fase;
     if (f !== 'ocioso' && f !== 'fim') return undefined;
-    s.timer = { status: 'running', inicio: t, acum: 0 };
+    // seed: sorteia a ordem das atrações das pausas longas desta sessão.
+    s.timer = { status: 'running', inicio: t, acum: 0, seed: (Math.floor(t) % 1000000007) || 1 };
     return s;
   },
   pausar: (s, t) => {
     if (s.timer.status !== 'running') return undefined;
-    s.timer = { status: 'paused', inicio: 0, acum: s.timer.acum + Math.max(0, t - s.timer.inicio) };
+    s.timer = { status: 'paused', inicio: 0, acum: s.timer.acum + Math.max(0, t - s.timer.inicio), seed: s.timer.seed };
     return s;
   },
   retomar: (s, t) => {
     if (s.timer.status !== 'paused') return undefined;
-    s.timer = { status: 'running', inicio: t, acum: s.timer.acum };
+    s.timer = { status: 'running', inicio: t, acum: s.timer.acum, seed: s.timer.seed };
     return s;
   },
-  zerar: s => { s.timer = { status: 'idle', inicio: 0, acum: 0 }; return s; },
+  zerar: s => { s.timer = { status: 'idle', inicio: 0, acum: 0, seed: 0 }; return s; },
   pular: (s, t) => {
     const c = calcular(s, t);
     if (c.fase !== 'foco' && c.fase !== 'pausa') return undefined;
-    const F = s.cfg.foco * 60000, ciclo = F + s.cfg.pausa * 60000;
-    const alvo = c.fase === 'foco' ? c.indice * ciclo + F : (c.indice + 1) * ciclo;
-    s.timer = { status: s.timer.status, inicio: t, acum: alvo };
+    const { lista, total } = etapas(s.cfg);
+    const i = lista.findIndex(x => x.fase === c.fase && x.indice === c.indice);
+    s.timer = { status: s.timer.status, inicio: t, acum: i + 1 < lista.length ? lista[i + 1].ini : total, seed: s.timer.seed };
     return s;
   }
 };
@@ -744,8 +784,8 @@ function renderSala() {
 const elTempo = $('#tempo');
 elTempo.innerHTML = '<span></span><span></span><span class="sep">:</span><span></span><span></span>';
 const digitos = [...elTempo.querySelectorAll('span:not(.sep)')];
-let ultimaChave = null, ultimoTexto = '', faseAtual = 'ocioso', pausadoAtual = false;
-const campos = { qtd: $('#cfg-qtd'), foco: $('#cfg-foco'), pausa: $('#cfg-pausa') };
+let ultimaChave = null, ultimoTexto = '', faseAtual = 'ocioso', pausadoAtual = false, ultimoTic = '';
+const campos = { qtd: $('#cfg-qtd'), foco: $('#cfg-foco'), pausa: $('#cfg-pausa'), longa: $('#cfg-longa'), cada: $('#cfg-cada') };
 const podeBrincar = () => faseAtual !== 'foco';
 
 function duracaoTexto(min) {
@@ -808,6 +848,12 @@ function tique() {
   const chave = c.fase + c.indice;
   if (ultimaChave !== null && chave !== ultimaChave && c.fase !== 'ocioso') anunciar(c, s);
   ultimaChave = chave;
+  // Últimos 10 segundos da etapa: tique-taque.
+  const segTic = Math.ceil(c.restante / 1000);
+  if ((c.fase === 'foco' || c.fase === 'pausa') && !c.pausado && salaCarregada && segTic >= 1 && segTic <= 10) {
+    if (chave + segTic !== ultimoTic) { ultimoTic = chave + segTic; tocar(segTic % 2 ? 'tac' : 'tic'); }
+  }
+  conferirAtracao(s, c);
 
   // Regras do pomodoro: nada de passeio, lanche ou guarda-roupa enquanto o foco roda.
   const mudouFase = faseAtual !== c.fase;
@@ -833,8 +879,8 @@ function tique() {
   const texto = String(Math.floor(seg / 60)).padStart(2, '0') + String(seg % 60).padStart(2, '0');
   const rotulo = c.fase === 'ocioso' ? 'Pronto para começar'
     : c.fase === 'foco' ? `Foco ${c.indice + 1} de ${s.cfg.qtd}`
-    : c.fase === 'pausa' ? 'Pausa' : 'Sessão concluída';
-  const assinatura = [texto, rotulo, c.pausado, c.feitos, s.cfg.qtd, s.cfg.foco, s.cfg.pausa, s.timer.status, !!estado.usuario].join('|');
+    : c.fase === 'pausa' ? (c.longa ? 'Pausa longa' : 'Pausa') : 'Sessão concluída';
+  const assinatura = [texto, rotulo, c.pausado, c.feitos, s.cfg.qtd, s.cfg.foco, s.cfg.pausa, s.cfg.longa, s.cfg.cada, s.timer.status, !!estado.usuario].join('|');
   if (assinatura !== ultimoTexto) {
     ultimoTexto = assinatura;
     for (let i = 0; i < 4; i++) digitos[i].textContent = texto[i];
@@ -848,6 +894,7 @@ function tique() {
     }
     [...pontos.children].forEach((p, i) => {
       p.classList.toggle('feito', i < c.feitos);
+      p.classList.toggle('longa', i < s.cfg.qtd - 1 && (i + 1) % s.cfg.cada === 0);
       p.classList.toggle('atual', c.fase === 'foco' && i === c.indice && !c.pausado);
     });
     const principal = $('#btn-principal');
@@ -861,11 +908,11 @@ function tique() {
       campos[k].disabled = travado;
     }
     document.querySelectorAll('.passo button').forEach(b => { b.disabled = travado; });
-    const total = s.cfg.qtd * s.cfg.foco + (s.cfg.qtd - 1) * s.cfg.pausa;
+    const total = Math.round(etapas(s.cfg).total / 60000);
     $('#resumo').textContent = s.timer.status === 'idle' ? `Sessão de ${duracaoTexto(total)} · ajustar` : 'Zere para mudar os tempos';
     $('#resumo').disabled = s.timer.status !== 'idle';
     const emAndamento = c.fase === 'foco' || c.fase === 'pausa';
-    document.title = emAndamento ? `${texto.slice(0, 2)}:${texto.slice(2)} · ${c.fase === 'foco' ? 'Foco' : 'Pausa'} — Pomodoro`
+    document.title = emAndamento ? `${texto.slice(0, 2)}:${texto.slice(2)} · ${c.fase === 'foco' ? 'Foco' : c.longa ? 'Pausa longa' : 'Pausa'} — Pomodoro`
       : c.fase === 'fim' ? 'Concluído — Pomodoro' : 'Pomodoro — Tarelete';
   }
   if (Math.floor(pend.ms / MS_POR_MOEDA) !== moedasPendVistas) { moedasPendVistas = Math.floor(pend.ms / MS_POR_MOEDA); renderConta(); }
@@ -881,15 +928,32 @@ addEventListener('pointerdown', () => {
 });
 const SONS = {
   pausa: [[659.25, 783.99, 1046.5], 0.17, 0.9, 0.2], foco: [[783.99, 659.25, 523.25], 0.17, 0.9, 0.2], fim: [[523.25, 659.25, 783.99, 1046.5], 0.17, 0.9, 0.2],
-  msg: [[880, 1174.66], 0.09, 0.28, 0.13], moeda: [[987.77, 1318.51], 0.08, 0.4, 0.14], marca: [[1318.51], 0.1, 0.22, 0.1]
+  msg: [[880, 1174.66], 0.09, 0.28, 0.13], moeda: [[987.77, 1318.51], 0.08, 0.4, 0.14], marca: [[1318.51], 0.1, 0.22, 0.1],
+  tic: [[1250], 0, 0.07, 0.2, 'triangle'], tac: [[900], 0, 0.07, 0.2, 'triangle'],
+  atracao: [[523.25, 659.25, 783.99, 1046.5, 1318.51], 0.11, 0.5, 0.16]
 };
+// Música dos instrumentos: baixinha de longe, mais alta conforme a câmera chega perto de quem toca.
+const musica = criarMusica(() => audio), vMusica = new THREE.Vector3(), volumes = {};
+function volumesMusica() {
+  for (const k in volumes) volumes[k] = 0;
+  if (!estado.som || document.hidden) return volumes;
+  for (const o of bonecos) {
+    const id = o && o.b.tocando;
+    if (!id) continue;
+    const d = camera.position.distanceTo(vMusica.set(o.b.x, 0.9, o.b.z));
+    const perto = 1 - Math.min(1, Math.max(0, (d - 3.6) / 6.4));      // 1 com a câmera colada, 0 de longe
+    const v = id === 'fone' ? 0.45 * perto * perto * perto : 0.07 + 0.93 * perto * perto;
+    volumes[id] = Math.max(volumes[id] || 0, v);
+  }
+  return volumes;
+}
 function tocar(tipo) {
   if (!estado.som || !audio || !SONS[tipo]) return;
-  const [notas, passo, dur, vol] = SONS[tipo];
+  const [notas, passo, dur, vol, onda] = SONS[tipo];
   notas.forEach((f, i) => {
     const o = audio.createOscillator(), g = audio.createGain();
     const t0 = audio.currentTime + i * passo;
-    o.type = 'sine';
+    o.type = onda || 'sine';
     o.frequency.value = f;
     g.gain.setValueAtTime(0.0001, t0);
     g.gain.linearRampToValueAtTime(vol, t0 + 0.02);
@@ -903,7 +967,7 @@ function anunciar(c, s) {
   tocar(c.fase);
   if (estado.avisos && document.hidden && 'Notification' in window && Notification.permission === 'granted') {
     const corpo = c.fase === 'foco' ? `Foco ${c.indice + 1} de ${s.cfg.qtd}: hora de concentrar.`
-      : c.fase === 'pausa' ? `Pausa de ${s.cfg.pausa} min.` : 'Sessão concluída!';
+      : c.fase === 'pausa' ? (c.longa ? `Pausa longa de ${s.cfg.longa} min: tem atração no cenário.` : `Pausa de ${s.cfg.pausa} min.`) : 'Sessão concluída!';
     try { new Notification('Pomodoro', { body: corpo, tag: 'pomodoro' }); } catch { /* sem suporte */ }
   }
 }
@@ -960,16 +1024,40 @@ $('#btn-som').onclick = () => {
   renderLigas();
   if (estado.som) tocar('pausa');
 };
-$('#btn-avisos').onclick = async () => {
-  if (!('Notification' in window)) return toast('Este navegador não tem notificações.');
-  if (!estado.avisos && Notification.permission !== 'granted') {
-    const p = await Notification.requestPermission();
-    if (p !== 'granted') return toast('As notificações estão bloqueadas no navegador.');
-  }
-  estado.avisos = !estado.avisos;
-  LS.set('pomo-avisos', estado.avisos);
+function avisosLigados() {
+  estado.avisos = true;
+  LS.set('pomo-avisos', true);
   renderLigas();
+  $('#aviso-notif').hidden = true;
+  toast('Avisos ligados: o navegador avisa quando a etapa mudar.');
+  try { new Notification('Pomodoro', { body: 'Avisos ligados. Você será avisado quando o foco ou a pausa terminar.', tag: 'pomodoro' }); } catch { /* sem suporte */ }
+}
+// A pergunta "permitir notificações?" é do navegador e só aparece se o site ainda não foi bloqueado.
+async function pedirAvisos() {
+  let p = Notification.permission;
+  if (p === 'default') {
+    toast('O navegador vai perguntar: escolha “Permitir”.');
+    try { p = await Notification.requestPermission(); } catch { p = Notification.permission; }
+  }
+  if (p === 'granted') return void avisosLigados();
+  // Bloqueado (ou a pergunta foi escondida): só dá para liberar pela barra de endereço.
+  $('#notif-estado').textContent = p === 'denied'
+    ? 'O navegador está bloqueando as notificações deste site, por isso ele não mostra mais a pergunta.'
+    : 'O navegador não mostrou a pergunta (ou ela foi fechada sem resposta).';
+  $('#aviso-notif').hidden = false;
+}
+$('#btn-avisos').onclick = () => {
+  if (!('Notification' in window)) return void toast('Este navegador não tem notificações.');
+  if (estado.avisos) {
+    estado.avisos = false;
+    LS.set('pomo-avisos', false);
+    renderLigas();
+    return;
+  }
+  pedirAvisos();
 };
+$('#btn-notif-tentar').onclick = () => pedirAvisos();
+$('#btn-notif-fechar').onclick = () => { $('#aviso-notif').hidden = true; };
 renderLigas();
 
 addEventListener('keydown', e => {
@@ -997,7 +1085,7 @@ for (const id of CENAS) {
 
 // ───────────────────────── Atividades do intervalo ─────────────────────────
 
-const doca = $('#doca'), menuPasseio = $('#menu-passeio');
+const doca = $('#doca'), menuPasseio = $('#menu-passeio'), menuPet = $('#menu-pet'), menuDiv = $('#menu-div');
 const botoesDoca = Object.fromEntries([...doca.querySelectorAll('.acao')].map(b => [b.dataset.acao, b]));
 let pedido = '', pedidoTimer = 0;   // janela (guarda-roupa ou geladeira) que abre quando o personagem chegar lá
 
@@ -1006,16 +1094,20 @@ function renderDoca() {
   doca.hidden = !pronto;
   $('#painel-tarefas').hidden = $('#painel-chat').hidden = !pronto;
   if (!pronto) return;
-  const sentado = estado.meu >= 0, livre = podeBrincar(), at = estado.at;
-  for (const k of ['guarda', 'geladeira', 'ler', 'div', 'passear']) {
+  const sentado = estado.meu >= 0, livre = podeBrincar(), at = estado.at, eq = estado.conta.eq;
+  botoesDoca.pet.hidden = !ITEM[eq.pet];
+  if (botoesDoca.pet.hidden) fecharMenuPet();
+  if (eq.diversao !== 'celular') fecharMenuDiv();
+  for (const k of ['guarda', 'geladeira', 'ler', 'div', 'pet', 'passear']) {
     const bloqueado = !livre || (!sentado && k !== 'guarda');
     botoesDoca[k].style.opacity = bloqueado ? '.45' : '';
     botoesDoca[k].title = !livre ? MSG_FOCO : !sentado && k !== 'guarda' ? 'Sente à mesa primeiro' : '';
   }
   botoesDoca.ler.setAttribute('aria-pressed', String(!!at && at.k === 'ler'));
   botoesDoca.div.setAttribute('aria-pressed', String(!!at && at.k === 'div'));
-  if (ITEM[estado.conta.eq.diversao]) botoesDoca.div.title = (botoesDoca.div.title ? botoesDoca.div.title + ' · ' : '') + ITEM[estado.conta.eq.diversao].nome;
-  botoesDoca.voltar.hidden = !(sentado && at && !['ler', 'div'].includes(at.k));
+  botoesDoca.pet.setAttribute('aria-pressed', String(!!at && at.k === 'pet'));
+  if (ITEM[eq.diversao]) botoesDoca.div.title = (botoesDoca.div.title ? botoesDoca.div.title + ' · ' : '') + ITEM[eq.diversao].nome;
+  botoesDoca.voltar.hidden = !(sentado && at && !['ler', 'comer'].includes(at.k));
 }
 function permitido(precisaAssento = true) {
   if (!estado.usuario || !estado.conta || !estado.conta.char) return false;
@@ -1027,8 +1119,24 @@ function fecharMenuPasseio() {
   menuPasseio.hidden = true;
   botoesDoca.passear.setAttribute('aria-expanded', 'false');
 }
+function fecharMenuPet() {
+  menuPet.hidden = true;
+  botoesDoca.pet.setAttribute('aria-expanded', 'false');
+}
+function fecharMenuDiv() {
+  menuDiv.hidden = true;
+  botoesDoca.div.setAttribute('aria-expanded', 'false');
+}
 function abrirMenuPasseio() {
+  fecharMenuPet();
+  fecharMenuDiv();
   menuPasseio.textContent = '';
+  // A atração do intervalo longo vem primeiro: só fica até a pausa acabar.
+  if (atracaoAtiva()) {
+    const b = el('button', 'destaque', ATRACOES[atracao.id].nome, { 'aria-pressed': String(!!estado.at && estado.at.k === 'atracao') });
+    b.onclick = () => { fecharMenuPasseio(); usarAtracao(); };
+    menuPasseio.appendChild(b);
+  }
   for (const id of Object.keys(cenario.objetos)) {
     if (id === 'geladeira' || id === 'guarda') continue;
     const b = el('button', '', cenario.objetos[id].nome, { 'aria-pressed': String(!!estado.at && estado.at.k === id) });
@@ -1059,12 +1167,144 @@ function aoChegar(onde) {
   // Voltou da geladeira com o snack: ele já está na mesa.
   if (onde === 'assento' && estado.at && estado.at.k === 'geladeira') definirAt(null);
 }
+
+// Cantinho de descanso: dois lugares no sofá, a poltrona e o pufe. Cada clique sorteia um dos vagos.
+function vagaLivre() {
+  const ocupadas = new Set();
+  for (let i = 0; i < 4; i++) {
+    const o = estado.sala.seats[i];
+    if (!o || i === estado.meu || !o.at) continue;
+    const emPe = o.at.k === 'div' && ITEM[o.eq.diversao] && ITEM[o.eq.diversao].emPe;
+    if (o.at.k === 'descanso' || (o.at.k === 'div' && !emPe)) ocupadas.add(o.at.v);
+  }
+  const at = estado.at;
+  if (at && (at.k === 'descanso' || at.k === 'div') && /^[0-3]$/.test(at.v) && !ocupadas.has(at.v)) return at.v;   // já estou sentado lá
+  const vagas = ['0', '1', '2', '3'].filter(v => !ocupadas.has(v));
+  return vagas.length ? vagas[Math.floor(Math.random() * vagas.length)] : String(Math.max(0, estado.meu));
+}
 function usarObjeto(id) {
   if (!permitido()) return;
   if (id === 'geladeira' || id === 'guarda') return void pedirJanela(id);
   pedido = '';
+  if (id === 'descanso') return void definirAt(estado.at && estado.at.k === 'descanso' ? null : { k: 'descanso', v: vagaLivre(), t: agora() });
   definirAt(estado.at && estado.at.k === id ? null : { k: id, v: '', t: agora() });
 }
+// Diversão: sentado no cantinho de descanso (ou em pé no tapete, com a bola e os halteres).
+// modo 'm' (só o celular): em vez de rolar a tela, põe o fone e dança.
+function usarDiversao(modo = '') {
+  pedido = '';
+  const at = estado.at, fone = modo === 'm' && estado.conta.eq.diversao === 'celular';
+  if (at && at.k === 'div' && (at.v === 'm') === fone) return void definirAt(null);
+  definirAt({ k: 'div', v: fone ? 'm' : vagaLivre(), t: agora() });
+  const it = ITEM[estado.conta.eq.diversao];
+  if (it && it.musica) toast(estado.som ? `${it.nome}: chegue perto com o zoom para ouvir melhor.` : `${it.nome}: ligue o Som para ouvir a música.`);
+  else if (fone) toast(estado.som ? 'De fone: bem de perto dá para ouvir o que vaza.' : 'Dançando de fone.');
+}
+// O celular tem dois usos: rolar a tela (sentado) ou ouvir música de fone (dançando).
+function abrirMenuDiv() {
+  fecharMenuPasseio();
+  fecharMenuPet();
+  menuDiv.textContent = '';
+  menuDiv.appendChild(el('b', 'menu-titulo', 'Celular'));
+  const at = estado.at, noDiv = !!at && at.k === 'div';
+  for (const [rotulo, modo] of [['Rolar a tela', ''], ['Ouvir música de fone e dançar', 'm']]) {
+    const b = el('button', '', rotulo, { 'aria-pressed': String(noDiv && (at.v === 'm') === (modo === 'm')) });
+    b.onclick = () => { fecharMenuDiv(); usarDiversao(modo); };
+    menuDiv.appendChild(b);
+  }
+  const mais = el('button', 'menu-link', 'Outras diversões no guarda-roupa…');
+  mais.onclick = () => { fecharMenuDiv(); abaGuarda = 'diversao'; pedirJanela('guarda'); };
+  menuDiv.appendChild(mais);
+  menuDiv.hidden = false;
+  botoesDoca.div.setAttribute('aria-expanded', 'true');
+}
+
+// ── Atração do intervalo longo
+function usarAtracao() {
+  if (!permitido() || !atracaoAtiva()) return;
+  pedido = '';
+  definirAt(estado.at && estado.at.k === 'atracao' ? null : { k: 'atracao', v: atracao.id, t: agora() });
+}
+// Chega quando a pausa longa começa e vai embora quando ela termina. Quem vem é sorteado pela
+// semente da sessão: todos na sala veem o mesmo, e ninguém se repete até todos terem vindo.
+function conferirAtracao(s, c) {
+  if (!cenario) return;
+  const id = salaCarregada && c.fase === 'pausa' && c.longa && cenario.palco ? atracaoDaVez(s.timer.seed, c.n) : '';
+  if (atracaoAtiva() && atracao.id !== id) {
+    atracao.saindo = true;
+    atracao.sair();
+    if (estado.at && estado.at.k === 'atracao') definirAt(null);
+  }
+  if (!atracao && id) {
+    atracao = criarAtracao(id, cenario, cena);
+    toast(ATRACOES[id].aviso + ' Clique na atração ou use Passear.');
+    tocar('atracao');
+  }
+}
+
+// ── Pet: clique nele (ou no botão Pet) para brincar e escolher o brinquedo e a comida
+function brincarPet(v) {
+  if (!permitido()) return;
+  pedido = '';
+  definirAt(estado.at && estado.at.k === 'pet' && estado.at.v === v ? null : { k: 'pet', v, t: agora() });
+}
+function abrirMenuPet() {
+  const eq = estado.conta.eq, it = ITEM[eq.pet];
+  if (!it) return;
+  fecharMenuPasseio();
+  fecharMenuDiv();
+  menuPet.textContent = '';
+  menuPet.appendChild(el('b', 'menu-titulo', it.nome));
+  const acao = (rotulo, v) => {
+    const b = el('button', '', rotulo, { 'aria-pressed': String(!!estado.at && estado.at.k === 'pet' && estado.at.v === v) });
+    b.onclick = () => { fecharMenuPet(); brincarPet(v); };
+    menuPet.appendChild(b);
+  };
+  const noChao = eq.pet !== 'periquito';
+  acao('Fazer carinho', 'carinho');
+  acao('Correr pelo cenário com ele', 'correr');
+  if (noChao) {
+    acao('Jogar para ele buscar: ' + (ITEM[eq.brinquedo] || ITEM.bolinha).nome.toLowerCase(), 'buscar');
+    acao('Dar comida: ' + (ITEM[eq.petisco] || ITEM.racao).nome.toLowerCase(), 'comer');
+    for (const [slot, titulo, vazio] of [['brinquedo', 'Brinquedo que fica com ele', 'Nenhum'], ['petisco', 'Comida que fica com ele', 'Nenhuma']]) {
+      menuPet.appendChild(el('span', 'menu-rotulo', titulo));
+      const linha = el('div', 'menu-chips');
+      const chip = (nome, id) => {
+        const b = el('button', 'opcao', nome, { 'aria-pressed': String(eq[slot] === id) });
+        b.onclick = () => { mudarEq(slot, id); abrirMenuPet(); };
+        linha.appendChild(b);
+      };
+      chip(vazio, '');
+      for (const i of doSlot(slot).filter(i => tem(i.id))) chip(i.nome, i.id);
+      menuPet.appendChild(linha);
+    }
+  }
+  const mais = el('button', 'menu-link', 'Mais brinquedos, comidas e pets no guarda-roupa…');
+  mais.onclick = () => { fecharMenuPet(); abaGuarda = 'pets'; pedirJanela('guarda'); };
+  menuPet.appendChild(mais);
+  menuPet.hidden = false;
+  botoesDoca.pet.setAttribute('aria-expanded', 'true');
+}
+
+// ── Lanche: fica na mesa até clicarem nele. Aí o personagem come (ou bebe) e o efeito da bebida passa a valer.
+function comerSnack() {
+  if (!permitido()) return;
+  const id = estado.conta.eq.snack;
+  if (!ITEM[id] || (estado.at && estado.at.k === 'comer')) return;
+  pedido = '';
+  definirAt({ k: 'comer', v: id, t: agora() });
+}
+function aoComer(id) {
+  if (!estado.at || estado.at.k !== 'comer') return;
+  const it = ITEM[id];
+  if (it && it.efeito) {
+    estado.ef = { t: it.efeito, a: false };
+    toast(`${it.nome}: ${EFEITOS[it.efeito].toLowerCase()} no próximo pomodoro.`);
+  }
+  mutarConta(c => { if (c.eq.snack === id) c.eq.snack = ''; });
+  definirAt(null);
+}
+
 function encerrarAtividades() {
   pedido = '';
   fecharTudo();
@@ -1072,11 +1312,14 @@ function encerrarAtividades() {
 }
 function fecharTudo() {
   fecharMenuPasseio();
+  fecharMenuPet();
+  fecharMenuDiv();
   $('#painel-conta').hidden = true;
   $('#btn-conta').setAttribute('aria-expanded', 'false');
   if (!criando) fecharGuarda();
   fecharGeladeira();
   $('#modal-leitor').hidden = true;
+  $('#aviso-notif').hidden = true;
 }
 
 doca.addEventListener('click', e => {
@@ -1084,36 +1327,54 @@ doca.addEventListener('click', e => {
   if (!b) return;
   const acao = b.dataset.acao;
   if (acao !== 'passear') fecharMenuPasseio();
+  if (acao !== 'pet') fecharMenuPet();
+  if (acao !== 'div') fecharMenuDiv();
   if (acao === 'voltar') { pedido = ''; return void definirAt(null); }
   if (acao === 'guarda') { if (permitido(false)) pedirJanela('guarda'); return; }
   if (!permitido()) return;
   if (acao === 'geladeira') pedirJanela('geladeira');
   else if (acao === 'ler') abrirLeitor();
-  else if (acao === 'div') { pedido = ''; definirAt(estado.at && estado.at.k === 'div' ? null : { k: 'div', v: '', t: agora() }); }
+  else if (acao === 'div') { if (estado.conta.eq.diversao !== 'celular') usarDiversao(); else if (menuDiv.hidden) abrirMenuDiv(); else fecharMenuDiv(); }
+  else if (acao === 'pet') { if (menuPet.hidden) abrirMenuPet(); else fecharMenuPet(); }
   else if (acao === 'passear') { if (menuPasseio.hidden) abrirMenuPasseio(); else fecharMenuPasseio(); }
 });
 document.querySelectorAll('.fundo-modal').forEach(f => f.addEventListener('pointerdown', e => {
   if (e.target !== f) return;
   if (f.id === 'modal-guarda') { if (!criando) fecharGuarda(); }
   else if (f.id === 'modal-geladeira') fecharGeladeira();
-  else if (f.id === 'modal-leitor') f.hidden = true;
+  else if (f.id === 'modal-leitor' || f.id === 'aviso-notif') f.hidden = true;
 }));
 $('#modal-guarda [data-fechar]').onclick = () => fecharGuarda();
 $('#modal-geladeira [data-fechar]').onclick = () => fecharGeladeira();
 $('#modal-leitor [data-fechar]').onclick = () => { $('#modal-leitor').hidden = true; };
 
 // ── Cartões de item: usados no guarda-roupa e na geladeira
-function cartaoItem(it, equipado, atual) {
-  const meuItem = tem(it.id);
+const PIXEL = 'data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==';
+const RARIDADES = ['Comum', 'Incomum', 'Raro', 'Épico', 'Lendário'];
+// Põe a miniatura na imagem: na hora se já estiver pronta, senão entra na fila (sem travar a tela).
+function porFoto(img, fazer) {
+  const pronta = fazer(true);
+  if (pronta) { img.src = pronta; return; }
+  img.src = PIXEL;
+  fotoNaFila(img, () => fazer(false));
+}
+// base: o manequim em quem mostrar roupas e acessórios (a pele e as cores de quem escolhe).
+function cartaoItem(it, equipado, atual, base) {
+  const meuItem = tem(it.id), preco = precoDe(it.id);
   const b = el('button', 'item', null, { 'aria-current': String(atual === it.id) });
   b.dataset.id = it.id;
   b.dataset.estado = equipado ? 'equipado' : meuItem ? 'tenho' : 'bloqueado';
   const img = new Image();
   img.alt = '';
-  img.src = miniatura(it.id);
+  porFoto(img, so => miniatura(it.id, base, so));
   b.append(img, el('b', '', it.nome));
-  if (!meuItem) { const p = el('small'); p.append(el('i', 'moeda'), String(PRECO)); b.appendChild(p); }
-  b.setAttribute('aria-label', it.nome + (equipado ? ' (em uso)' : meuItem ? '' : ` — bloqueado, ${PRECO} moedas`));
+  if (!meuItem) {
+    const p = el('small');
+    p.dataset.r = String(RARIDADES.indexOf(raridade(preco)));
+    p.append(el('i', 'moeda'), String(preco));
+    b.appendChild(p);
+  }
+  b.setAttribute('aria-label', it.nome + (equipado ? ' (em uso)' : meuItem ? '' : ` — bloqueado, ${preco} moedas`));
   return b;
 }
 function cartaoVazio(nome, equipado) {
@@ -1128,36 +1389,45 @@ function mostrarDetalhe(caixa, it, opc) {
   caixa.textContent = '';
   if (!it) { caixa.hidden = true; return; }
   caixa.hidden = false;
-  const meuItem = tem(it.id);
+  const meuItem = tem(it.id), preco = precoDe(it.id);
   caixa.dataset.estado = meuItem ? 'tenho' : 'bloqueado';
   if (opc.capa) { const c = el('span', 'capa'); c.style.setProperty('--cor', meuItem ? it.cor : '#3a3530'); caixa.appendChild(c); }
-  else { const img = new Image(); img.alt = ''; img.src = miniatura(it.id); caixa.appendChild(img); }
+  else { const img = new Image(); img.alt = ''; porFoto(img, so => miniatura(it.id, opc.base, so)); caixa.appendChild(img); }
   const txt = el('div');
   txt.append(el('b', '', it.nome || it.titulo), el('p', '', it.desc || (it.autor ? 'de ' + it.autor : '')));
   if (it.efeito) txt.appendChild(el('span', 'efeito', 'Efeito no próximo pomodoro: ' + EFEITOS[it.efeito].toLowerCase()));
+  if (!meuItem && preco) { const r = el('span', 'rar', raridade(preco)); r.dataset.r = String(RARIDADES.indexOf(raridade(preco))); txt.appendChild(r); }
   caixa.appendChild(txt);
   if (meuItem) {
     if (opc.acao) { const b = el('button', 'botao principal', opc.acao); b.onclick = opc.aoUsar; caixa.appendChild(b); }
     return;
   }
-  const falta = PRECO - moedas();
+  const falta = preco - moedas();
   const b = el('button', 'botao principal');
   if (falta > 0) { b.textContent = `Faltam ${falta} moedas`; b.disabled = true; b.title = `Mais ${falta} min de foco`; }
-  else { b.append('Desbloquear · ', el('i', 'moeda'), ' ' + PRECO); b.onclick = async () => { b.disabled = true; if (await comprar(it.id, it.nome || it.titulo)) opc.aoComprar(); else b.disabled = false; }; }
+  else {
+    b.append('Desbloquear · ', el('i', 'moeda'), ' ' + preco);
+    b.onclick = async () => { b.disabled = true; if (await comprar(it.id, it.nome || it.titulo)) opc.aoComprar(); else b.disabled = false; };
+  }
   caixa.appendChild(b);
 }
 
 // ───────────────────────── Guarda-roupa ─────────────────────────
 
 const modalGuarda = $('#modal-guarda');
-const ABAS = [['aparencia', 'Aparência'], ['acessorio', 'Acessórios'], ['pets', 'Pets'], ['diversao', 'Diversão'], ['mesa', 'Mesa']];
+const ABAS = [['aparencia', 'Aparência'], ['rosto', 'Rosto'], ['roupas', 'Roupas'], ['acessorio', 'Acessórios'], ['pets', 'Pets'], ['diversao', 'Diversão'], ['mesa', 'Mesa']];
 let abaGuarda = 'aparencia', itemGuarda = '', rascunho = null;
 const charAtual = () => (criando ? rascunho : estado.conta.char);
+// Manequim das miniaturas: a pele e as cores de quem está escolhendo, sem cabelo nem enfeites.
+function manequim() {
+  const ch = charAtual();
+  return { pele: ch.pele, cabelo: 'careca', camisa: ch.camisa, calca: ch.calca };
+}
 
 // Prévia de corpo inteiro: arraste para girar.
 const previa = (() => {
   const cv = $('#previa');
-  let r = null, c = null, cam = null, p = null, pet = null, item = null, giro = 0.3, arrasto = null, chave = '', balanco = 1;
+  let r = null, c = null, cam = null, p = null, pet = null, item = null, par = null, maos = [], giro = 0.3, arrasto = null, chave = '', balanco = 1;
   const base = new THREE.Group();
   function preparar() {
     r = new THREE.WebGLRenderer({ canvas: cv, antialias: true, alpha: true });
@@ -1198,15 +1468,19 @@ const previa = (() => {
       if (nova === chave) return;
       chave = nova;
       if (pet) { pet.grupo.removeFromParent(); descartarObjeto(pet.grupo); pet = null; }
-      if (item) { item.removeFromParent(); descartarObjeto(item); item = null; }
+      for (const o of [item, par, ...maos]) if (o) { o.removeFromParent(); descartarObjeto(o); }
+      item = par = null;
+      maos = [];
       pet = eq.pet ? criarPet(eq.pet) : null;
       if (pet) { if (pet.noOmbro) p.ombroPet.add(pet.grupo); else { pet.grupo.position.set(0.36, 0, 0.16); pet.grupo.rotation.y = -0.4; base.add(pet.grupo); } }
       item = aba === 'diversao' ? criarItem(eq.diversao) : null;
       if (item) {
         const u = item.userData;
-        (u.onde === 'frente' ? p.frente : p.maoD).add(item);
+        (u.onde === 'frente' ? p.frente : u.onde === 'chao' ? p.chao : u.onde === 'cabeca' ? p.cabeca : p.maoD).add(item);
         if (u.pos) item.position.set(u.pos[0], u.pos[1], u.pos[2]);
         item.rotation.set(u.incl || 0, 0, u.rolar || 0);
+        if (u.par) { par = u.par; p.maoE.add(par); par.position.copy(item.position); par.rotation.copy(item.rotation); }
+        if (u.maos) { maos = u.maos; p.maoD.add(maos[0]); p.maoE.add(maos[1]); }
       }
     },
     desenhar(t, dt) {
@@ -1216,7 +1490,11 @@ const previa = (() => {
       base.rotation.y = giro + Math.sin(t * 0.7) * 0.42 * balanco;
       p.atualizar(t, dt, { base: 'pe', gesto: item ? item.userData.id : 'emPe' });
       if (pet) pet.atualizar(t, dt, 'parado', 0);
-      if (item && item.userData.animar) item.userData.animar(t);
+      if (item && item.userData.animar) item.userData.animar(p.tempo, p.sinal);
+      // Enquadra pela altura do personagem (dos mais baixos aos mais altos, com chapéu).
+      const h = Math.max(1, p.altura || 1.3);
+      cam.position.set(0, h * 0.6, 1.5 + h * 1.5);
+      cam.lookAt(0, h * 0.5, 0);
       r.render(c, cam);
     }
   };
@@ -1234,8 +1512,10 @@ function mudarEq(slot, id) {
   renderDoca();
 }
 function usarItem(it) {
-  if (it.slot === 'acessorio') mudarChar({ acessorio: it.id });
-  else mudarEq(it.slot, it.id);
+  if (!SLOTS_CHAR.includes(it.slot)) return void mudarEq(it.slot, it.id);
+  const m = { [it.slot]: it.id };
+  if (it.slot === 'top' || it.slot === 'baixo') m.traje = '';   // camiseta ou calça no lugar do traje inteiro
+  mudarChar(m);
 }
 
 function campo(titulo) {
@@ -1244,21 +1524,21 @@ function campo(titulo) {
   return [c, g];
 }
 function gradeItens(corpo, titulo, slot, opcional) {
-  const itens = doSlot(slot), ch = charAtual(), eq = estado.conta.eq;
-  const usado = slot === 'acessorio' ? ch.acessorio : eq[slot];
+  const itens = doSlot(slot), ch = charAtual(), eq = estado.conta.eq, doChar = SLOTS_CHAR.includes(slot);
+  const usado = doChar ? ch[slot] : eq[slot], base = manequim();
   if (titulo) corpo.appendChild(el('div', 'linha-titulo')).appendChild(el('span', '', titulo));
   const g = el('div', 'itens');
   g.style.marginTop = titulo ? '6px' : '';
   if (opcional) {
     const v = cartaoVazio(opcional, !usado);
-    v.onclick = () => { itemGuarda = ''; mudarEq(slot, ''); renderGuarda(); };
+    v.onclick = () => { itemGuarda = ''; if (doChar) mudarChar({ [slot]: '' }); else mudarEq(slot, ''); renderGuarda(); };
     g.appendChild(v);
   }
   for (const it of itens) {
-    const b = cartaoItem(it, usado === it.id, itemGuarda);
+    const b = cartaoItem(it, usado === it.id, itemGuarda, base);
     b.onclick = () => {
       itemGuarda = it.id;
-      if (tem(it.id) && !(criando && slot !== 'acessorio')) usarItem(it);
+      if (tem(it.id)) usarItem(it);
       renderGuarda();
     };
     g.appendChild(b);
@@ -1269,75 +1549,106 @@ function renderGuarda() {
   if (modalGuarda.hidden || !estado.conta) return;
   const ch = charAtual(), corpo = $('#guarda-corpo');
   const rolagem = corpo.scrollTop;
-  $('#guarda-abas').querySelectorAll('.aba').forEach(b => {
-    b.setAttribute('aria-selected', String(b.dataset.aba === abaGuarda));
-    b.hidden = criando && !['aparencia', 'acessorio'].includes(b.dataset.aba);
-  });
+  $('#guarda-abas').querySelectorAll('.aba').forEach(b => b.setAttribute('aria-selected', String(b.dataset.aba === abaGuarda)));
   corpo.textContent = '';
+  const cores = (titulo, chave, lista) => {
+    const [c, g] = campo(titulo);
+    lista.forEach((cor, i) => {
+      const b = el('button', 'amostra', null, { 'aria-label': `${titulo} ${i + 1}`, 'aria-pressed': String(ch[chave] === cor) });
+      b.style.background = cor;
+      b.onclick = () => mudarChar({ [chave]: cor });
+      g.appendChild(b);
+    });
+    corpo.appendChild(c);
+  };
+  // Opções com retrato: cada botão mostra o rosto (ou a cabeça) já com aquela escolha.
+  const fotos = (titulo, chave, lista, molde, quadro) => {
+    const [c, g] = campo(titulo);
+    g.className = 'fotos';
+    for (const [id, nome] of lista) {
+      const b = el('button', 'foto', null, { 'aria-pressed': String(ch[chave] === id), title: nome });
+      const img = new Image(), cfg = Object.assign({}, molde, { [chave]: id });
+      img.alt = '';
+      porFoto(img, so => fotoChar(cfg, quadro, so));
+      b.append(img, el('span', '', nome));
+      b.onclick = () => mudarChar({ [chave]: id });
+      g.appendChild(b);
+    }
+    corpo.appendChild(c);
+  };
+  const rosto = { pele: ch.pele, cabelo: 'careca', olhos: ch.olhos, corOlhos: ch.corOlhos, camisa: ch.camisa };
   if (abaGuarda === 'aparencia') {
     const topo = el('div', 'linha-titulo');
     const sortear = el('button', 'mini', 'Sortear');
-    sortear.onclick = () => mudarChar(charAleatorio(doSlot('acessorio').filter(i => tem(i.id)).map(i => i.id)));
+    sortear.onclick = () => mudarChar(charAleatorio(id => tem(id)));
     topo.append(el('span', '', 'Escolha rápida'), sortear);
-    const prontos = el('div', 'grade');
+    const prontos = el('div', 'fotos');
     prontos.style.marginTop = '6px';
     PRESETS.forEach((p, i) => {
-      const b = el('button', 'preset', null, { 'aria-label': `Personagem pronto ${i + 1}` });
-      b.style.setProperty('--pele', p.pele);
-      b.style.setProperty('--cab', p.cabelo === 'careca' ? 'transparent' : p.corCabelo);
-      b.style.setProperty('--cam', p.camisa);
-      b.appendChild(el('i'));
-      b.onclick = () => mudarChar(Object.assign({}, p, { acessorio: tem(p.acessorio) ? p.acessorio : 'nenhum' }));
+      const pronto = limparChar(normalizarChar(p), estado.conta.inv);
+      const b = el('button', 'foto', null, { 'aria-label': `Personagem pronto ${i + 1}` });
+      const img = new Image();
+      img.alt = '';
+      porFoto(img, so => fotoChar(pronto, 'cabeca', so));
+      b.appendChild(img);
+      b.onclick = () => mudarChar(pronto);
       prontos.appendChild(b);
     });
     corpo.append(topo, prontos);
-    const cores = (titulo, chave, lista) => {
-      const [c, g] = campo(titulo);
-      lista.forEach((cor, i) => {
-        const b = el('button', 'amostra', null, { 'aria-label': `${titulo} ${i + 1}`, 'aria-pressed': String(ch[chave] === cor) });
-        b.style.background = cor;
-        b.onclick = () => mudarChar({ [chave]: cor });
-        g.appendChild(b);
-      });
-      corpo.appendChild(c);
+
+    // Réguas: corpo (musculoso ← regular → gordo) e altura (alto em cima, baixo embaixo).
+    const [cc, cg] = campo('Corpo e altura');
+    cg.className = 'reguas';
+    const regua = (chave, rotulo) => {
+      const inp = el('input', '', null, { type: 'range', min: '-1', max: '1', step: '0.05', 'aria-label': rotulo });
+      inp.value = String(ch[chave]);
+      // Enquanto arrasta, só a prévia muda; ao soltar, grava.
+      inp.oninput = () => previa.definir(normalizarChar(Object.assign({}, charAtual(), { [chave]: Number(inp.value) })), estado.conta.eq, abaGuarda);
+      inp.onchange = () => mudarChar({ [chave]: Number(inp.value) });
+      return inp;
     };
-    const opcoes = (titulo, chave, lista) => {
-      const [c, g] = campo(titulo);
-      for (const [id, nome] of lista) {
-        const b = el('button', 'opcao', nome, { 'aria-pressed': String(ch[chave] === id) });
-        b.onclick = () => mudarChar({ [chave]: id });
-        g.appendChild(b);
-      }
-      corpo.appendChild(c);
-      return g;
-    };
+    const horizontal = el('div', 'regua'), pontas = el('div', 'pontas');
+    pontas.append(el('span', '', 'Musculoso'), el('span', '', 'Regular'), el('span', '', 'Gordo'));
+    horizontal.append(el('b', '', 'Tipo de corpo'), regua('corpo', 'Tipo de corpo: de musculoso a gordo'), pontas);
+    const vertical = el('div', 'regua vertical');
+    vertical.append(el('span', '', 'Alto'), regua('altura', 'Altura: de baixo a alto'), el('span', '', 'Baixo'));
+    cg.append(horizontal, vertical);
+    corpo.appendChild(cc);
+
     cores('Pele', 'pele', PELES);
-    opcoes('Cabelo', 'cabelo', CABELOS);
+    fotos('Cabelo', 'cabelo', CABELOS, { pele: ch.pele, corCabelo: ch.corCabelo, olhos: ch.olhos, corOlhos: ch.corOlhos, camisa: ch.camisa }, 'cabeca');
     cores('Cor do cabelo', 'corCabelo', CORES_CABELO);
-    opcoes('Olhos', 'olhos', OLHOS);
+  } else if (abaGuarda === 'rosto') {
+    fotos('Olhos', 'olhos', OLHOS, rosto, 'rosto');
     cores('Cor dos olhos', 'corOlhos', CORES_OLHOS);
-    cores('Roupa', 'camisa', CORES_ROUPA);
-    cores('Calça', 'calca', CORES_CALCA);
-    const [c, g] = campo('Rosto');
-    const barba = el('button', 'opcao', 'Barba', { 'aria-pressed': String(ch.barba) });
-    barba.onclick = () => mudarChar({ barba: !ch.barba });
-    g.appendChild(barba);
-    corpo.appendChild(c);
-  } else if (abaGuarda === 'acessorio') gradeItens(corpo, '', 'acessorio');
-  else if (abaGuarda === 'pets') {
+    fotos('Barba, bigode e costeletas', 'barba', BARBAS, Object.assign({}, rosto, { cabelo: ch.cabelo, corCabelo: ch.corCabelo }), 'cabeca');
+    fotos('Maquiagem', 'maquiagem', MAQUIAGENS, rosto, 'rosto');
+    fotos('Sardas e pintas', 'marca', MARCAS, rosto, 'rosto');
+  } else if (abaGuarda === 'roupas') {
+    cores('Cor principal', 'camisa', CORES_ROUPA);
+    cores('Cor secundária', 'calca', CORES_CALCA);
+    gradeItens(corpo, 'Camisetas e blusas', 'top');
+    gradeItens(corpo, 'Calças, bermudas e saias', 'baixo');
+    gradeItens(corpo, 'Trajes completos', 'traje', 'Sem traje');
+  } else if (abaGuarda === 'acessorio') {
+    gradeItens(corpo, 'Cabeça e rosto', 'acessorio');
+    gradeItens(corpo, 'Relógios e pulseiras', 'pulso', 'Nada no pulso');
+    gradeItens(corpo, 'Tatuagens', 'tatuagem', 'Sem tatuagem');
+  } else if (abaGuarda === 'pets') {
+    corpo.appendChild(el('p', 'vazio', 'Na mesa, clique no pet para fazer carinho, correr com ele, jogar o brinquedo ou dar comida.')).style.marginBottom = '10px';
     gradeItens(corpo, 'Companhia', 'pet', 'Sem pet');
     gradeItens(corpo, 'Brinquedos', 'brinquedo', 'Nenhum');
     gradeItens(corpo, 'Comidinhas', 'petisco', 'Nenhuma');
   } else if (abaGuarda === 'diversao') {
-    corpo.appendChild(el('p', 'vazio', 'O que seu personagem usa quando você clica em Diversão, antes de começar e nos intervalos.')).style.marginBottom = '10px';
+    corpo.appendChild(el('p', 'vazio', 'O que seu personagem usa quando você clica em Diversão, antes de começar e nos intervalos: sentado no cantinho de descanso ou, com a bola e os halteres, em pé.')).style.marginBottom = '10px';
     gradeItens(corpo, '', 'diversao');
   } else {
     gradeItens(corpo, 'Plantas', 'planta', 'Sem planta');
     gradeItens(corpo, 'Computadores', 'computador');
   }
   corpo.scrollTop = rolagem;
-  const it = abaGuarda === 'aparencia' ? null : ITEM[itemGuarda];
-  mostrarDetalhe($('#guarda-detalhe'), it && tem(it.id) && !it.desc ? null : it, { aoComprar: () => { if (!(criando && it.slot !== 'acessorio')) usarItem(it); renderGuarda(); } });
+  const it = ITEM[itemGuarda];
+  mostrarDetalhe($('#guarda-detalhe'), it && !(tem(it.id) && !it.desc) ? it : null, { base: manequim(), aoComprar: () => { usarItem(it); renderGuarda(); } });
   previa.definir(ch, estado.conta.eq, abaGuarda);
   if (document.activeElement !== $('#nome')) $('#nome').value = estado.conta.nome;
 }
@@ -1352,7 +1663,6 @@ function abrirGuarda() {
   modalGuarda.dataset.modo = criando ? 'criar' : 'editar';
   $('#guarda-titulo').textContent = criando ? 'Crie seu personagem' : (cenario && cenario.objetos.guarda ? cenario.objetos.guarda.nome : 'Guarda-roupa');
   $('#btn-criar').hidden = !criando;
-  if (criando && !['aparencia', 'acessorio'].includes(abaGuarda)) abaGuarda = 'aparencia';
   itemGuarda = '';
   modalGuarda.hidden = false;
   renderGuarda();
@@ -1364,10 +1674,11 @@ function fecharGuarda() {
   if (estado.at && estado.at.k === 'guarda') { pedido = ''; definirAt(null); }
 }
 // Primeiro login: montar o personagem é obrigatório (mesmo com um pomodoro rodando).
+// O guarda-roupa já aparece inteiro, com tudo o que dá para desbloquear depois.
 function abrirCriacao() {
   if (criando) return;
   criando = true;
-  rascunho = normalizarChar(charAleatorio(['nenhum', 'oculos', 'fones', 'bone', 'gorro', 'chapeu']));
+  rascunho = normalizarChar(charAleatorio(id => tem(id)));
   abaGuarda = 'aparencia';
   abrirGuarda();
 }
@@ -1394,19 +1705,17 @@ let itemGeladeira = '';
 function pegarSnack(id) {
   const it = ITEM[id];
   mutarConta(c => { c.eq.snack = id; });
-  // Bebidas com efeito valem para o próximo pomodoro inteiro.
-  estado.ef = it && it.efeito ? { t: it.efeito, a: false } : null;
   modalGeladeira.hidden = true;
   if (estado.meu >= 0 && id) definirAt({ k: 'geladeira', v: id, t: agora() });
   else definirAt(null);
-  if (it && it.efeito) toast(`${it.nome}: ${EFEITOS[it.efeito].toLowerCase()} no próximo pomodoro.`);
+  if (it) toast(`${it.nome} vai para a mesa: clique ${it.cat === 'bebida' ? 'no copo para beber' : 'nele para comer'}.`);
 }
 function renderGeladeira() {
   if (modalGeladeira.hidden || !estado.conta) return;
   const corpo = $('#geladeira-corpo'), usado = estado.conta.eq.snack;
   const rolagem = corpo.scrollTop;
   corpo.textContent = '';
-  corpo.appendChild(el('p', 'vazio', 'Escolha um lanche: seu personagem pega e leva para a mesa. Só cabe um por vez.')).style.marginBottom = '4px';
+  corpo.appendChild(el('p', 'vazio', 'Escolha um lanche: seu personagem pega e leva para a mesa. Depois, na pausa ou antes de começar, clique nele na mesa para comer ou beber. Só cabe um por vez.')).style.marginBottom = '4px';
   if (usado) {
     const tirar = corpo.appendChild(el('button', 'mini', 'Tirar o lanche da mesa'));
     tirar.style.marginBottom = '10px';
@@ -1470,7 +1779,7 @@ function renderLeitor() {
     if (meuLivro) txt.appendChild(barra);
     const fim = el('span', 'pct');
     if (meuLivro) fim.textContent = pct >= 100 ? 'Lido' : lendo === l.id ? `Lendo · ${pct}%` : pct + '%';
-    else fim.append(el('i', 'moeda'), String(PRECO));
+    else fim.append(el('i', 'moeda'), String(precoDe(l.id)));
     b.append(capa, txt, fim);
     b.onclick = () => { if (meuLivro) lerLivro(lendo === l.id ? '' : l.id); else { livroVisto = l.id; renderLeitor(); } };
     lista.appendChild(b);
@@ -1533,6 +1842,8 @@ $('#btn-conta').onclick = () => {
 addEventListener('pointerdown', e => {
   if (!$('#painel-conta').hidden && !e.target.closest('#painel-conta,#btn-conta')) { $('#painel-conta').hidden = true; $('#btn-conta').setAttribute('aria-expanded', 'false'); }
   if (!menuPasseio.hidden && !e.target.closest('#menu-passeio,#doca')) fecharMenuPasseio();
+  if (!menuPet.hidden && !e.target.closest('#menu-pet,#doca')) fecharMenuPet();
+  if (!menuDiv.hidden && !e.target.closest('#menu-div,#doca')) fecharMenuDiv();
 });
 $('#btn-moedas-teste').onclick = () => mutarConta(c => { c.bonus += 100; });
 
@@ -1670,25 +1981,42 @@ function alvoEm(e) {
   raio.setFromCamera(ponteiro, camera);
   // Já sentado, as cadeiras deixam de ser alvo (troca-se de lugar pela barra de baixo):
   // assim elas não ficam na frente dos objetos do cenário.
-  const alvos = estado.meu >= 0 ? (cenario ? cenario.alvos : []) : mesa.alvos.concat(cenario ? cenario.alvos : []);
-  for (const hit of raio.intersectObjects(alvos, false)) {
-    if (!aparece(hit.object)) continue;
-    const u = hit.object.userData;
-    return u.objeto ? { objeto: u.objeto } : { assento: u.assento };
+  const sentado = estado.meu >= 0, b = meuBoneco();
+  const alvos = (sentado ? [] : mesa.alvos).concat(cenario ? cenario.alvos : []);
+  if (sentado && b) {
+    if (b.alvoPet) alvos.push(b.alvoPet);
+    if (b.alvoSnack) alvos.push(b.alvoSnack);
   }
-  return null;
+  if (sentado && atracaoAtiva()) alvos.push(atracao.alvo);
+  const hits = raio.intersectObjects(alvos, false).filter(h => aparece(h.object));
+  // O pet e o lanche são pequenos e podem estar dentro da área de outro objeto: têm prioridade.
+  const hit = hits.find(h => h.object.userData.pet !== undefined || h.object.userData.snack) || hits[0];
+  if (!hit) return null;
+  const u = hit.object.userData;
+  if (u.pet !== undefined) return { pet: true };
+  if (u.snack) return { snack: true };
+  if (u.atracao) return { atracao: true };
+  return u.objeto ? { objeto: u.objeto } : { assento: u.assento };
+}
+function dicaDe(a) {
+  if (!a || estado.meu < 0 || !estado.conta) return '';
+  const eq = estado.conta.eq;
+  if (a.pet) return ITEM[eq.pet] ? 'Brincar com ' + ITEM[eq.pet].nome.toLowerCase() : '';
+  if (a.snack) return ITEM[eq.snack] ? (ITEM[eq.snack].cat === 'bebida' ? 'Beber: ' : 'Comer: ') + ITEM[eq.snack].nome.toLowerCase() : '';
+  if (a.atracao) return atracaoAtiva() ? ATRACOES[atracao.id].nome : '';
+  return a.objeto && cenario.objetos[a.objeto] ? cenario.objetos[a.objeto].nome : '';
 }
 canvas.addEventListener('pointermove', e => {
   if (e.pointerType !== 'mouse') return;
   const a = estado.usuario && estado.conta ? alvoEm(e) : null;
   sobre = a && a.assento !== undefined ? a.assento : -1;
-  const obj = a && a.objeto && estado.meu >= 0 ? cenario.objetos[a.objeto] : null;
-  dicaObjeto.hidden = !obj;
-  if (obj) {
-    dicaObjeto.textContent = obj.nome + (podeBrincar() ? '' : ' · no intervalo');
+  const txt = dicaDe(a);
+  dicaObjeto.hidden = !txt;
+  if (txt) {
+    dicaObjeto.textContent = txt + (podeBrincar() ? '' : ' · no intervalo');
     dicaObjeto.style.transform = `translate(${e.clientX + 14}px,${e.clientY + 18}px)`;
   }
-  canvas.style.cursor = (sobre >= 0 && mesa.assentos[sobre].livre) || obj ? 'pointer' : 'grab';
+  canvas.style.cursor = (sobre >= 0 && mesa.assentos[sobre].livre) || txt ? 'pointer' : 'grab';
 });
 canvas.addEventListener('pointerleave', () => { sobre = -1; dicaObjeto.hidden = true; });
 canvas.addEventListener('pointerdown', e => { toque = { x: e.clientX, y: e.clientY }; });
@@ -1699,6 +2027,9 @@ canvas.addEventListener('pointerup', e => {
   if (moveu > 6 || !estado.usuario) return;
   const a = alvoEm(e);
   if (!a) return;
+  if (a.pet) { if (permitido()) abrirMenuPet(); return; }
+  if (a.snack) return void comerSnack();
+  if (a.atracao) return void usarAtracao();
   if (a.objeto) return void usarObjeto(a.objeto);
   const o = vivo(estado.sala.seats[a.assento], agora());
   if (!o) sentar(a.assento);
@@ -1766,7 +2097,7 @@ document.addEventListener('visibilitychange', () => {
 
 // ───────────────────────── Laços ─────────────────────────
 
-const relogio = new THREE.Clock(), ativos = new Set();
+const relogio = new THREE.Clock(), ativos = new Set(), participantes = [];
 let tCena = 0;
 // Avança a cena (câmera, cenário, personagens) em dt segundos.
 function simular(dt) {
@@ -1780,7 +2111,14 @@ function simular(dt) {
   if (cenario) cenario.atualizar(t, dt, camera, { ativos, marcas: pronto && estado.meu >= 0 && podeBrincar() });
   mesa.atualizar(t, dt, camera, { fase: pausadoAtual ? 'espera' : faseAtual, marcadores: pronto && estado.meu < 0, sobre });
   for (const o of bonecos) if (o) o.b.atualizar(t, dt);
+  if (atracao) {
+    participantes.length = 0;
+    for (let i = 0; i < 4; i++) if (bonecos[i] && bonecos[i].b.onde === 'atracao') participantes.push(i);
+    atracao.atualizar(t, dt, { participantes });
+    if (atracao.acabou) { atracao.descartar(); atracao = null; }
+  }
   emotes.atualizar(dt);
+  musica.atualizar(volumesMusica());
 }
 function animar() {
   requestAnimationFrame(animar);
@@ -1812,7 +2150,7 @@ async function iniciar() {
   if (new URLSearchParams(location.search).has('local')) {
     estado.backend = criarBackendLocal();
     // Para testar pelo console no modo local.
-    window.pomodoro = { estado, bonecos, pend, mutar, mutarConta, acoes, tique, calcular, agora, camera, controles, cenario: () => cenario, cena, mesa, renderer, usar: usarObjeto, avancar: s => { for (let i = 0; i < s * 20; i++) simular(0.05); } };
+    window.pomodoro = { estado, bonecos, pend, mutar, mutarConta, acoes, tique, calcular, agora, camera, controles, cenario: () => cenario, atracao: () => atracao, etapas, cena, mesa, renderer, usar: usarObjeto, usarDiversao, mudarEq, mudarChar, ITEM, ITENS, musica, volumesMusica, usarAtracao, brincarPet, abrirMenuPet, comerSnack, avancar: s => { for (let i = 0; i < s * 20; i++) simular(0.05); } };
   } else {
     try {
       estado.backend = await criarBackendFirebase();

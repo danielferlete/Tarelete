@@ -43,32 +43,38 @@ a.pill:hover{background:#fff}
 .mini{border:1px solid var(--borda);background:rgba(255,255,255,.7);border-radius:999px;padding:5px 11px;font-size:12px;font-weight:800;white-space:nowrap}
 .mini:hover:not(:disabled){background:#fff}
 
-/* Timer */
-#painel-timer{position:fixed;top:12px;left:50%;transform:translateX(-50%);width:min(340px,calc(100vw - 24px));padding:14px 16px 12px;border-radius:22px;text-align:center;z-index:11}
+/* Coluna da esquerda: timer em caixa vertical e, abaixo, as tarefas */
+#lado-esquerdo{position:fixed;left:12px;top:64px;width:236px;display:flex;flex-direction:column;gap:8px;z-index:11;max-height:calc(100dvh - 76px);pointer-events:none}
+#lado-esquerdo>*{pointer-events:auto}
+#painel-timer{padding:12px 12px 10px;border-radius:20px;text-align:center;flex:none}
 #painel-timer[data-fase=pausa]{--destaque:var(--folha)}
-#fase{font-size:12px;font-weight:900;letter-spacing:.1em;text-transform:uppercase;color:var(--destaque)}
-#tempo{display:flex;justify-content:center;font-size:60px;font-weight:900;line-height:1;margin:4px 0 8px}
+#fase{font-size:11.5px;font-weight:900;letter-spacing:.1em;text-transform:uppercase;color:var(--destaque)}
+#tempo{display:flex;justify-content:center;font-size:48px;font-weight:900;line-height:1;margin:3px 0 7px}
 #tempo span{display:inline-block;width:.62em;text-align:center}
 #tempo span.sep{width:.3em}
-#pontos{display:flex;justify-content:center;flex-wrap:wrap;gap:6px;min-height:12px;margin-bottom:12px}
-.ponto{width:11px;height:11px;border-radius:50%;border:2px solid var(--tomate);background:transparent}
+#pontos{display:flex;justify-content:center;flex-wrap:wrap;gap:5px;min-height:11px;margin-bottom:10px}
+.ponto{position:relative;width:10px;height:10px;border-radius:50%;border:2px solid var(--tomate);background:transparent}
 .ponto.feito{background:var(--tomate)}
+.ponto.longa{margin-right:8px}
+.ponto.longa::after{content:"";position:absolute;right:-10px;top:1px;width:4px;height:4px;border-radius:50%;background:var(--folha)}
 .ponto.atual{animation:pulso 1.4s ease-in-out infinite}
 @keyframes pulso{50%{background:rgba(229,83,61,.45);transform:scale(1.25)}}
-.acoes{display:flex;gap:8px;justify-content:center}
+.acoes{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.acoes .principal{grid-column:1/-1}
 .botao{border:1px solid var(--borda);background:rgba(255,255,255,.7);border-radius:13px;padding:9px 14px;font-weight:800;font-size:14px}
 .botao:hover:not(:disabled){background:#fff}
 .botao.principal{flex:1;border-color:transparent;background:var(--destaque);color:#fff;font-size:15px}
 .botao.principal:hover:not(:disabled){background:var(--destaque);filter:brightness(1.07)}
-.config{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:12px;padding-top:12px;border-top:1px solid var(--borda)}
-.passo label{display:block;font-size:10.5px;font-weight:900;letter-spacing:.08em;text-transform:uppercase;color:var(--suave);margin-bottom:4px}
-.passo .linha{display:flex;align-items:center;background:rgba(255,255,255,.75);border:1px solid var(--borda);border-radius:11px;overflow:hidden}
-.passo button{border:0;background:transparent;width:28px;height:32px;font-weight:900;font-size:16px;flex:none}
+.config{display:flex;flex-direction:column;gap:5px;margin-top:10px;padding-top:10px;border-top:1px solid var(--borda)}
+.passo{display:flex;align-items:center;justify-content:space-between;gap:6px}
+.passo label{font-size:10px;font-weight:900;letter-spacing:.06em;text-transform:uppercase;color:var(--suave);text-align:left;line-height:1.15}
+.passo .linha{display:flex;align-items:center;width:98px;flex:none;background:rgba(255,255,255,.75);border:1px solid var(--borda);border-radius:11px;overflow:hidden}
+.passo button{border:0;background:transparent;width:26px;height:28px;font-weight:900;font-size:15px;flex:none}
 .passo button:hover:not(:disabled){background:rgba(0,0,0,.06)}
-.passo input{width:100%;min-width:0;border:0;background:transparent;text-align:center;font-weight:800;font-size:15px;padding:0;-moz-appearance:textfield}
+.passo input{width:100%;min-width:0;border:0;background:transparent;text-align:center;font-weight:800;font-size:14px;padding:0;-moz-appearance:textfield}
 .passo input::-webkit-outer-spin-button,.passo input::-webkit-inner-spin-button{-webkit-appearance:none;margin:0}
 .passo input:disabled{opacity:.6}
-.rodape-timer{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:10px;font-size:12px;color:var(--suave)}
+.rodape-timer{display:flex;flex-direction:column;align-items:center;gap:1px;margin-top:8px;font-size:12px;color:var(--suave)}
 .liga{border:0;background:transparent;font-size:12px;font-weight:800;color:var(--suave);padding:3px 6px;border-radius:8px}
 .liga:hover{background:rgba(0,0,0,.06)}
 .liga[aria-pressed=true]{color:var(--tinta)}
@@ -141,7 +147,7 @@ a.pill:hover{background:#fff}
 .vazio{margin:0;font-size:12.5px;color:var(--suave);line-height:1.45}
 .entrada{display:flex;gap:6px}
 .entrada input{flex:1;min-width:0;border:1px solid var(--borda);border-radius:11px;background:rgba(255,255,255,.75);padding:7px 10px;font-weight:700;font-size:13px}
-#painel-tarefas{left:12px;top:64px;max-height:calc(100dvh - 210px)}
+#painel-tarefas{position:static;width:auto;min-height:0}
 #tarefas-lista{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:2px;overflow-y:auto;min-height:0}
 #tarefas-lista li{display:flex;align-items:flex-start;gap:4px;border-radius:10px;padding:2px 2px 2px 6px}
 #tarefas-lista li:hover{background:rgba(255,255,255,.6)}
@@ -182,10 +188,18 @@ button.pill:hover{background:#fff}
 .acao:hover:not(:disabled){background:#fff}
 .acao[aria-pressed=true]{background:var(--tinta);color:#fff}
 .acao.voltar{background:var(--tomate);color:#fff}
-#menu-passeio{position:fixed;left:50%;bottom:118px;transform:translateX(-50%);display:flex;flex-direction:column;gap:2px;padding:8px;border-radius:18px;z-index:30;width:min(280px,calc(100vw - 24px));max-height:50dvh;overflow-y:auto}
-#menu-passeio button{border:0;background:transparent;border-radius:11px;padding:9px 12px;font-size:13.5px;font-weight:800;text-align:left}
-#menu-passeio button:hover{background:#fff}
-#menu-passeio button[aria-pressed=true]{background:var(--tinta);color:#fff}
+.menu{position:fixed;left:50%;bottom:118px;transform:translateX(-50%);display:flex;flex-direction:column;gap:2px;padding:8px;border-radius:18px;z-index:30;width:min(300px,calc(100vw - 24px));max-height:56dvh;overflow-y:auto}
+.menu button{border:0;background:transparent;border-radius:11px;padding:9px 12px;font-size:13.5px;font-weight:800;text-align:left}
+.menu button:hover{background:#fff}
+.menu button[aria-pressed=true]{background:var(--tinta);color:#fff}
+.menu button.destaque{background:#fff1c7;color:#7a5200}
+.menu button.destaque[aria-pressed=true]{background:var(--tinta);color:#fff}
+.menu-titulo{padding:4px 12px 6px;font-size:14px;font-weight:900}
+.menu-rotulo{padding:8px 12px 2px;font-size:10.5px;font-weight:900;letter-spacing:.08em;text-transform:uppercase;color:var(--suave)}
+.menu-chips{display:flex;flex-wrap:wrap;gap:5px;padding:2px 10px 4px}
+.menu .menu-chips button{border:1px solid var(--borda);background:rgba(255,255,255,.7);border-radius:999px;padding:4px 10px;font-size:12px}
+.menu .menu-chips button[aria-pressed=true]{background:var(--tinta);border-color:var(--tinta);color:#fff}
+.menu button.menu-link{font-size:12px;color:var(--suave);text-decoration:underline}
 #dica{bottom:122px}
 #toast{bottom:170px}
 #dica-objeto{position:fixed;left:0;top:0;padding:5px 11px;border-radius:999px;background:rgba(28,24,22,.86);color:#fff;font-size:12.5px;font-weight:800;white-space:nowrap;pointer-events:none;z-index:8;will-change:transform}
@@ -193,7 +207,7 @@ button.pill:hover{background:#fff}
 .balao::after{content:"";position:absolute;left:50%;bottom:-6px;width:12px;height:12px;background:#fff;transform:translateX(-50%) rotate(45deg);border-radius:2px}
 
 /* Janelas: guarda-roupa, geladeira e leitor */
-.janela{width:min(860px,100%);max-height:calc(100dvh - 32px);border-radius:24px;display:flex;flex-direction:column;overflow:hidden;background:rgba(255,250,243,.96)}
+.janela{width:min(940px,100%);max-height:calc(100dvh - 32px);border-radius:24px;display:flex;flex-direction:column;overflow:hidden;background:rgba(255,250,243,.96)}
 .janela.estreita{width:min(560px,100%)}
 .janela-topo{display:flex;align-items:center;gap:12px;padding:14px 14px 10px 20px}
 .janela-topo h2{margin:0;font-size:19px;font-weight:900;flex:1;min-width:0}
@@ -218,7 +232,28 @@ button.pill:hover{background:#fff}
 .item .vago{width:72px;height:72px;display:grid;place-items:center;font-size:26px;color:var(--suave)}
 .item small{display:flex;align-items:center;gap:4px;font-size:11.5px;font-weight:900;color:var(--suave)}
 .item small .moeda{width:11px;height:11px}
-.item[data-estado=bloqueado] img,.detalhe[data-estado=bloqueado] img{filter:brightness(0);opacity:.5}
+.item[data-estado=bloqueado] img,.detalhe[data-estado=bloqueado] img{opacity:.62;filter:saturate(.5)}
+.item[data-estado=bloqueado]::before{content:"";position:absolute;top:9px;left:8px;width:11px;height:8px;border-radius:2px;background:var(--suave)}
+.item[data-estado=bloqueado]::after{content:"";position:absolute;top:4px;left:10px;width:7px;height:7px;border:2px solid var(--suave);border-bottom:0;border-radius:4px 4px 0 0}
+.item small[data-r="2"],.rar[data-r="2"]{color:#2f6fb5}
+.item small[data-r="3"],.rar[data-r="3"]{color:#7b4bc4}
+.item small[data-r="4"],.rar[data-r="4"]{color:#b96a12}
+.rar{display:inline-block;margin-top:4px;margin-right:6px;padding:2px 8px;border-radius:999px;background:rgba(0,0,0,.06);color:var(--suave);font-size:11.5px;font-weight:900}
+.fotos{display:grid;grid-template-columns:repeat(auto-fill,minmax(74px,1fr));gap:6px}
+.foto{display:flex;flex-direction:column;align-items:center;gap:1px;min-width:0;padding:3px 2px 5px;border-radius:14px;border:2px solid transparent;background:rgba(255,255,255,.78);box-shadow:0 0 0 1px var(--borda);font-size:10.5px;font-weight:800;line-height:1.15;text-align:center}
+.foto:hover{background:#fff}
+.foto img{width:62px;height:62px;object-fit:contain;pointer-events:none}
+.foto[aria-pressed=true]{border-color:var(--tinta);background:#fff}
+.reguas{display:grid;grid-template-columns:1fr auto;gap:20px;align-items:center;padding:10px 14px;border-radius:16px;background:rgba(255,255,255,.7);box-shadow:0 0 0 1px var(--borda)}
+.regua{display:flex;flex-direction:column;gap:4px;min-width:0}
+.regua b{font-size:12px;font-weight:900}
+.regua input{width:100%;margin:0;accent-color:var(--tomate)}
+.regua .pontas{display:flex;justify-content:space-between;font-size:11px;font-weight:800;color:var(--suave)}
+.regua.vertical{align-items:center;font-size:11px;font-weight:800;color:var(--suave)}
+.regua.vertical input{writing-mode:vertical-lr;direction:rtl;width:22px;height:92px}
+#aviso-notif .cartao{width:min(470px,100%);text-align:left}
+.passos{margin:0 0 18px;padding-left:20px;font-size:14px;line-height:1.5}
+.passos li{margin-bottom:6px}
 .item[data-estado=equipado]{border-color:var(--folha);background:#fff}
 .item[data-estado=equipado]::after{content:"✓";position:absolute;top:5px;right:6px;width:18px;height:18px;border-radius:50%;background:var(--folha);color:#fff;font-size:11px;line-height:18px}
 .item[aria-current=true]{border-color:var(--tinta)}
@@ -249,8 +284,19 @@ button.pill:hover{background:#fff}
 #aviso-regras pre{white-space:pre-wrap}
 
 @media (max-width:1140px){
-  #painel-timer{top:62px}
-  #painel-tarefas{top:auto;left:12px;bottom:120px;width:min(300px,calc(100vw - 24px));max-height:calc(100dvh - 330px)}
+  #lado-esquerdo{display:contents}
+  #painel-timer{position:fixed;top:60px;left:50%;transform:translateX(-50%);width:min(430px,calc(100vw - 24px));padding:8px 12px;z-index:11;display:grid;grid-template-columns:auto 1fr;grid-template-areas:"fase pontos" "tempo acoes" "config config" "rodape rodape";gap:3px 12px;align-items:center;text-align:left}
+  #fase{grid-area:fase}
+  #pontos{grid-area:pontos;justify-content:flex-end;margin:0}
+  #tempo{grid-area:tempo;font-size:38px;margin:0;justify-content:flex-start}
+  .acoes{grid-area:acoes;display:flex;gap:6px}
+  .acoes .botao{padding:8px 10px;font-size:13px}
+  .config{grid-area:config;display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:6px;padding-top:8px}
+  .passo{display:block}
+  .passo label{display:block;margin-bottom:3px}
+  .passo .linha{width:auto}
+  .rodape-timer{grid-area:rodape;flex-direction:row;justify-content:space-between;margin-top:2px}
+  #painel-tarefas{position:fixed;top:auto;left:12px;bottom:120px;width:min(300px,calc(100vw - 24px));max-height:calc(100dvh - 330px)}
   #lado-direito{display:contents}
   #cenarios{position:fixed;left:50%;bottom:120px;transform:translateX(-50%);display:flex;gap:6px;z-index:9}
   #painel-chat{position:fixed;right:12px;bottom:120px;width:min(300px,calc(100vw - 24px));max-height:calc(100dvh - 330px);z-index:9}
@@ -262,7 +308,7 @@ button.pill:hover{background:#fff}
   #chat-lista{max-height:30dvh}
   #dica{bottom:172px}
   #toast{bottom:220px}
-  #menu-passeio{bottom:172px}
+  .menu{bottom:172px}
   .guarda{grid-template-columns:1fr;overflow-y:auto;padding:0 14px 14px}
   .guarda-previa{display:grid;grid-template-columns:130px 1fr;align-items:end}
   #previa{height:190px}
@@ -279,7 +325,9 @@ button.pill:hover{background:#fff}
   #sala-nome{max-width:64px}
   .assento{padding:7px 9px 7px 7px;font-size:12px}
   .assento b{max-width:64px}
-  #tempo{font-size:52px}
+  #tempo{font-size:34px}
+  .acoes .botao{padding:8px 8px;font-size:12.5px}
+  .config{grid-template-columns:repeat(2,1fr)}
   .acao{padding:8px 10px;font-size:12.5px}
   .painel[data-aberto=false] .cabecalho .seta{display:none}
   .itens{grid-template-columns:repeat(auto-fill,minmax(84px,1fr))}
@@ -324,6 +372,7 @@ button.pill:hover{background:#fff}
   </div>
 </div>
 
+<div id="lado-esquerdo">
 <section class="vidro" id="painel-timer" data-fase="ocioso" data-status="idle" data-config="aberto" aria-label="Timer">
   <div id="fase" aria-live="polite">Pronto para começar</div>
   <div id="tempo" role="timer" aria-label="Tempo restante"></div>
@@ -343,8 +392,16 @@ button.pill:hover{background:#fff}
       <div class="linha"><button type="button" data-d="-1" aria-label="Menos minutos de foco">−</button><input id="cfg-foco" type="number" inputmode="numeric" min="1" max="120" value="25"/><button type="button" data-d="1" aria-label="Mais minutos de foco">+</button></div>
     </div>
     <div class="passo" data-campo="pausa" data-min="1" data-max="60" data-salto="1">
-      <label for="cfg-pausa">Pausa (min)</label>
+      <label for="cfg-pausa">Pausa curta (min)</label>
       <div class="linha"><button type="button" data-d="-1" aria-label="Menos minutos de pausa">−</button><input id="cfg-pausa" type="number" inputmode="numeric" min="1" max="60" value="5"/><button type="button" data-d="1" aria-label="Mais minutos de pausa">+</button></div>
+    </div>
+    <div class="passo" data-campo="longa" data-min="1" data-max="90" data-salto="5">
+      <label for="cfg-longa">Pausa longa (min)</label>
+      <div class="linha"><button type="button" data-d="-1" aria-label="Menos minutos de pausa longa">−</button><input id="cfg-longa" type="number" inputmode="numeric" min="1" max="90" value="15"/><button type="button" data-d="1" aria-label="Mais minutos de pausa longa">+</button></div>
+    </div>
+    <div class="passo" data-campo="cada" data-min="1" data-max="12" data-salto="1" title="A pausa longa (com atração no cenário) vem depois de quantos pomodoros">
+      <label for="cfg-cada">Longa a cada (pomodoros)</label>
+      <div class="linha"><button type="button" data-d="-1" aria-label="Pausa longa depois de menos pomodoros">−</button><input id="cfg-cada" type="number" inputmode="numeric" min="1" max="12" value="4"/><button type="button" data-d="1" aria-label="Pausa longa depois de mais pomodoros">+</button></div>
     </div>
   </div>
   <div class="rodape-timer">
@@ -368,6 +425,7 @@ button.pill:hover{background:#fff}
     <button class="link" id="tarefas-limpar" type="button" hidden>Limpar concluídas</button>
   </div>
 </aside>
+</div>
 
 <div id="lado-direito">
   <nav id="cenarios" aria-label="Cenário"></nav>
@@ -389,11 +447,14 @@ button.pill:hover{background:#fff}
   <button class="acao" data-acao="guarda" type="button">Guarda-roupa</button>
   <button class="acao" data-acao="geladeira" type="button">Geladeira</button>
   <button class="acao" data-acao="ler" type="button" aria-pressed="false">Ler</button>
-  <button class="acao" data-acao="div" type="button" aria-pressed="false">Diversão</button>
+  <button class="acao" data-acao="div" type="button" aria-pressed="false" aria-haspopup="true" aria-expanded="false">Diversão</button>
+  <button class="acao" data-acao="pet" type="button" aria-pressed="false" aria-haspopup="true" aria-expanded="false" hidden>Pet</button>
   <button class="acao" data-acao="passear" type="button" aria-haspopup="true" aria-expanded="false">Passear</button>
   <button class="acao voltar" data-acao="voltar" type="button" hidden>Voltar à mesa</button>
 </nav>
-<div class="vidro" id="menu-passeio" hidden></div>
+<div class="vidro menu" id="menu-passeio" hidden></div>
+<div class="vidro menu" id="menu-pet" hidden></div>
+<div class="vidro menu" id="menu-div" hidden></div>
 <div class="vidro" id="assentos" aria-label="Assentos da mesa"></div>
 <div id="toast" role="status"></div>
 
@@ -456,6 +517,22 @@ button.pill:hover{background:#fff}
   </div>
 </div>
 
+<div class="fundo-modal" id="aviso-notif" hidden>
+  <div class="cartao vidro">
+    <h1>Permita os avisos no navegador</h1>
+    <p id="notif-estado"></p>
+    <ol class="passos">
+      <li>Clique no ícone à esquerda do endereço do site (um cadeado ou dois controles deslizantes).</li>
+      <li>Em <b>Notificações</b>, escolha <b>Permitir</b> — ou clique em “Redefinir permissão”.</li>
+      <li>Volte aqui e clique em <b>Tentar de novo</b>. Se o navegador perguntar, escolha “Permitir”.</li>
+    </ol>
+    <div class="linha-botoes">
+      <button class="botao" id="btn-notif-fechar" type="button">Agora não</button>
+      <button class="botao principal" id="btn-notif-tentar" type="button">Tentar de novo</button>
+    </div>
+  </div>
+</div>
+
 <div class="fundo-modal" id="aviso-regras" hidden>
   <div class="cartao vidro">
     <h1>O Firestore recusou o acesso</h1>
@@ -471,6 +548,6 @@ button.pill:hover{background:#fff}
   </div>
 </div>
 
-<script type="module" src="pomodoro/app.js?v=2"></script>
+<script type="module" src="pomodoro/app.js?v=3"></script>
 </body>
 </html>

@@ -1,12 +1,12 @@
 // Catálogo do pomodoro: itens (grátis e desbloqueáveis), livros e regras da economia.
 // Só dados: nada aqui depende do three.js.
 
-export const PRECO = 100;            // todo item desbloqueável custa isso
-export const MS_POR_MOEDA = 60000;   // 1 moeda por minuto de foco (3h20 = 200 moedas)
+export const MS_POR_MOEDA = 60000;   // 1 moeda por minuto de foco
 export const MS_LIVRO = 40 * 60000;  // tempo de pausa para terminar um livro
 
 // slot: cada personagem usa 1 item de cada slot por vez.
-// gratis: já vem liberado. cat: prateleira da geladeira. efeito: dura o pomodoro seguinte.
+// gratis: já vem liberado. preco: de 150 a 500 moedas, conforme a raridade.
+// cat: prateleira da geladeira. efeito: vale no pomodoro seguinte a beber.
 export const ITENS = [
   // Acessórios e chapéus
   { id: 'nenhum', slot: 'acessorio', nome: 'Nenhum', gratis: true, desc: 'Cabeça livre.' },
@@ -15,60 +15,164 @@ export const ITENS = [
   { id: 'bone', slot: 'acessorio', nome: 'Boné', gratis: true, desc: 'Aba para a frente, foco para a frente.' },
   { id: 'gorro', slot: 'acessorio', nome: 'Gorro', gratis: true, desc: 'Ideias quentinhas.' },
   { id: 'chapeu', slot: 'acessorio', nome: 'Chapéu de palha', gratis: true, desc: 'Sombra portátil.' },
-  { id: 'escuros', slot: 'acessorio', nome: 'Óculos escuros', desc: 'Ninguém vê para onde você está olhando. Nem você.' },
-  { id: 'flores', slot: 'acessorio', nome: 'Coroa de flores', desc: 'Primavera o ano inteiro na sua cabeça.' },
-  { id: 'gatinho', slot: 'acessorio', nome: 'Orelhas de gato', desc: 'Tiara com orelhinhas. Miar é opcional.' },
-  { id: 'coroa', slot: 'acessorio', nome: 'Coroa', desc: 'Para quem reina sobre a própria agenda.' },
-  { id: 'mago', slot: 'acessorio', nome: 'Chapéu de mago', desc: 'Faz prazos desaparecerem. Às vezes.' },
-  { id: 'astronauta', slot: 'acessorio', nome: 'Capacete espacial', desc: 'Isolamento acústico de outro mundo.' },
+  { id: 'escuros', slot: 'acessorio', nome: 'Óculos escuros', preco: 200, desc: 'Ninguém vê para onde você está olhando. Nem você.' },
+  { id: 'flores', slot: 'acessorio', nome: 'Coroa de flores', preco: 220, desc: 'Primavera o ano inteiro na sua cabeça.' },
+  { id: 'gatinho', slot: 'acessorio', nome: 'Orelhas de gato', preco: 260, desc: 'Tiara com orelhinhas. Miar é opcional.' },
+  { id: 'mago', slot: 'acessorio', nome: 'Chapéu de mago', preco: 380, desc: 'Faz prazos desaparecerem. Às vezes.' },
+  { id: 'coroa', slot: 'acessorio', nome: 'Coroa', preco: 450, desc: 'Para quem reina sobre a própria agenda.' },
+  { id: 'astronauta', slot: 'acessorio', nome: 'Capacete espacial', preco: 500, desc: 'Isolamento acústico de outro mundo.' },
+
+  // Relógios e pulseiras
+  { id: 'pul_relogio', slot: 'pulso', nome: 'Relógio simples', gratis: true, desc: 'Marca as horas. E os minutos de foco.' },
+  { id: 'pul_digital', slot: 'pulso', nome: 'Relógio digital', gratis: true, desc: 'Com cronômetro, luz e alarme que ninguém sabe desligar.' },
+  { id: 'pul_micanga', slot: 'pulso', nome: 'Pulseira de miçangas', gratis: true, desc: 'Feita à mão, conta por conta.' },
+  { id: 'pul_couro', slot: 'pulso', nome: 'Pulseira de couro', gratis: true, desc: 'Discreta e resistente.' },
+  { id: 'pul_amizade', slot: 'pulso', nome: 'Pulseiras da amizade', gratis: true, desc: 'Três fios trançados por quem senta com você.' },
+  { id: 'pul_smart', slot: 'pulso', nome: 'Relógio inteligente', preco: 150, desc: 'Avisa que você está há muito tempo sentado.' },
+  { id: 'pul_ouro', slot: 'pulso', nome: 'Pulseira dourada', preco: 150, desc: 'Brilha quando você digita.' },
+  { id: 'pul_esportivo', slot: 'pulso', nome: 'Relógio esportivo', preco: 160, desc: 'À prova d\'água, de queda e de reunião longa.' },
+  { id: 'pul_perolas', slot: 'pulso', nome: 'Pulseira de pérolas', preco: 170, desc: 'Um clássico que nunca atrasa.' },
+  { id: 'pul_chique', slot: 'pulso', nome: 'Relógio chique', preco: 480, desc: 'Ouro, mostrador azul e pontualidade suíça.' },
+
+  // Tatuagens (no antebraço; mangas compridas escondem)
+  { id: 'tat_estrela', slot: 'tatuagem', nome: 'Estrela', preco: 150, desc: 'Uma estrela no braço para lembrar que você brilha.' },
+  { id: 'tat_raio', slot: 'tatuagem', nome: 'Raio', preco: 160, desc: 'Energia pura, mesmo antes do café.' },
+  { id: 'tat_coracao', slot: 'tatuagem', nome: 'Coração', preco: 180, desc: 'Clássica. Só falta a faixa escrito "mãe".' },
+  { id: 'tat_tomate', slot: 'tatuagem', nome: 'Tomatinho', preco: 200, desc: 'Para quem leva o pomodoro para a vida.' },
+  { id: 'tat_ancora', slot: 'tatuagem', nome: 'Âncora', preco: 220, desc: 'Firmeza nos mares revoltos do prazo.' },
+  { id: 'tat_lua', slot: 'tatuagem', nome: 'Lua e estrelas', preco: 240, desc: 'Para quem rende mais de madrugada.' },
+  { id: 'tat_tribal', slot: 'tatuagem', nome: 'Bracelete tribal', preco: 280, desc: 'Dá a volta no braço. Nos dois.' },
+  { id: 'tat_rosa', slot: 'tatuagem', nome: 'Rosa', preco: 300, desc: 'Delicada, com um espinho só.' },
+
+  // Camisetas
+  { id: 'top_lisa', slot: 'top', nome: 'Camiseta lisa', gratis: true, desc: 'Combina com tudo.' },
+  { id: 'top_listrada', slot: 'top', nome: 'Camiseta listrada', gratis: true, desc: 'Listras de marinheiro de escritório.' },
+  { id: 'top_bolinhas', slot: 'top', nome: 'Camiseta de bolinhas', gratis: true, desc: 'Poá, para os íntimos.' },
+  { id: 'top_coracao', slot: 'top', nome: 'Camiseta de coração', gratis: true, desc: 'Amor pelo que se faz, estampado.' },
+  { id: 'top_regata', slot: 'top', nome: 'Regata', gratis: true, desc: 'Para os dias quentes e os braços livres.' },
+  { id: 'top_polo', slot: 'top', nome: 'Polo', gratis: true, desc: 'Casual de sexta-feira, todos os dias.' },
+  { id: 'top_longa', slot: 'top', nome: 'Manga longa', gratis: true, desc: 'Contra o ar-condicionado da firma.' },
+  { id: 'top_raglan', slot: 'top', nome: 'Raglan', gratis: true, desc: 'Mangas de outra cor, estilo beisebol.' },
+  { id: 'top_xadrez', slot: 'top', nome: 'Camisa xadrez', gratis: true, desc: 'Festa junina ou startup: você decide.' },
+  { id: 'top_moletom', slot: 'top', nome: 'Moletom com capuz', gratis: true, desc: 'O uniforme oficial do foco.' },
+  { id: 'top_estrela', slot: 'top', nome: 'Camiseta da estrela', preco: 150, desc: 'Para quem é destaque do mês.' },
+  { id: 'top_arcoiris', slot: 'top', nome: 'Camiseta arco-íris', preco: 180, desc: 'Depois do prazo, vem o arco-íris.' },
+  { id: 'top_tomate', slot: 'top', nome: 'Camiseta do tomate', preco: 200, desc: 'A mascote oficial da mesa.' },
+  { id: 'top_sueter', slot: 'top', nome: 'Suéter de tricô', preco: 200, desc: 'Feito por uma avó muito dedicada.' },
+  { id: 'top_tiedye', slot: 'top', nome: 'Tie-dye', preco: 220, desc: 'Paz, amor e produtividade.' },
+  { id: 'top_havaiana', slot: 'top', nome: 'Camisa florida', preco: 240, desc: 'Férias em forma de camisa.' },
+  { id: 'top_time', slot: 'top', nome: 'Camisa de time', preco: 250, desc: 'Camisa 10 do Foco Futebol Clube.' },
+  { id: 'top_caveira', slot: 'top', nome: 'Camiseta de caveira', preco: 260, desc: 'Da turnê "Prazo Final".' },
+  { id: 'top_paleto', slot: 'top', nome: 'Paletó com gravata', preco: 320, desc: 'Reunião importante da cintura para cima.' },
+  { id: 'top_couro', slot: 'top', nome: 'Jaqueta de couro', preco: 350, desc: 'Rebelde, mas entrega no prazo.' },
+
+  // Calças, bermudas e saias
+  { id: 'bx_calca', slot: 'baixo', nome: 'Calça reta', gratis: true, desc: 'A de sempre.' },
+  { id: 'bx_jeans', slot: 'baixo', nome: 'Jeans com barra', gratis: true, desc: 'Barra dobrada, como manda a moda.' },
+  { id: 'bx_moletom', slot: 'baixo', nome: 'Calça de moletom', gratis: true, desc: 'Conforto com listra lateral.' },
+  { id: 'bx_listras', slot: 'baixo', nome: 'Calça listrada', gratis: true, desc: 'Alonga a silhueta e o expediente.' },
+  { id: 'bx_bermuda', slot: 'baixo', nome: 'Bermuda', gratis: true, desc: 'Até o joelho, sem cerimônia.' },
+  { id: 'bx_cargo', slot: 'baixo', nome: 'Bermuda cargo', gratis: true, desc: 'Bolsos para todos os lanches.' },
+  { id: 'bx_short', slot: 'baixo', nome: 'Short', gratis: true, desc: 'Curto e direto ao ponto.' },
+  { id: 'bx_saia', slot: 'baixo', nome: 'Saia rodada', gratis: true, desc: 'Gira bonito na cadeira de rodinhas.' },
+  { id: 'bx_plissada', slot: 'baixo', nome: 'Saia plissada', gratis: true, desc: 'Preguinhas impecáveis.' },
+  { id: 'bx_saialonga', slot: 'baixo', nome: 'Saia longa', gratis: true, desc: 'Vai até o tornozelo.' },
+  { id: 'bx_florido', slot: 'baixo', nome: 'Short florido', preco: 150, desc: 'Pronto para a praia a qualquer momento.' },
+  { id: 'bx_xadrez', slot: 'baixo', nome: 'Saia xadrez', preco: 180, desc: 'Um clássico de colégio.' },
+  { id: 'bx_rasgado', slot: 'baixo', nome: 'Jeans rasgado', preco: 220, desc: 'Ventilação estratégica nos joelhos.' },
+  { id: 'bx_boca', slot: 'baixo', nome: 'Boca de sino', preco: 240, desc: 'Direto dos anos 70.' },
+  { id: 'bx_tutu', slot: 'baixo', nome: 'Saia de tule', preco: 300, desc: 'Para produzir na ponta dos pés.' },
+
+  // Trajes completos (substituem a camiseta e a parte de baixo)
+  { id: 'tr_vestido', slot: 'traje', nome: 'Vestido', gratis: true, desc: 'Simples, de manga curta.' },
+  { id: 'tr_bolinhas', slot: 'traje', nome: 'Vestido de bolinhas', gratis: true, desc: 'Retrô e animado.' },
+  { id: 'tr_longo', slot: 'traje', nome: 'Vestido longo', gratis: true, desc: 'De alcinha, até o pé.' },
+  { id: 'tr_jardineira', slot: 'traje', nome: 'Macacão jardineira', gratis: true, desc: 'Camiseta por baixo, jeans por cima.' },
+  { id: 'tr_salopete', slot: 'traje', nome: 'Jardineira de saia', gratis: true, desc: 'A versão de saia da jardineira.' },
+  { id: 'tr_oficina', slot: 'traje', nome: 'Macacão de oficina', gratis: true, desc: 'Para pôr a mão na massa.' },
+  { id: 'tr_agasalho', slot: 'traje', nome: 'Agasalho esportivo', gratis: true, desc: 'Vai correr? Não. Mas parece.' },
+  { id: 'tr_pijama', slot: 'traje', nome: 'Pijama listrado', gratis: true, desc: 'Home office raiz.' },
+  { id: 'tr_quimono', slot: 'traje', nome: 'Quimono', gratis: true, desc: 'Disciplina e faixa na cintura.' },
+  { id: 'tr_marinheiro', slot: 'traje', nome: 'Roupa de marinheiro', gratis: true, desc: 'Gola larga e rumo certo.' },
+  { id: 'tr_dino', slot: 'traje', nome: 'Pijama de dinossauro', preco: 350, desc: 'Com rabo, espinhos e muito conforto.' },
+  { id: 'tr_terno', slot: 'traje', nome: 'Terno completo', preco: 380, desc: 'Para fechar negócio no intervalo.' },
+  { id: 'tr_obras', slot: 'traje', nome: 'Macacão de obras', preco: 400, desc: 'Faixas refletivas para quem está sempre em construção.' },
+  { id: 'tr_cientista', slot: 'traje', nome: 'Jaleco de cientista', preco: 420, desc: 'Canetas no bolso e hipóteses na cabeça.' },
+  { id: 'tr_gala', slot: 'traje', nome: 'Vestido de gala', preco: 420, desc: 'Brilha mais que a tela do notebook.' },
+  { id: 'tr_smoking', slot: 'traje', nome: 'Smoking', preco: 450, desc: 'Gravata-borboleta para a entrega mais elegante do ano.' },
+  { id: 'tr_heroi', slot: 'traje', nome: 'Super-herói', preco: 450, desc: 'Capa ao vento contra a procrastinação.' },
+  { id: 'tr_astronauta', slot: 'traje', nome: 'Traje lunar', preco: 500, desc: 'Feito para a Lua. Combina com o capacete espacial.' },
 
   // Pets
-  { id: 'gato', slot: 'pet', nome: 'Gato', desc: 'Dorme enquanto você trabalha. Julga quando você não trabalha.' },
-  { id: 'cachorro', slot: 'pet', nome: 'Cachorro caramelo', desc: 'Patrimônio nacional. Abana o rabo a cada pomodoro.' },
-  { id: 'rato', slot: 'pet', nome: 'Ratinho', desc: 'Pequeno, curioso e apaixonado por migalhas.' },
-  { id: 'periquito', slot: 'pet', nome: 'Periquito', desc: 'Fica no seu ombro e opina sobre tudo.' },
-  { id: 'coelho', slot: 'pet', nome: 'Coelho', desc: 'Pula de alegria no intervalo.' },
-  { id: 'bolinha', slot: 'brinquedo', nome: 'Bolinha', desc: 'O clássico. Seu pet corre atrás sem cansar.' },
-  { id: 'novelo', slot: 'brinquedo', nome: 'Novelo de lã', desc: 'Horas de diversão e nós impossíveis.' },
-  { id: 'osso', slot: 'brinquedo', nome: 'Osso de borracha', desc: 'Faz barulho. Muito barulho.' },
-  { id: 'racao', slot: 'petisco', nome: 'Tigela de ração', desc: 'Crocante e servida na hora.' },
-  { id: 'peixinho', slot: 'petisco', nome: 'Peixinho', desc: 'Um agrado fresco para o seu pet.' },
-  { id: 'biscoito', slot: 'petisco', nome: 'Biscoito de pet', desc: 'Recompensa por bom comportamento.' },
+  { id: 'rato', slot: 'pet', nome: 'Ratinho', preco: 200, desc: 'Pequeno, curioso e apaixonado por migalhas.' },
+  { id: 'periquito', slot: 'pet', nome: 'Periquito', preco: 250, desc: 'Fica no seu ombro e opina sobre tudo.' },
+  { id: 'gato', slot: 'pet', nome: 'Gato laranjinha', preco: 300, desc: 'Um neurônio só, usado com sabedoria.' },
+  { id: 'cachorro', slot: 'pet', nome: 'Cachorro caramelo', preco: 300, desc: 'Patrimônio nacional. Abana o rabo a cada pomodoro.' },
+  { id: 'coelho', slot: 'pet', nome: 'Coelho', preco: 300, desc: 'Pula de alegria no intervalo.' },
+  { id: 'frajola', slot: 'pet', nome: 'Gato frajola', preco: 350, desc: 'Preto e branco, sempre de smoking.' },
+  { id: 'pug', slot: 'pet', nome: 'Pug', preco: 350, desc: 'Ronca nas reuniões por você.' },
+  { id: 'salsicha', slot: 'pet', nome: 'Salsicha', preco: 350, desc: 'Comprido de corpo, curto de perna, grande de coração.' },
+  { id: 'dalmata', slot: 'pet', nome: 'Dálmata', preco: 400, desc: 'Cada pinta é um pomodoro concluído.' },
+  { id: 'husky', slot: 'pet', nome: 'Husky', preco: 450, desc: 'Olhos azuis e drama em tempo integral.' },
+  { id: 'jorge', slot: 'pet', nome: 'Jorge', preco: 500, desc: 'Tigrado de olhos verdes e focinho branco. Atende por Jorge, quando quer.' },
+  { id: 'bolinha', slot: 'brinquedo', nome: 'Bolinha', gratis: true, desc: 'O clássico. Seu pet corre atrás sem cansar.' },
+  { id: 'novelo', slot: 'brinquedo', nome: 'Novelo de lã', preco: 150, desc: 'Horas de diversão e nós impossíveis.' },
+  { id: 'osso', slot: 'brinquedo', nome: 'Osso de borracha', preco: 150, desc: 'Faz barulho. Muito barulho.' },
+  { id: 'racao', slot: 'petisco', nome: 'Tigela de ração', gratis: true, desc: 'Crocante e servida na hora.' },
+  { id: 'biscoito', slot: 'petisco', nome: 'Biscoito de pet', preco: 150, desc: 'Recompensa por bom comportamento.' },
+  { id: 'peixinho', slot: 'petisco', nome: 'Peixinho', preco: 180, desc: 'Um agrado fresco para o seu pet.' },
 
-  // Diversão (para usar no intervalo)
-  { id: 'celular', slot: 'diversao', nome: 'Celular', gratis: true, desc: 'Só uma olhadinha.' },
-  { id: 'videogame', slot: 'diversao', nome: 'Videogame portátil', desc: 'Só mais uma fase antes de voltar.' },
-  { id: 'cubo', slot: 'diversao', nome: 'Cubo mágico', desc: 'Girar, girar e quase resolver.' },
-  { id: 'ukulele', slot: 'diversao', nome: 'Ukulele', desc: 'Quatro cordas e uma pausa bem melhor.' },
-  { id: 'ioio', slot: 'diversao', nome: 'Ioiô', desc: 'Sobe, desce e hipnotiza.' },
-  { id: 'trico', slot: 'diversao', nome: 'Tricô', desc: 'Um cachecol a cada dez intervalos.' },
+  // Diversão (antes de começar e no intervalo, no cantinho de descanso; emPe: usa em pé)
+  { id: 'celular', slot: 'diversao', nome: 'Celular', gratis: true, desc: 'Só uma olhadinha no feed.' },
+  { id: 'ioio', slot: 'diversao', nome: 'Ioiô', preco: 150, desc: 'Sobe, desce e hipnotiza.' },
+  { id: 'bolhas', slot: 'diversao', nome: 'Bolhas de sabão', preco: 180, desc: 'Sopre e veja as preocupações flutuarem.' },
+  { id: 'cubo', slot: 'diversao', nome: 'Cubo mágico', preco: 200, desc: 'Girar, girar e quase resolver.' },
+  { id: 'trico', slot: 'diversao', nome: 'Tricô', preco: 200, desc: 'Um cachecol a cada dez intervalos.' },
+  { id: 'bilboque', slot: 'diversao', nome: 'Bilboquê', preco: 200, desc: 'Acertar a bolinha no copinho: mais difícil que parece.' },
+  { id: 'futebol', slot: 'diversao', nome: 'Bola de futebol', preco: 220, emPe: true, desc: 'Embaixadinhas em pé, sem deixar cair.' },
+  { id: 'malabares', slot: 'diversao', nome: 'Malabares', preco: 250, desc: 'Três bolinhas no ar, como as suas tarefas.' },
+  { id: 'halteres', slot: 'diversao', nome: 'Halteres', preco: 260, emPe: true, desc: 'Puxar ferro no intervalo: rosca alternada, em pé.' },
+  { id: 'ukulele', slot: 'diversao', nome: 'Ukulele', preco: 350, musica: true, desc: 'Quatro cordas e uma pausa bem melhor. Chegue perto com o zoom para ouvir.' },
+  { id: 'videogame', slot: 'diversao', nome: 'Videogame portátil', preco: 400, desc: 'Só mais uma fase antes de voltar.' },
+  { id: 'camera', slot: 'diversao', nome: 'Câmera fotográfica', preco: 400, desc: 'Registre a mesa. Com flash.' },
+  // Instrumentos: tocados em pé, com notas no ar. Chegando perto com o zoom dá para ouvir a música.
+  { id: 'flauta', slot: 'diversao', nome: 'Flauta transversal', preco: 450, emPe: true, musica: true, desc: 'A melodia mais leve da banda. Toque em pé e chegue perto com o zoom para ouvir.' },
+  { id: 'trompete', slot: 'diversao', nome: 'Trompete', preco: 480, emPe: true, musica: true, desc: 'Metais brilhando no intervalo. Toque em pé e chegue perto com o zoom para ouvir.' },
+  { id: 'sax', slot: 'diversao', nome: 'Saxofone', preco: 500, emPe: true, musica: true, desc: 'O solo que faltava na pausa. Toque em pé e chegue perto com o zoom para ouvir.' },
+  { id: 'bateria', slot: 'diversao', nome: 'Bateria', preco: 500, emPe: true, musica: true, desc: 'Bumbo, caixa e pratos. Quem tocar junto entra no mesmo compasso.' },
 
   // Mesa
   { id: 'suculenta', slot: 'planta', nome: 'Suculenta', gratis: true, desc: 'Sobrevive a tudo, até a você.' },
-  { id: 'cacto', slot: 'planta', nome: 'Cacto', desc: 'Espinhoso por fora, companheiro por dentro.' },
-  { id: 'bonsai', slot: 'planta', nome: 'Bonsai', desc: 'Paciência em forma de árvore.' },
-  { id: 'girassol', slot: 'planta', nome: 'Girassol', desc: 'Sempre virado para o lado bom.' },
-  { id: 'carnivora', slot: 'planta', nome: 'Planta carnívora', desc: 'Cuida das moscas e das distrações.' },
+  { id: 'cacto', slot: 'planta', nome: 'Cacto', preco: 150, desc: 'Espinhoso por fora, companheiro por dentro.' },
+  { id: 'samambaia', slot: 'planta', nome: 'Samambaia', preco: 180, desc: 'Direto da varanda da vovó.' },
+  { id: 'girassol', slot: 'planta', nome: 'Girassol', preco: 200, desc: 'Sempre virado para o lado bom.' },
+  { id: 'bambu', slot: 'planta', nome: 'Bambu da sorte', preco: 220, desc: 'Sorte nunca é demais em dia de entrega.' },
+  { id: 'costela', slot: 'planta', nome: 'Costela-de-adão', preco: 250, desc: 'Folhas furadinhas, muito fotografadas.' },
+  { id: 'orquidea', slot: 'planta', nome: 'Orquídea', preco: 300, desc: 'Exigente, elegante e florida.' },
+  { id: 'bonsai', slot: 'planta', nome: 'Bonsai', preco: 350, desc: 'Paciência em forma de árvore.' },
+  { id: 'carnivora', slot: 'planta', nome: 'Planta carnívora', preco: 400, desc: 'Cuida das moscas e das distrações.' },
   { id: 'notebook', slot: 'computador', nome: 'Notebook', gratis: true, desc: 'O de sempre.' },
-  { id: 'retro', slot: 'computador', nome: 'Computador retrô', desc: 'Tela de tubo e teclado que faz clique.' },
-  { id: 'gamer', slot: 'computador', nome: 'Notebook gamer', desc: 'Luzes coloridas deixam tudo mais rápido.' },
-  { id: 'maquina', slot: 'computador', nome: 'Máquina de escrever', desc: 'Sem abas, sem notificações.' },
+  { id: 'retro', slot: 'computador', nome: 'Computador retrô', preco: 400, desc: 'Tela de tubo e teclado que faz clique.' },
+  { id: 'maquina', slot: 'computador', nome: 'Máquina de escrever', preco: 420, desc: 'Sem abas, sem notificações.' },
+  { id: 'gamer', slot: 'computador', nome: 'Notebook gamer', preco: 450, desc: 'Luzes coloridas deixam tudo mais rápido.' },
+  { id: 'desktop', slot: 'computador', nome: 'Computador de mesa', preco: 470, desc: 'Monitor grande, teclado e mouse de verdade.' },
+  { id: 'holo', slot: 'computador', nome: 'Computador holográfico', preco: 500, desc: 'Telas flutuantes direto do futuro.' },
 
   // Geladeira
   { id: 'ovo', slot: 'snack', cat: 'proteico', nome: 'Ovo cozido', gratis: true, desc: 'Simples e honesto.' },
-  { id: 'iogurte', slot: 'snack', cat: 'proteico', nome: 'Iogurte', desc: 'Cremoso, com colherzinha.' },
-  { id: 'barrinha', slot: 'snack', cat: 'proteico', nome: 'Barrinha de proteína', desc: 'Gosto de dever cumprido.' },
-  { id: 'sanduiche', slot: 'snack', cat: 'proteico', nome: 'Sanduíche natural', desc: 'Frango, cenoura e boas intenções.' },
+  { id: 'iogurte', slot: 'snack', cat: 'proteico', nome: 'Iogurte', preco: 150, desc: 'Cremoso, com colherzinha.' },
+  { id: 'barrinha', slot: 'snack', cat: 'proteico', nome: 'Barrinha de proteína', preco: 180, desc: 'Gosto de dever cumprido.' },
+  { id: 'sanduiche', slot: 'snack', cat: 'proteico', nome: 'Sanduíche natural', preco: 220, desc: 'Frango, cenoura e boas intenções.' },
   { id: 'pipoca', slot: 'snack', cat: 'gorduroso', nome: 'Pipoca', gratis: true, desc: 'Amanteigada na medida.' },
-  { id: 'coxinha', slot: 'snack', cat: 'gorduroso', nome: 'Coxinha', desc: 'A base da pirâmide alimentar.' },
-  { id: 'pizza', slot: 'snack', cat: 'gorduroso', nome: 'Fatia de pizza', desc: 'Fria também vale.' },
-  { id: 'donut', slot: 'snack', cat: 'gorduroso', nome: 'Rosquinha', desc: 'Com cobertura e granulado.' },
-  { id: 'batata', slot: 'snack', cat: 'gorduroso', nome: 'Batata frita', desc: 'Impossível comer uma só.' },
+  { id: 'batata', slot: 'snack', cat: 'gorduroso', nome: 'Batata frita', preco: 150, desc: 'Impossível comer uma só.' },
+  { id: 'coxinha', slot: 'snack', cat: 'gorduroso', nome: 'Coxinha', preco: 180, desc: 'A base da pirâmide alimentar.' },
+  { id: 'donut', slot: 'snack', cat: 'gorduroso', nome: 'Rosquinha', preco: 200, desc: 'Com cobertura e granulado.' },
+  { id: 'pizza', slot: 'snack', cat: 'gorduroso', nome: 'Fatia de pizza', preco: 250, desc: 'Fria também vale.' },
   { id: 'agua', slot: 'snack', cat: 'bebida', nome: 'Água', gratis: true, desc: 'Hidrate-se.' },
-  { id: 'suco', slot: 'snack', cat: 'bebida', nome: 'Suco de laranja', desc: 'Vitamina C e nenhum efeito colateral.' },
-  { id: 'cafe', slot: 'snack', cat: 'bebida', efeito: 'acelerado', nome: 'Café', desc: 'Deixa você acelerado durante o próximo pomodoro.' },
-  { id: 'energetico', slot: 'snack', cat: 'bebida', efeito: 'acelerado', nome: 'Energético', desc: 'Asas não incluídas. Acelera o próximo pomodoro.' },
-  { id: 'cha', slot: 'snack', cat: 'bebida', efeito: 'zen', nome: 'Chá tranquilizante', desc: 'Calma até demais: olhos vermelhos no próximo pomodoro.' }
+  { id: 'suco', slot: 'snack', cat: 'bebida', nome: 'Suco de laranja', preco: 150, desc: 'Vitamina C e nenhum efeito colateral.' },
+  { id: 'cafe', slot: 'snack', cat: 'bebida', efeito: 'acelerado', nome: 'Café', preco: 200, desc: 'Beba antes de começar: você fica acelerado no próximo pomodoro.' },
+  { id: 'cha', slot: 'snack', cat: 'bebida', efeito: 'zen', nome: 'Chá tranquilizante', preco: 250, desc: 'Calma até demais: olhos vermelhos no próximo pomodoro.' },
+  { id: 'energetico', slot: 'snack', cat: 'bebida', efeito: 'acelerado', nome: 'Energético', preco: 300, desc: 'Asas não incluídas. Acelera o próximo pomodoro.' }
 ];
 
 export const CATEGORIAS_SNACK = [['proteico', 'Proteicos'], ['gorduroso', 'Gordurosos'], ['bebida', 'Bebidas']];
@@ -79,22 +183,32 @@ export const LIVROS = [
   { id: 'inimigos', gratis: true, cor: '#c8553d', titulo: 'Como Fazer Inimigos e Desinfluenciar Pessoas', autor: 'Dr. Agripino Ranzinza' },
   { id: 'atrasadas', gratis: true, cor: '#2a7f8f', titulo: 'Os 7 Hábitos das Pessoas Altamente Atrasadas', autor: 'Profa. Tardia Lemos' },
   { id: 'depois', gratis: true, cor: '#d99a2b', titulo: 'O Poder do Depois', autor: 'Mestre Adiado' },
-  { id: 'aviao', gratis: true, cor: '#3b4a6b', titulo: 'A Sutil Arte de Ligar o Modo Avião', autor: 'Offline da Silva' },
-  { id: 'quatro', gratis: true, cor: '#58a05c', titulo: 'Trabalhe 4 Horas por Semana (e Finja as Outras 36)', autor: 'Tim Fingido' },
-  { id: 'anemicos', gratis: true, cor: '#8a5fbf', titulo: 'Hábitos Anêmicos: Pequenas Mudanças, Nenhum Resultado', autor: 'J. Fraquinho' },
-  { id: 'sofa', gratis: true, cor: '#d9668a', titulo: 'Mindset de Sofá', autor: 'Dra. Almofada Reis' },
-  { id: 'menos', gratis: true, cor: '#4d8fd1', titulo: 'Essencialismo Extremo: A Arte de Fazer Menos Ainda', autor: 'G. Mínimo' },
-  { id: 'manha', gratis: true, cor: '#e07a3f', titulo: 'O Milagre da Manhã Seguinte', autor: 'Hal Soneca' },
-  { id: 'prazo', gratis: true, cor: '#5b6b3a', titulo: 'Quem Mexeu no Meu Prazo?', autor: 'Equipe do Financeiro' },
-  { id: 'reuniao', cor: '#1f2a44', titulo: 'Essa Reunião Podia Ser um E-mail: Edição de Luxo', autor: 'Todos em Cópia', desc: 'Capa dura, 400 páginas e nenhuma pauta.' },
-  { id: 'foco', cor: '#7a1f2b', titulo: 'Foco Total: O Livro que Você Não Vai Terminar', autor: 'Ana Distraída', desc: 'O marcador de página vem preso na página 12.' },
-  { id: 'despertador', cor: '#2b2b2b', titulo: 'A Arte da Guerra Contra o Despertador', autor: 'Sun Tzzz', desc: 'Táticas milenares para mais cinco minutinhos.' }
+  { id: 'aviao', preco: 150, cor: '#3b4a6b', titulo: 'A Sutil Arte de Ligar o Modo Avião', autor: 'Offline da Silva', desc: 'Capítulo 1: desligue. Capítulo 2: continue desligado.' },
+  { id: 'sofa', preco: 150, cor: '#d9668a', titulo: 'Mindset de Sofá', autor: 'Dra. Almofada Reis', desc: 'Pense grande, levante pouco.' },
+  { id: 'manha', preco: 160, cor: '#e07a3f', titulo: 'O Milagre da Manhã Seguinte', autor: 'Hal Soneca', desc: 'Acorde às 5h. De amanhã.' },
+  { id: 'prazo', preco: 170, cor: '#5b6b3a', titulo: 'Quem Mexeu no Meu Prazo?', autor: 'Equipe do Financeiro', desc: 'Uma fábula corporativa com queijo e cronograma.' },
+  { id: 'anemicos', preco: 180, cor: '#8a5fbf', titulo: 'Hábitos Anêmicos: Pequenas Mudanças, Nenhum Resultado', autor: 'J. Fraquinho', desc: '1% pior a cada dia.' },
+  { id: 'menos', preco: 190, cor: '#4d8fd1', titulo: 'Essencialismo Extremo: A Arte de Fazer Menos Ainda', autor: 'G. Mínimo', desc: 'O livro tem só uma página. De propósito.' },
+  { id: 'quatro', preco: 200, cor: '#58a05c', titulo: 'Trabalhe 4 Horas por Semana (e Finja as Outras 36)', autor: 'Tim Fingido', desc: 'Inclui atalhos de teclado para parecer ocupado.' },
+  { id: 'foco', preco: 220, cor: '#7a1f2b', titulo: 'Foco Total: O Livro que Você Não Vai Terminar', autor: 'Ana Distraída', desc: 'O marcador de página vem preso na página 12.' },
+  { id: 'reuniao', preco: 240, cor: '#1f2a44', titulo: 'Essa Reunião Podia Ser um E-mail: Edição de Luxo', autor: 'Todos em Cópia', desc: 'Capa dura, 400 páginas e nenhuma pauta.' },
+  { id: 'despertador', preco: 250, cor: '#2b2b2b', titulo: 'A Arte da Guerra Contra o Despertador', autor: 'Sun Tzzz', desc: 'Táticas milenares para mais cinco minutinhos.' }
 ];
 
 export const ITEM = Object.fromEntries(ITENS.map(i => [i.id, i]));
 export const LIVRO = Object.fromEntries(LIVROS.map(l => [l.id, l]));
 export const doSlot = slot => ITENS.filter(i => i.slot === slot);
 export const TOTAL_RECOMPENSAS = ITENS.filter(i => !i.gratis).length + LIVROS.filter(l => !l.gratis).length;
+
+// Preço de um item ou livro (0 se for grátis ou não existir).
+export function precoDe(id) {
+  const it = ITEM[id] || LIVRO[id];
+  return it && !it.gratis ? it.preco || 150 : 0;
+}
+// Quanto mais caro, mais raro.
+export function raridade(preco) {
+  return preco >= 500 ? 'Lendário' : preco >= 400 ? 'Épico' : preco >= 300 ? 'Raro' : preco >= 200 ? 'Incomum' : 'Comum';
+}
 
 // Slots equipados além do personagem em si ('' = nada).
 export const EQ_PADRAO = { pet: '', brinquedo: '', petisco: '', diversao: 'celular', planta: 'suculenta', computador: 'notebook', snack: '' };

@@ -1,8 +1,8 @@
 // Modelos 3D dos itens do catálogo (snacks, diversões, plantas, computadores, pets e seus mimos),
 // as miniaturas usadas no guarda-roupa e na geladeira, e os "emotes" que flutuam sobre os personagens.
 import * as THREE from 'three';
-import { ITEM } from './catalogo.js?v=2';
-import { criarPersonagem } from './personagem.js?v=2';
+import { ITEM } from './catalogo.js?v=3';
+import { criarPersonagem } from './personagem.js?v=3';
 
 const TAU = Math.PI * 2;
 const M = (cor, o) => new THREE.MeshStandardMaterial(Object.assign({ color: cor, roughness: 0.7, metalness: 0 }, o));
@@ -186,9 +186,34 @@ function texturaCubo(semente) {
 
 const DIVERSOES = {
   celular() {
-    const tela = L('#bfe6ff');
-    const g = grupo(malha(caixa(0.05, 0.095, 0.009), M('#22252e', { roughness: 0.35 })), malha(caixa(0.043, 0.082, 0.002), tela, 0, 0, -0.0055));
-    g.userData = { onde: 'mao', pos: [0, 0.03, 0.02], incl: -0.35 };
+    // A tela mostra uma rede social que rola a cada deslizada do dedo.
+    const c = document.createElement('canvas');
+    c.width = 64;
+    c.height = 256;
+    const x = c.getContext('2d');
+    const cores = ['#ff8fab', '#7fd1c2', '#f4d35e', '#8fb8ff'];
+    for (let i = 0; i < 4; i++) {
+      const y = i * 64;
+      x.fillStyle = '#f7f9fc'; x.fillRect(0, y, 64, 64);
+      x.fillStyle = cores[i]; x.beginPath(); x.arc(9, y + 9, 5, 0, TAU); x.fill();
+      x.fillStyle = '#c3cad6'; x.fillRect(18, y + 6, 26, 3); x.fillRect(18, y + 11, 16, 2);
+      x.fillStyle = cores[(i + 1) % 4]; x.fillRect(4, y + 18, 56, 32);
+      x.fillStyle = '#ffffff'; x.beginPath(); x.arc(22 + i * 6, y + 30, 6, 0, TAU); x.fill();
+      x.fillStyle = '#e5533d'; x.beginPath(); x.arc(8, y + 56, 3, 0, TAU); x.fill();
+      x.fillStyle = '#c3cad6'; x.fillRect(14, y + 55, 20, 2);
+    }
+    const tex = new THREE.CanvasTexture(c);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    tex.wrapT = THREE.RepeatWrapping;
+    tex.repeat.y = 0.4;
+    const tela = new THREE.Mesh(new THREE.PlaneGeometry(0.043, 0.082), L('#ffffff', { map: tex }));
+    tela.position.z = -0.0052;
+    tela.rotation.y = Math.PI;
+    const g = grupo(malha(caixa(0.05, 0.095, 0.009), M('#22252e', { roughness: 0.35 })), tela);
+    g.userData = {
+      onde: 'mao', pos: [0, 0.03, 0.02], incl: -0.35,
+      animar: t => { const n = Math.floor(t / 1.5), k = Math.min(1, Math.max(0, ((t / 1.5) % 1 - 0.08) / 0.42)); tex.offset.y = -(n + k * k * (3 - 2 * k)) * 0.25; }
+    };
     return g;
   },
   videogame() {
@@ -245,7 +270,197 @@ const DIVERSOES = {
       malha(caixa(0.12, 0.09, 0.012), la, 0, -0.045, 0), malha(caixa(0.12, 0.012, 0.014), M('#ffd166', { roughness: 1 }), 0, -0.03, 0),
       malha(esf(0.035, 10, 8), la, 0.12, -0.11, 0.02)
     );
-    g.userData = { onde: 'frente', pos: [0, 0.03, 0.02], incl: 0.5 };
+    g.userData = { onde: 'frente', pos: [0, 0.03, 0.02], incl: 0.5, animar: t => { g.children[0].rotation.x = Math.sin(t * 5) * 0.25; g.children[1].rotation.x = Math.sin(t * 5 + 2) * 0.25; } };
+    return g;
+  },
+  bolhas() {
+    const rosa = M('#ff8fab', { roughness: 0.4 });
+    const bolha = new THREE.Mesh(esf(0.03, 12, 10), M('#dff6ff', { transparent: true, opacity: 0.45, roughness: 0.05, depthWrite: false }));
+    bolha.position.set(0, 0.105, -0.012);
+    const g = grupo(malha(cil(0.005, 0.005, 0.09, 6), rosa, 0, 0.035, 0), malha(new THREE.TorusGeometry(0.024, 0.005, 6, 16), rosa, 0, 0.1, 0), bolha);
+    g.userData = { onde: 'mao', pos: [0, 0.03, 0.02], incl: -0.2, animar: (t, sinal = 0.7) => { bolha.scale.setScalar(Math.max(0.001, sinal)); } };
+    return g;
+  },
+  malabares() {
+    const bolas = ['#e5533d', '#f4d35e', '#4a90d9'].map(c => malha(esf(0.03, 12, 10), M(c, { roughness: 0.5 })));
+    const g = grupo(...bolas);
+    g.userData = {
+      onde: 'frente', pos: [0, 0.02, 0.05], incl: 0,
+      animar: t => bolas.forEach((b, i) => { const a = t * 3.2 + i * TAU / 3; b.position.set(Math.cos(a) * 0.12, 0.02 + Math.abs(Math.sin(a)) * 0.3, 0); })
+    };
+    return g;
+  },
+  bilboque() {
+    const mad = M('#c98a4b', { roughness: 0.5 });
+    const bolinha = malha(esf(0.022, 12, 10), M('#e5533d', { roughness: 0.4 }));
+    const fio = new THREE.Mesh(cil(0.0012, 0.0012, 1, 4), L('#ffffff'));
+    const g = grupo(malha(cil(0.008, 0.01, 0.09, 8), mad, 0, 0.02, 0), malha(cil(0.03, 0.014, 0.035, 12), mad, 0, 0.08, 0), bolinha, fio);
+    const cima = new THREE.Vector3(0, 1, 0), d = new THREE.Vector3();
+    g.userData = {
+      onde: 'mao', pos: [0, 0, 0.02], incl: -0.15,
+      animar: t => {
+        const u = (t % 2.6) / 2.6;
+        let x = 0, y = 0.118;
+        if (u < 0.1) { y = -0.1; x = Math.sin(t * 5) * 0.012; }
+        else if (u < 0.42) { const k = (u - 0.1) / 0.32; y = -0.1 + k * 0.218 + Math.sin(k * Math.PI) * 0.16; x = Math.sin(k * Math.PI) * 0.03; }
+        else if (u >= 0.88) { const k = (u - 0.88) / 0.12; y = 0.118 - k * 0.218; x = Math.sin(k * Math.PI) * 0.05; }
+        bolinha.position.set(x, y, 0);
+        d.set(x, y - 0.065, 0);
+        fio.scale.y = Math.max(0.001, d.length());
+        fio.position.set(x / 2, 0.065 + (y - 0.065) / 2, 0);
+        fio.quaternion.setFromUnitVectors(cima, d.normalize());
+      }
+    };
+    return g;
+  },
+  camera() {
+    const corpo = M('#2b2e38', { roughness: 0.45 });
+    const flash = L('#fff7d6', { transparent: true, opacity: 0, depthWrite: false });
+    const clarao = new THREE.Mesh(esf(0.1, 10, 8), flash);
+    clarao.position.set(0.04, 0.03, 0.06);
+    const g = grupo(
+      malha(caixa(0.12, 0.075, 0.045), corpo), malha(caixa(0.05, 0.018, 0.04), corpo, -0.02, 0.045, 0),
+      girar(malha(cil(0.03, 0.033, 0.045, 16), M('#16181d', { roughness: 0.3 }), 0.012, 0, 0.042), Math.PI / 2),
+      girar(malha(cil(0.022, 0.022, 0.004, 16), M('#3f6fb5', { roughness: 0.1, metalness: 0.4 }), 0.012, 0, 0.066), Math.PI / 2),
+      malha(caixa(0.024, 0.014, 0.01), M('#f5f1e8'), 0.04, 0.03, 0.024), malha(cil(0.008, 0.008, 0.008, 8), M('#e5533d'), -0.04, 0.042, 0),
+      clarao
+    );
+    const sv = (a, b, x) => { const k = Math.min(1, Math.max(0, (x - a) / (b - a))); return k * k * (3 - 2 * k); };
+    g.userData = {
+      onde: 'frente', pos: [0, 0, 0.03], incl: 0, vista: [0.6, 0.35, 1],
+      // Sobe até o olho, dispara e desce para conferir a foto (no mesmo compasso do gesto).
+      animar: t => {
+        const u = (t % 5.2) / 5.2, mira = sv(0.05, 0.2, u) * (1 - sv(0.62, 0.74, u));
+        g.position.set(0, mira * 0.36, 0.03 + mira * 0.02);
+        g.rotation.x = 0.7 * (1 - mira);
+        flash.opacity = sv(0.4, 0.41, u) * (1 - sv(0.44, 0.5, u)) * 0.9;
+      }
+    };
+    return g;
+  },
+  futebol() {
+    const b = grupo(malha(esf(0.07, 18, 14), M('#fbfbf7', { roughness: 0.5 })));
+    const preto = M('#22252e', { roughness: 0.5 });
+    const dirs = [[0, 1, 0], [0, -1, 0], [0.89, 0.45, 0], [0.28, 0.45, 0.85], [-0.72, 0.45, 0.53], [-0.72, 0.45, -0.53], [0.28, 0.45, -0.85], [-0.89, -0.45, 0], [-0.28, -0.45, -0.85], [0.72, -0.45, -0.53], [0.72, -0.45, 0.53], [-0.28, -0.45, 0.85]];
+    for (const [x, y, z] of dirs) b.add(bola(preto, 0.023, 0.023, 0.023, x * 0.051, y * 0.051, z * 0.051));
+    b.position.y = 0.07;
+    const g = grupo(b);
+    // Embaixadinhas: a bola toca o pé no auge de cada chute.
+    g.userData = { onde: 'chao', pos: [0.085, 0, 0.3], vista: [0.5, 0.4, 1], animar: t => { b.position.y = 0.17 + Math.abs(Math.sin((t * 5.2 - Math.PI / 2) / 2)) * 0.42; b.rotation.x = -t * 4; } };
+    return g;
+  },
+  halteres() {
+    const um = () => {
+      const ferro = M('#3a3f4b', { roughness: 0.4, metalness: 0.5 }), cor = M('#e5533d', { roughness: 0.5 });
+      const h = grupo(girar(malha(cil(0.009, 0.009, 0.12, 8), M('#cfd4da', { metalness: 0.7, roughness: 0.3 })), 0, 0, Math.PI / 2));
+      for (const x of [-0.048, 0.048]) h.add(girar(malha(cil(0.034, 0.034, 0.028, 14), ferro, x, 0, 0), 0, 0, Math.PI / 2), girar(malha(cil(0.026, 0.026, 0.012, 14), cor, x * 1.42, 0, 0), 0, 0, Math.PI / 2));
+      return h;
+    };
+    const g = um();
+    g.userData = { onde: 'maos', pos: [0, 0, 0.02], incl: 0, par: um(), vista: [0.5, 0.4, 1] };
+    return g;
+  },
+
+  // ── Instrumentos: tocados em pé. `onde: 'cabeca'` prende o bocal na boca; a música vem de musica.js.
+  flauta() {
+    const prata = M('#dfe3ea', { roughness: 0.25, metalness: 0.5 }), ouro = M('#f4d35e', { roughness: 0.3, metalness: 0.45 });
+    const g = grupo(
+      girar(malha(cil(0.0095, 0.0095, 0.36, 10), prata, 0.115, 0, 0), 0, 0, Math.PI / 2),
+      girar(malha(cil(0.0115, 0.0115, 0.022, 10), prata, -0.03, 0, 0), 0, 0, Math.PI / 2),
+      bola(prata, 0.017, 0.006, 0.012, 0, 0.008, -0.003)
+    );
+    const chaves = [];
+    for (let i = 0; i < 7; i++) { const c = malha(cil(0.0078, 0.0078, 0.005, 8), ouro, 0.075 + i * 0.03, 0.011, 0); chaves.push(c); g.add(c); }
+    g.userData = {
+      onde: 'cabeca', pos: [0, -0.104, 0.262], rolar: -0.1, vista: [0.15, 0.45, 1],
+      animar: t => { chaves.forEach((c, i) => { c.position.y = 0.011 - Math.max(0, Math.sin(t * 9 + i * 1.9)) * 0.004; }); }
+    };
+    return g;
+  },
+  trompete() {
+    const ouro = M('#f2c14e', { roughness: 0.28, metalness: 0.45, emissive: '#4a3200', emissiveIntensity: 0.45 }), prata = M('#e8ebf0', { roughness: 0.3, metalness: 0.45 });
+    const eixoZ = m => girar(m, Math.PI / 2);
+    const g = grupo(
+      eixoZ(malha(cil(0.006, 0.012, 0.03, 10), prata, 0, 0, 0.015)),            // bocal
+      eixoZ(malha(cil(0.0068, 0.0068, 0.2, 8), ouro, 0, 0, 0.13)),              // tubo de cima
+      eixoZ(malha(cil(0.054, 0.008, 0.1, 18), ouro, 0, 0, 0.275)),              // campana
+      eixoZ(malha(cil(0.0068, 0.0068, 0.15, 8), ouro, 0, -0.036, 0.135)),       // tubo de baixo
+      malha(cil(0.0068, 0.0068, 0.043, 8), ouro, 0, -0.018, 0.06), malha(cil(0.0068, 0.0068, 0.043, 8), ouro, 0, -0.018, 0.21)
+    );
+    const pistoes = [];
+    for (let i = 0; i < 3; i++) {
+      g.add(malha(cil(0.0098, 0.0098, 0.056, 10), ouro, 0, -0.016, 0.105 + i * 0.027));
+      const p = malha(cil(0.0078, 0.0078, 0.014, 8), prata, 0, 0.02, 0.105 + i * 0.027);
+      pistoes.push(p);
+      g.add(p);
+    }
+    g.userData = {
+      onde: 'cabeca', pos: [0, -0.094, 0.238], incl: -0.12, vista: [1, 0.35, 0.55],
+      animar: t => { pistoes.forEach((p, i) => { p.position.y = 0.02 - Math.max(0, Math.sin(t * 7 + i * 2.1)) * 0.008; }); }
+    };
+    return g;
+  },
+  sax() {
+    const ouro = M('#eab543', { roughness: 0.28, metalness: 0.45, emissive: '#4a3200', emissiveIntensity: 0.45 }), preto = M('#1c1c22', { roughness: 0.4 }), perola = M('#fff6e0', { roughness: 0.3 });
+    const g = grupo(
+      girar(malha(cil(0.011, 0.007, 0.055, 8), preto, 0, 0.238, 0.004), 1.99),          // boquilha: a ponta de trás fica na boca
+      girar(malha(cil(0.015, 0.011, 0.045, 8), ouro, 0, 0.2085, 0.033), 2.93),          // tudel
+      girar(malha(cil(0.017, 0.031, 0.29, 12), ouro, 0, 0.045, 0.043), -0.05),          // corpo
+      bola(ouro, 0.033, 0.03, 0.058, 0, -0.115, 0.082),                                 // curva
+      girar(malha(cil(0.06, 0.028, 0.15, 16), ouro, 0, -0.03, 0.14), 0.31),             // campana
+      girar(malha(cil(0.052, 0.052, 0.004, 16), preto, 0, 0.04, 0.162), 0.31)
+    );
+    const chaves = [];
+    for (let i = 0; i < 4; i++) {
+      const y = 0.16 - i * 0.035;
+      const c = girar(malha(cil(0.0105, 0.0105, 0.006, 8), perola, i % 2 ? 0.006 : -0.006, y, 0.045 - (y - 0.045) * 0.05 + 0.017 + (0.19 - y) * 0.048), Math.PI / 2);
+      chaves.push(c);
+      g.add(c);
+    }
+    const z0 = chaves.map(c => c.position.z);
+    g.userData = {
+      onde: 'frente', pos: [0, 0, 0], incl: 0, vista: [1, 0.25, 0.7],
+      animar: t => { chaves.forEach((c, i) => { c.position.z = z0[i] - Math.max(0, Math.sin(t * 8 + i * 2.3)) * 0.004; }); }
+    };
+    return g;
+  },
+  bateria() {
+    const casco = M('#d8402f', { roughness: 0.35 }), pele = M('#f7f3e8', { roughness: 0.8 }), aro = M('#d9dde3', { roughness: 0.3, metalness: 0.45 });
+    const ferro = M('#aeb4bd', { roughness: 0.35, metalness: 0.45 }), latao = M('#e9bd45', { roughness: 0.3, metalness: 0.5, emissive: '#4a3200', emissiveIntensity: 0.4 }), pau = M('#e8c98a', { roughness: 0.6 });
+    // Tambor com a pele de cima na origem (y = altura em que a baqueta bate).
+    const tambor = (r, h, x, y, z, rx = 0) => {
+      const tb = grupo(
+        malha(cil(r, r, h, 20), casco, 0, -h / 2, 0), malha(cil(r * 1.04, r * 1.04, 0.014, 20), aro, 0, -0.005, 0),
+        malha(cil(r * 0.95, r * 0.95, 0.006, 20), pele, 0, 0.003, 0), malha(cil(r * 1.04, r * 1.04, 0.014, 20), aro, 0, -h + 0.005, 0)
+      );
+      tb.position.set(x, y, z);
+      tb.rotation.x = rx;
+      return tb;
+    };
+    const haste = (x, z, h) => malha(cil(0.008, 0.008, h, 6), ferro, x, h / 2, z);
+    const tripe = (x, z) => grupo(...[0.5, 2.6, 4.7].map(a => girar(malha(cil(0.006, 0.006, 0.17, 5), ferro, x + Math.cos(a) * 0.055, 0.05, z + Math.sin(a) * 0.055), Math.sin(a) * 0.75, 0, -Math.cos(a) * 0.75)));
+    const bumbo = tambor(0.2, 0.22, 0, 0.21, 0.83, Math.PI / 2);        // deitado, com a pele virada para a plateia
+    bumbo.add(malha(cil(0.1, 0.1, 0.004, 20), M('#f4d35e', { roughness: 0.6 }), 0, 0.006, 0));
+    const chimbal = malha(cil(0.02, 0.11, 0.016, 18), latao, -0.4, 0.618, 0.52);
+    const ataque = grupo(malha(cil(0.025, 0.15, 0.02, 20), latao));
+    ataque.position.set(0.39, 0.82, 0.68);
+    const g = grupo(
+      bumbo, tambor(0.115, 0.07, -0.17, 0.46, 0.4), tambor(0.13, 0.2, 0.2, 0.44, 0.42), tambor(0.095, 0.09, 0, 0.6, 0.67, -0.35),
+      haste(-0.17, 0.4, 0.39), tripe(-0.17, 0.4), malha(cil(0.01, 0.01, 0.13, 6), ferro, 0, 0.47, 0.7),
+      ...[0.4, 2.5, 4.6].map(a => malha(cil(0.006, 0.006, 0.26, 5), ferro, 0.2 + Math.cos(a) * 0.125, 0.13, 0.42 + Math.sin(a) * 0.125)),
+      haste(-0.4, 0.52, 0.61), tripe(-0.4, 0.52), girar(malha(cil(0.02, 0.11, 0.016, 18), latao, -0.4, 0.6, 0.52), Math.PI), chimbal,
+      haste(0.39, 0.68, 0.81), tripe(0.39, 0.68), ataque,
+      malha(caixa(0.07, 0.02, 0.14), ferro, 0, 0.012, 0.55)
+    );
+    const baqueta = () => grupo(malha(cil(0.006, 0.008, 0.24, 6), pau, 0, -0.085, 0), bola(pau, 0.01, 0.015, 0.01, 0, -0.21, 0));
+    g.scale.setScalar(0.8);          // criarItem aumenta 25%: assim a bateria fica no tamanho do desenho
+    g.userData = {
+      onde: 'chao', pos: [0, 0, 0], maos: [baqueta(), baqueta()], vista: [0.55, 0.5, 1],
+      animar: t => {
+        ataque.rotation.set(-0.25 + Math.sin(t * 8.2) * 0.07, 0, Math.cos(t * 8.2) * 0.06);
+        chimbal.position.y = 0.618 + Math.max(0, Math.sin(t * 10.9)) * 0.01;
+      }
+    };
     return g;
   }
 };
@@ -337,6 +552,75 @@ const PLANTAS = {
       cab.rotation.z = Math.sin(t * 0.8) * 0.15;
     };
     return g;
+  },
+  samambaia() {
+    const g = vaso('#f2efe6', 0.045, 0.05);
+    const verde = M('#3f9a5a', { roughness: 0.8 }), claro = M('#6fbf73', { roughness: 0.8 });
+    const folhas = [];
+    for (let i = 0; i < 11; i++) {
+      const pv = new THREE.Group();
+      pv.position.y = 0.055;
+      pv.rotation.y = (i / 11) * TAU;
+      const f = new THREE.Group();
+      f.rotation.x = i % 2 ? 0.5 : 1.05;       // arqueia para fora
+      for (let k = 0; k < 5; k++) f.add(girar(bola(k % 2 ? claro : verde, 0.02 - k * 0.002, 0.014, 0.004, 0, 0.022 + k * 0.024, k * k * 0.004), 0.25 * k, 0, 0));
+      pv.add(f);
+      g.add(pv);
+      folhas.push(f);
+    }
+    g.userData.animar = t => folhas.forEach((f, i) => { f.rotation.z = Math.sin(t * 1.1 + i) * 0.05; });
+    return g;
+  },
+  orquidea() {
+    const g = vaso('#fbf7ef', 0.036, 0.05);
+    g.add(girar(malha(cil(0.004, 0.005, 0.2, 6), M('#4f9a55'), 0.012, 0.15, 0), 0, 0, -0.12));
+    for (const [x, c] of [[-0.03, 0.9], [0.03, -0.9]]) g.add(girar(bola(M('#3f8f55'), 0.012, 0.05, 0.022, x, 0.07, 0), 0, 0, c));
+    const petala = M('#ff8fc7', { roughness: 0.5 }), miolo = M('#ffe066');
+    const flores = [[0.03, 0.2, 0.01], [0.02, 0.165, 0.012], [0.036, 0.235, 0.004]].map(([x, y, z], n) => {
+      const fl = new THREE.Group();
+      fl.position.set(x, y, z);
+      for (let i = 0; i < 5; i++) { const a = (i / 5) * TAU; fl.add(girar(bola(petala, 0.009, 0.017, 0.004, Math.cos(a) * 0.016, Math.sin(a) * 0.016, 0), 0, 0, a - Math.PI / 2)); }
+      fl.add(bola(miolo, 0.007, 0.007, 0.006, 0, 0, 0.003));
+      fl.rotation.y = (n - 1) * 0.5;
+      g.add(fl);
+      return fl;
+    });
+    g.userData.animar = t => flores.forEach((fl, i) => { fl.rotation.z = Math.sin(t * 1.2 + i) * 0.08; });
+    return g;
+  },
+  costela() {
+    const g = vaso('#3a3f4b', 0.046, 0.055);
+    const verde = M('#2f8f5b', { roughness: 0.6 }), talo = M('#3f9a5a');
+    const ramos = [[0, 0.2, 0.62], [1.9, 0.17, 0.75], [3.6, 0.22, 0.5], [5.0, 0.15, 0.85]].map(([a, h, incl]) => {
+      const pv = new THREE.Group();
+      pv.position.y = 0.055;
+      pv.rotation.y = a;
+      const br = new THREE.Group();
+      br.rotation.x = incl;
+      br.add(malha(cil(0.004, 0.005, h, 5), talo, 0, h / 2, 0));
+      const fl = grupo(girar(bola(verde, 0.04, 0.05, 0.004, -0.012, 0.03, 0), 0, 0, 0.3), girar(bola(verde, 0.04, 0.05, 0.004, 0.012, 0.03, 0), 0, 0, -0.3));
+      fl.position.y = h;
+      fl.rotation.x = 0.6;
+      br.add(fl);
+      pv.add(br);
+      g.add(pv);
+      return br;
+    });
+    g.userData.animar = t => ramos.forEach((b, i) => { b.rotation.z = Math.sin(t * 0.9 + i * 1.7) * 0.05; });
+    return g;
+  },
+  bambu() {
+    const vidro = new THREE.Mesh(cil(0.04, 0.035, 0.07, 16), M('#dff3ff', { transparent: true, opacity: 0.35, roughness: 0.08, depthWrite: false }));
+    vidro.position.y = 0.035;
+    vidro.renderOrder = 2;
+    const g = grupo(vidro, malha(cil(0.036, 0.032, 0.02, 16), M('#d9d2c5', { roughness: 1 }), 0, 0.012, 0));
+    const verde = M('#7fbf4f', { roughness: 0.5 }), no = M('#5a9a3a'), folha = M('#4f9a55');
+    [[-0.014, 0.2, 0.004], [0.012, 0.15, -0.008], [0.002, 0.25, 0.012]].forEach(([x, h, z], n) => {
+      g.add(malha(cil(0.009, 0.009, h, 8), verde, x, h / 2 + 0.01, z));
+      for (let y = 0.05; y < h; y += 0.045) g.add(malha(cil(0.0105, 0.0105, 0.005, 8), no, x, y + 0.01, z));
+      for (const l of [1, -1]) g.add(girar(bola(folha, 0.006, 0.035, 0.012, x + l * 0.018, h + 0.02, z), 0, n, -l * 0.6));
+    });
+    return g;
   }
 };
 
@@ -388,6 +672,42 @@ const COMPUTADORES = {
     for (let l = 0; l < 3; l++) for (let c = 0; c < 9; c++) g.add(malha(cil(0.01, 0.01, 0.008, 8), tecla, -0.108 + c * 0.027 + l * 0.006, 0.054 + l * 0.006, -0.075 + l * 0.03));
     g.userData.tela = null;
     return g;
+  },
+  desktop() {
+    const preto = M('#22252e', { roughness: 0.4 }), tela = L('#bfe0ff');
+    const g = grupo(
+      malha(caixa(0.35, 0.21, 0.016), preto, 0, 0.175, 0.13), malha(caixa(0.03, 0.08, 0.02), preto, 0, 0.045, 0.14), malha(caixa(0.14, 0.01, 0.09), preto, 0, 0.005, 0.14),
+      malha(caixa(0.27, 0.012, 0.09), M('#e8eaee', { roughness: 0.5 }), -0.02, 0.006, -0.05), malha(caixa(0.25, 0.003, 0.07), M('#b9bec6', { roughness: 0.6 }), -0.02, 0.013, -0.05),
+      bola(M('#e8eaee', { roughness: 0.4 }), 0.02, 0.012, 0.03, 0.16, 0.008, -0.05)
+    );
+    const vidro = new THREE.Mesh(new THREE.PlaneGeometry(0.32, 0.18), tela);
+    vidro.position.set(0, 0.175, 0.1215);
+    vidro.rotation.y = Math.PI;
+    g.add(vidro);
+    g.userData.tela = tela;
+    return g;
+  },
+  holo() {
+    const tela = L('#5ff0e6', { transparent: true, opacity: 0.55, side: THREE.DoubleSide, depthWrite: false });
+    const painel = new THREE.Mesh(new THREE.PlaneGeometry(0.34, 0.2), tela);
+    painel.position.set(0, 0.2, 0.1);
+    painel.rotation.y = Math.PI;
+    painel.renderOrder = 3;
+    const teclado = new THREE.Mesh(new THREE.PlaneGeometry(0.26, 0.09), L('#8ff5ee', { transparent: true, opacity: 0.4, side: THREE.DoubleSide, depthWrite: false }));
+    teclado.position.set(0, 0.03, -0.05);
+    teclado.rotation.x = -Math.PI / 2;
+    const anel = malha(new THREE.TorusGeometry(0.05, 0.006, 6, 20), L('#5ff0e6'), 0, 0.022, 0.1);
+    anel.rotation.x = Math.PI / 2;
+    const g = grupo(malha(cil(0.07, 0.08, 0.02, 20), M('#2b2e38', { roughness: 0.3, metalness: 0.6 }), 0, 0.01, 0.1), anel, painel, teclado);
+    for (let i = 0; i < 3; i++) {
+      const l = new THREE.Mesh(new THREE.PlaneGeometry(0.2 - i * 0.05, 0.012), L('#eaffff', { transparent: true, opacity: 0.8, depthWrite: false }));
+      l.position.set(-0.04 + i * 0.02, 0.25 - i * 0.04, 0.097);
+      l.rotation.y = Math.PI;
+      g.add(l);
+    }
+    g.userData.tela = tela;
+    g.userData.animar = t => { painel.position.y = 0.2 + Math.sin(t * 1.6) * 0.006; anel.scale.setScalar(1 + Math.sin(t * 3) * 0.08); };
+    return g;
   }
 };
 
@@ -434,6 +754,7 @@ export function criarItem(id) {
   if (!it || !FABRICAS[id]) return null;
   const g = FABRICAS[id]();
   g.scale.multiplyScalar(ESCALA[it.slot] || 1);
+  if (g.userData.par) g.userData.par.scale.copy(g.scale);   // o segundo, para a outra mão
   g.userData.id = id;
   return g;
 }
@@ -489,6 +810,29 @@ const PROPS = {
   },
   livro() {
     return criarLivro('#4a90d9');
+  },
+  // Fone de ouvido: para ouvir música no celular (e dançar).
+  fone() {
+    const preto = M('#23252d', { roughness: 0.45 }), cor = M('#e5533d', { roughness: 0.4 });
+    const g = grupo(new THREE.Mesh(new THREE.TorusGeometry(0.288, 0.016, 6, 22, Math.PI), preto));
+    for (const lado of [1, -1]) {
+      g.add(girar(malha(cil(0.076, 0.076, 0.05, 16), preto, lado * 0.285, -0.015, 0), 0, 0, Math.PI / 2));
+      g.add(girar(malha(cil(0.05, 0.05, 0.012, 16), cor, lado * 0.314, -0.015, 0), 0, 0, Math.PI / 2));
+    }
+    g.userData = { onde: 'cabeca', pos: [0, 0, 0] };
+    return g;
+  },
+  pincel() {
+    const g = grupo(malha(cil(0.006, 0.008, 0.16, 6), M('#c98a4b'), 0, 0.06, 0), malha(cil(0.009, 0.007, 0.02, 6), M('#cfd4da', { metalness: 0.6 }), 0, 0.15, 0), malha(cone(0.01, 0.035, 6), M('#e5533d'), 0, 0.177, 0));
+    g.userData = { onde: 'mao', pos: [0, 0, 0.02], incl: -1.2 };
+    return g;
+  },
+  hotdog() {
+    const g = grupo(bola(M('#e8b96a', { roughness: 0.9 }), 0.03, 0.022, 0.075), bola(M('#b5482e', { roughness: 0.5 }), 0.016, 0.016, 0.085, 0, 0.016, 0));
+    const mostarda = M('#f4d35e');
+    for (let i = 0; i < 5; i++) g.add(bola(mostarda, 0.006, 0.005, 0.01, i % 2 ? 0.006 : -0.006, 0.031, -0.05 + i * 0.025));
+    g.userData = { onde: 'mao', pos: [0, -0.02, 0.03], firme: 0 };
+    return g;
   }
 };
 
@@ -499,32 +843,79 @@ export function criarProp(nome) {
 // ───────────────────────── Pets ─────────────────────────
 // Origem no chão, olhando para +Z. modo: 'parado' | 'andando' | 'dormindo' | 'brincando' | 'comendo'
 
+const DIRS_MANCHAS = [[0.6, 0.7, 0.3], [-0.5, 0.8, 0.1], [0.2, 0.9, -0.4], [-0.7, 0.5, -0.5], [0.8, 0.3, -0.3], [-0.8, 0.3, 0.4], [0.1, 0.95, 0.3], [0.5, 0.5, -0.7], [-0.3, 0.6, 0.7], [0.75, 0.1, 0.55], [-0.75, 0.05, -0.1], [0.3, 0.8, 0]];
+
+// o: cores (cor, cor2 = barriga/focinho/patas, cor3 = orelhas), medidas e opcionais de pelagem:
+// corCabeca, corFocinho, corPata, corOlho, peito, costas, testa, mascara, listras (tigrado), manchas (pintas).
 function quadrupede(o) {
   const g = new THREE.Group(), tudo = new THREE.Group();
   g.add(tudo);
-  const m = M(o.cor, { roughness: 0.85 }), m2 = M(o.cor2, { roughness: 0.85 }), escuro = M('#1d1b1f', { roughness: 0.3 });
+  const pelo = { roughness: 0.85 };
+  const m = M(o.cor, pelo), m2 = M(o.cor2, pelo), escuro = M('#1d1b1f', { roughness: 0.3 });
+  const mCab = o.corCabeca ? M(o.corCabeca, pelo) : m, mFoc = o.corFocinho ? M(o.corFocinho, pelo) : m2, mPata = o.corPata ? M(o.corPata, pelo) : m2;
+  const mLis = o.listras ? M(o.listras, pelo) : null, mMan = o.manchas ? M(o.manchas, pelo) : null;
   const [cx, cy, cz] = o.corpo, r = o.cabeca, yc = o.pernaH + cy * 0.82, fase = Math.random() * 10;
-  const corpo = bola(m, cx, cy, cz, 0, yc, 0);
-  tudo.add(corpo, bola(m2, cx * 0.82, cy * 0.7, cz * 0.75, 0, yc - cy * 0.32, cz * 0.1));
+  const tronco = new THREE.Group();
+  tronco.position.y = yc;
+  tudo.add(tronco);
+  tronco.add(bola(m, cx, cy, cz), bola(m2, cx * 0.82, cy * 0.7, cz * 0.75, 0, -cy * 0.32, cz * 0.1));
+  if (o.peito) tronco.add(bola(M(o.peito, pelo), cx * 0.7, cy * 0.75, cz * 0.4, 0, -cy * 0.1, cz * 0.72));
+  if (o.costas) tronco.add(bola(M(o.costas, pelo), cx * 0.9, cy * 0.62, cz * 0.93, 0, cy * 0.44, -cz * 0.03));
+  if (mLis) for (let i = 0; i < 4; i++) {
+    const zi = cz * (-0.5 + i * 0.33), s = Math.sqrt(1 - Math.pow(zi / cz, 2)) * 1.015;
+    const faixa = malha(new THREE.TorusGeometry(1, 0.085, 5, 14, Math.PI), mLis, 0, 0, zi);
+    faixa.scale.set(cx * s, cy * s, cx * 0.9);
+    tronco.add(faixa);
+  }
+  if (mMan) for (const d of DIRS_MANCHAS) {
+    const n = Math.hypot(d[0], d[1], d[2]) / 0.87;
+    tronco.add(bola(mMan, cx * 0.2, cx * 0.2, cx * 0.2, d[0] / n * cx, d[1] / n * cy, d[2] / n * cz));
+  }
+
   const yCab = yc + cy * 0.5 + r * 0.4;
   const cab = new THREE.Group();
   cab.position.set(0, yCab, cz * 0.8);
   tudo.add(cab);
-  cab.add(bola(m, r, r * 0.92, r * 0.95));
+  cab.add(bola(mCab, r, r * 0.92, r * 0.95));
   const [fx, fy, fz] = o.focinho;
-  cab.add(bola(m2, r * fx, r * fy, r * fz, 0, -r * 0.22, r * 0.8));
+  cab.add(bola(mFoc, r * fx, r * fy, r * fz, 0, -r * 0.22, r * 0.8));
   cab.add(bola(M(o.nariz || '#3a2a2a', { roughness: 0.4 }), r * 0.13, r * 0.1, r * 0.1, 0, -r * 0.13, r * (0.8 + fz * 0.9)));
-  const olhos = [1, -1].map(l => { const e = bola(escuro, r * 0.12, r * 0.16, r * 0.06, l * r * 0.4, r * 0.12, r * 0.86); cab.add(e); return e; });
+  if (o.testa) cab.add(bola(M(o.testa, pelo), r * 0.15, r * 0.42, r * 0.16, 0, r * 0.4, r * 0.8));
+  if (o.mascara) for (const l of [1, -1]) cab.add(bola(M(o.mascara, pelo), r * 0.4, r * 0.38, r * 0.3, l * r * 0.42, -r * 0.2, r * 0.66));
+  if (mLis) {       // o "M" na testa e os riscos das bochechas
+    cab.add(girar(bola(mLis, r * 0.05, r * 0.2, r * 0.05, 0, r * 0.66, r * 0.66), -0.75));
+    for (const l of [1, -1]) {
+      cab.add(girar(bola(mLis, r * 0.045, r * 0.17, r * 0.05, l * r * 0.27, r * 0.62, r * 0.62), -0.75, 0, -l * 0.3));
+      cab.add(girar(bola(mLis, r * 0.16, r * 0.035, r * 0.05, l * r * 0.78, 0, r * 0.5), 0, l * 0.6, l * 0.2));
+    }
+  }
+  if (mMan) for (const d of [[0.5, 0.6, 0.5], [-0.62, 0.25, 0.55], [0.1, 0.9, 0.1], [-0.3, 0.7, -0.4]]) {
+    const n = Math.hypot(d[0], d[1], d[2]) / 0.88;
+    cab.add(bola(mMan, r * 0.19, r * 0.19, r * 0.19, d[0] / n * r, d[1] / n * r * 0.92, d[2] / n * r * 0.95));
+  }
+  const olhos = [1, -1].map(l => {
+    const e = new THREE.Group();
+    e.position.set(l * r * 0.4, r * 0.12, r * 0.86);
+    if (o.corOlho) e.add(bola(M(o.corOlho, { roughness: 0.3 }), r * 0.15, r * 0.17, r * 0.06), bola(escuro, r * 0.06, r * 0.13, r * 0.05, 0, 0, r * 0.03));
+    else e.add(bola(escuro, r * 0.12, r * 0.16, r * 0.06));
+    cab.add(e);
+    return e;
+  });
 
+  const oT = o.orelhaTam || 1;
   const orelhas = [1, -1].map(l => {
     const pv = new THREE.Group();
     if (o.orelha === 'gato') {
       pv.position.set(l * r * 0.55, r * 0.72, 0);
-      pv.add(girar(malha(cone(r * 0.34, r * 0.55, 4), m, 0, r * 0.2, 0), 0, Math.PI / 4, 0), girar(malha(cone(r * 0.2, r * 0.34, 4), M('#ffb4b4'), 0, r * 0.17, r * 0.07), 0, Math.PI / 4, 0));
+      pv.add(girar(malha(cone(r * 0.34, r * 0.55, 4), mCab, 0, r * 0.2, 0), 0, Math.PI / 4, 0), girar(malha(cone(r * 0.2, r * 0.34, 4), M('#ffb4b4'), 0, r * 0.17, r * 0.07), 0, Math.PI / 4, 0));
       pv.rotation.z = -l * 0.3;
+    } else if (o.orelha === 'pontuda') {
+      pv.position.set(l * r * 0.55, r * 0.7, -r * 0.05);
+      pv.add(girar(malha(cone(r * 0.36, r * 0.75, 4), M(o.cor3 || o.cor, pelo), 0, r * 0.3, 0), 0, Math.PI / 4, 0), girar(malha(cone(r * 0.2, r * 0.48, 4), M('#f4f4f2'), 0, r * 0.25, r * 0.09), 0, Math.PI / 4, 0));
+      pv.rotation.z = -l * 0.22;
     } else if (o.orelha === 'cao') {
       pv.position.set(l * r * 0.8, r * 0.55, 0);
-      pv.add(bola(M(o.cor3, { roughness: 0.9 }), r * 0.26, r * 0.52, r * 0.16, 0, -r * 0.4, 0));
+      pv.add(bola(M(o.cor3, { roughness: 0.9 }), r * 0.26 * oT, r * 0.52 * oT, r * 0.16, 0, -r * 0.4 * oT, 0));
       pv.rotation.z = l * 0.3;
     } else if (o.orelha === 'coelho') {
       pv.position.set(l * r * 0.38, r * 0.75, -r * 0.1);
@@ -541,7 +932,7 @@ function quadrupede(o) {
   const pernas = [[1, 1], [-1, 1], [1, -1], [-1, -1]].map(([l, f]) => {
     const pv = new THREE.Group();
     pv.position.set(l * cx * 0.55, o.pernaH, f * cz * 0.55);
-    pv.add(malha(cil(o.pernaR, o.pernaR * 0.9, o.pernaH, 8), m, 0, -o.pernaH / 2, 0), bola(m2, o.pernaR * 1.15, o.pernaR * 0.7, o.pernaR * 1.4, 0, -o.pernaH + o.pernaR * 0.5, o.pernaR * 0.3));
+    pv.add(malha(cil(o.pernaR, o.pernaR * 0.9, o.pernaH, 8), m, 0, -o.pernaH / 2, 0), bola(mPata, o.pernaR * 1.15, o.pernaR * 0.7, o.pernaR * 1.4, 0, -o.pernaH + o.pernaR * 0.5, o.pernaR * 0.3));
     tudo.add(pv);
     return pv;
   });
@@ -549,19 +940,22 @@ function quadrupede(o) {
   const rabo = new THREE.Group();
   rabo.position.set(0, yc + cy * 0.25, -cz * 0.88);
   tudo.add(rabo);
+  const mRabo = o.corRabo ? M(o.corRabo, pelo) : m;
   if (o.rabo === 'gato') {
     let pai = rabo;
     for (let i = 0; i < 4; i++) {
       const seg = new THREE.Group();
       seg.position.y = i ? r * 0.42 : 0;
       seg.rotation.x = i ? 0.35 : -0.9;
-      seg.add(malha(new THREE.CapsuleGeometry(r * 0.13, r * 0.36, 3, 8), m, 0, r * 0.2, 0));
+      seg.add(malha(new THREE.CapsuleGeometry(r * 0.13, r * 0.36, 3, 8), mLis && i % 2 ? mLis : mRabo, 0, r * 0.2, 0));
       pai.add(seg);
       pai = seg;
     }
   } else if (o.rabo === 'cao') {
-    rabo.add(malha(new THREE.CapsuleGeometry(r * 0.13, r * 0.6, 3, 8), m, 0, r * 0.38, 0));
+    rabo.add(malha(new THREE.CapsuleGeometry(r * 0.13, r * 0.6, 3, 8), mRabo, 0, r * 0.38, 0));
     rabo.rotation.x = -0.7;
+  } else if (o.rabo === 'enrolado') {
+    rabo.add(girar(malha(new THREE.TorusGeometry(r * 0.26, r * 0.11, 6, 12, Math.PI * 1.5), mRabo, 0, r * 0.32, r * 0.05), 0, Math.PI / 2, 0));
   } else if (o.rabo === 'coelho') {
     rabo.add(malha(esf(r * 0.34, 10, 8), m2, 0, -cy * 0.1, 0));
   } else {
@@ -571,6 +965,7 @@ function quadrupede(o) {
   let passo = 0, baixo = 0, cabX = 0;
   return {
     grupo: g,
+    boca: new THREE.Vector3(0, yCab - r * 0.3, cz * 0.8 + r * (0.85 + fz * 0.9)),   // onde carrega o brinquedo
     atualizar(t, dt, modo, vel = 1) {
       const anda = modo === 'andando', dorme = modo === 'dormindo', come = modo === 'comendo', brinca = modo === 'brincando';
       if (anda) passo += dt * 13 * vel;
@@ -587,9 +982,10 @@ function quadrupede(o) {
       cab.rotation.set(cabX, dorme || come ? 0 : Math.sin(t * 0.6 + fase) * 0.4, dorme ? 0.2 : 0);
       cab.position.y = yCab - baixo * cy * 0.45 - (come ? cy * 0.25 : 0);
       const fechado = dorme || ((t + fase) % 3.7) < 0.12;
-      olhos.forEach(e => { e.scale.y = r * 0.16 * (fechado ? 0.12 : 1); });
-      corpo.scale.y = cy * (1 + Math.sin(t * (dorme ? 1.3 : 2.4) + fase) * 0.03);
+      olhos.forEach(e => { e.scale.y = fechado ? 0.12 : 1; });
+      tronco.scale.y = 1 + Math.sin(t * (dorme ? 1.3 : 2.4) + fase) * 0.03;
       if (o.rabo === 'cao') rabo.rotation.z = dorme ? 0 : Math.sin(t * (brinca || anda ? 16 : 9)) * 0.6;
+      else if (o.rabo === 'enrolado') rabo.rotation.z = dorme ? 0 : Math.sin(t * (brinca || anda ? 16 : 9)) * 0.25;
       else if (o.rabo === 'gato') rabo.rotation.z = Math.sin(t * 1.6 + fase) * (dorme ? 0.05 : 0.3);
       else if (o.rabo === 'rato') rabo.rotation.y = Math.sin(t * 3 + fase) * 0.3;
       if (o.orelha === 'coelho') orelhas.forEach((pv, i) => { pv.rotation.x = Math.sin(t * 2 + i) * 0.08 - baixo * 0.9; });
@@ -618,7 +1014,7 @@ function periquito() {
   for (const l of [1, -1]) tudo.add(malha(cil(0.003, 0.003, 0.014, 4), M('#f2a03d'), l * 0.014, 0.006, 0.005));
   const fase = Math.random() * 10;
   return {
-    grupo: g, noOmbro: true,
+    grupo: g, noOmbro: true, boca: new THREE.Vector3(0, 0.105, 0.05),
     atualizar(t, dt, modo) {
       const anda = modo === 'andando', dorme = modo === 'dormindo';
       const bate = anda ? Math.abs(Math.sin(t * 28)) * 1.2 : ((t + fase) % 5.5) < 0.5 && !dorme ? Math.abs(Math.sin(t * 30)) * 1.0 : 0;
@@ -629,9 +1025,19 @@ function periquito() {
   };
 }
 
+const GATO = { corpo: [0.078, 0.07, 0.13], cabeca: 0.08, pernaH: 0.06, pernaR: 0.022, focinho: [0.5, 0.34, 0.3], nariz: '#ff8fab', orelha: 'gato', rabo: 'gato' };
+const CAO = { corpo: [0.088, 0.082, 0.15], cabeca: 0.09, pernaH: 0.08, pernaR: 0.026, focinho: [0.5, 0.42, 0.52], orelha: 'cao', rabo: 'cao' };
+const bicho = (base, o) => () => quadrupede(Object.assign({}, base, o));
 const PETS = {
-  gato: () => quadrupede({ cor: '#e8964a', cor2: '#fff1dc', corpo: [0.078, 0.07, 0.13], cabeca: 0.08, pernaH: 0.06, pernaR: 0.022, focinho: [0.5, 0.34, 0.3], nariz: '#ff8fab', orelha: 'gato', rabo: 'gato' }),
-  cachorro: () => quadrupede({ cor: '#d9a05a', cor2: '#f6e6c8', cor3: '#a8702f', corpo: [0.088, 0.082, 0.15], cabeca: 0.09, pernaH: 0.08, pernaR: 0.026, focinho: [0.5, 0.42, 0.52], orelha: 'cao', rabo: 'cao' }),
+  gato: bicho(GATO, { cor: '#e8964a', cor2: '#fff1dc', listras: '#c9742f', corOlho: '#7fae4a' }),
+  frajola: bicho(GATO, { cor: '#1d1b1f', cor2: '#ffffff', peito: '#ffffff', testa: '#ffffff', corOlho: '#e8c84a' }),
+  // Jorge: tigrado castanho-acinzentado de listras escuras, focinho e peito brancos, olhos verdes.
+  jorge: bicho(GATO, { cor: '#857763', cor2: '#f6efe4', peito: '#f6efe4', listras: '#2a2420', corOlho: '#9bbf5a', nariz: '#c9785e' }),
+  cachorro: bicho(CAO, { cor: '#d9a05a', cor2: '#f6e6c8', cor3: '#a8702f' }),
+  pug: bicho(CAO, { cor: '#e6c9a0', cor2: '#f3e2c4', cor3: '#3a2f2a', corFocinho: '#3a2f2a', corPata: '#e6c9a0', corpo: [0.085, 0.078, 0.12], cabeca: 0.095, pernaH: 0.055, focinho: [0.56, 0.4, 0.26], orelhaTam: 0.7, rabo: 'enrolado' }),
+  salsicha: bicho(CAO, { cor: '#8a5230', cor2: '#b9783f', cor3: '#6b3d22', corpo: [0.07, 0.066, 0.2], cabeca: 0.076, pernaH: 0.038, pernaR: 0.022, focinho: [0.42, 0.36, 0.72], orelhaTam: 1.25 }),
+  dalmata: bicho(CAO, { cor: '#fbfbf7', cor2: '#ffffff', cor3: '#22252e', manchas: '#22252e' }),
+  husky: bicho(CAO, { cor: '#f4f4f2', cor2: '#ffffff', cor3: '#5d6673', corCabeca: '#6f7885', costas: '#6f7885', mascara: '#f7f7f5', testa: '#f7f7f5', corOlho: '#6fc3ea', orelha: 'pontuda', rabo: 'enrolado', corRabo: '#6f7885', focinho: [0.46, 0.4, 0.56] }),
   rato: () => quadrupede({ cor: '#b9b6bd', cor2: '#f3ecee', corpo: [0.042, 0.04, 0.062], cabeca: 0.042, pernaH: 0.018, pernaR: 0.01, focinho: [0.42, 0.36, 0.5], nariz: '#ff8fab', orelha: 'rato', rabo: 'rato' }),
   coelho: () => quadrupede({ cor: '#f7f3ee', cor2: '#ffffff', corpo: [0.072, 0.076, 0.1], cabeca: 0.07, pernaH: 0.04, pernaR: 0.022, focinho: [0.5, 0.36, 0.3], nariz: '#ff8fab', orelha: 'coelho', rabo: 'coelho', pula: true }),
   periquito
@@ -642,6 +1048,13 @@ export function criarPet(id) {
   const pet = PETS[id]();
   pet.id = id;
   pet.grupo.scale.setScalar(id === 'rato' ? 1.5 : id === 'periquito' ? 1.25 : 1.35);
+  // Área de clique generosa e invisível: os pets são pequenos demais para acertar de primeira.
+  const raio = pet.noOmbro ? 0.1 : id === 'rato' ? 0.13 : 0.2;
+  const alvo = new THREE.Mesh(esf(1, 8, 6), new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false }));
+  alvo.scale.setScalar(raio);
+  alvo.position.y = raio * 0.75;
+  pet.grupo.add(alvo);
+  pet.alvo = alvo;
   return pet;
 }
 
@@ -697,13 +1110,25 @@ export function criarEmotes(pai) {
   };
 }
 
-// ───────────────────────── Miniaturas ─────────────────────────
+// ───────────────────────── Miniaturas e retratos ─────────────────────────
 // Cada item é desenhado uma vez numa imagem de fundo transparente. O CSS transforma a
-// imagem em silhueta quando o item ainda está bloqueado.
+// imagem em silhueta quando o item ainda está bloqueado. Cabelos, olhos, barbas e roupas
+// são fotografados já vestidos no personagem (retratos).
 
 let estudio = null;
 const miniaturas = new Map();
+const retratos = new Map();
 const TAM = 168;
+const MANEQUIM = { pele: '#eadbc8', cabelo: 'careca', camisa: '#d9d2c5', calca: '#b9b0a2' };
+const QUADRO_SLOT = { acessorio: 'cabeca', tatuagem: 'braco', pulso: 'pulso', top: 'tronco', baixo: 'pernas', traje: 'corpo' };
+// Enquadramentos por parte do corpo: deslocamento a partir da cabeça [x, y], raio e direção da câmera.
+const QUADROS = {
+  tronco: [0, -0.42, 0.33, [0.3, 0.12, 1]],
+  pernas: [0, -0.74, 0.36, [0.3, 0.18, 1]],
+  braco: [0.25, -0.52, 0.17, [1, 0.12, 0.9]],
+  pulso: [-0.25, -0.57, 0.15, [-1, 0.15, 0.9]]
+};
+const V3 = new THREE.Vector3();
 
 function prepararEstudio() {
   const r = new THREE.WebGLRenderer({ antialias: true, alpha: true });
@@ -722,46 +1147,109 @@ function prepararEstudio() {
   return { r, cena, cam: new THREE.PerspectiveCamera(28, 1, 0.01, 30) };
 }
 
-export function miniatura(id) {
-  if (miniaturas.has(id)) return miniaturas.get(id);
-  const it = ITEM[id];
+function fotografar(obj, centro, raio, dir) {
+  const { r, cena, cam } = estudio;
+  cena.add(obj);
+  obj.updateMatrixWorld(true);
+  const dist = (raio / Math.sin((cam.fov / 2) * Math.PI / 180)) * 1.02;
+  cam.position.set(dir[0], dir[1], dir[2]).normalize().multiplyScalar(dist).add(centro);
+  cam.lookAt(centro);
+  r.render(cena, cam);
+  const url = r.domElement.toDataURL('image/png');
+  cena.remove(obj);
+  return url;
+}
+
+// Retrato de um personagem. quadro: 'cabeca' | 'rosto' | 'tronco' | 'pernas' | 'corpo' | 'braco' | 'pulso'
+// soCache: devolve '' se a imagem ainda não foi feita (quem chama põe na fila).
+export function fotoChar(cfg, quadro = 'cabeca', soCache = false) {
+  const chave = quadro + JSON.stringify(cfg);
+  if (retratos.has(chave)) return retratos.get(chave);
+  if (soCache) return '';
   let url = '';
   try {
     if (!estudio) estudio = prepararEstudio();
-    const { r, cena, cam } = estudio;
-    let obj = null, alvo = null, dir = [0.5, 0.5, 1], limpar = null;
-    if (it && it.slot === 'acessorio') {
-      const p = criarPersonagem({ pele: '#eadbc8', cabelo: 'careca', acessorio: id, camisa: '#d9d2c5', calca: '#b9b0a2' });
-      p.atualizar(0, 0, { base: 'pe', gesto: '' });
-      p.grupo.scale.setScalar(1);
-      obj = p.grupo; alvo = p.cabeca; dir = [0.35, 0.12, 1];
-      limpar = () => p.descartar();
-    } else if (it && it.slot === 'pet') {
+    const p = criarPersonagem(cfg, { pronto: true });
+    p.atualizar(0, 0, { base: 'pe', gesto: '' });
+    p.grupo.updateMatrixWorld(true);
+    const c = new THREE.Vector3(), cx = new THREE.Box3();
+    let raio, dir;
+    if (quadro === 'cabeca') { cx.setFromObject(p.cabeca); cx.getCenter(c); raio = cx.getSize(V3).length() / 2; dir = [0.35, 0.12, 1]; }
+    else if (quadro === 'rosto') { p.cabeca.getWorldPosition(c); c.y -= 0.035; c.z += 0.1; raio = 0.19; dir = [0.22, 0.03, 1]; }
+    else if (quadro === 'corpo') { cx.setFromObject(p.grupo); cx.getCenter(c); raio = cx.getSize(V3).length() / 2 * 0.86; dir = [0.3, 0.1, 1]; }
+    else {
+      const q = QUADROS[quadro] || QUADROS.tronco;
+      p.cabeca.getWorldPosition(c);
+      c.set(q[0], c.y + q[1], 0.02);
+      raio = q[2];
+      dir = q[3];
+    }
+    url = fotografar(p.grupo, c, raio, dir);
+    p.descartar();
+  } catch (e) {
+    console.warn('retrato', quadro, e);
+  }
+  if (retratos.size > 700) retratos.delete(retratos.keys().next().value);
+  retratos.set(chave, url);
+  return url;
+}
+
+// base: o personagem em quem mostrar acessórios e roupas (sem ele, um manequim neutro).
+export function miniatura(id, base, soCache = false) {
+  const it = ITEM[id];
+  if (it && QUADRO_SLOT[it.slot]) {
+    const ch = Object.assign({}, base || MANEQUIM, { [it.slot]: id });
+    if (it.slot === 'top' || it.slot === 'baixo') ch.traje = '';
+    if (it.slot === 'tatuagem' || it.slot === 'pulso') { ch.traje = ''; ch.top = 'top_lisa'; }
+    return fotoChar(ch, QUADRO_SLOT[it.slot], soCache);
+  }
+  if (miniaturas.has(id)) return miniaturas.get(id);
+  if (soCache) return '';
+  let url = '';
+  try {
+    if (!estudio) estudio = prepararEstudio();
+    let obj = null, dir = [0.5, 0.5, 1];
+    if (it && it.slot === 'pet') {
       const pet = criarPet(id);
+      pet.alvo.removeFromParent();
       pet.atualizar(0, 0.016, 'parado');
-      obj = pet.grupo; dir = [0.7, 0.3, 1];
+      obj = pet.grupo;
+      dir = [0.7, 0.3, 1];
     } else {
       obj = criarItem(id);
       if (it && (it.slot === 'computador' || it.slot === 'diversao')) dir = [-0.5, 0.45, -1];
+      if (obj && obj.userData.vista) dir = obj.userData.vista;
       if (obj && obj.userData.animar) obj.userData.animar(0.4);
     }
     if (obj) {
-      cena.add(obj);
       obj.updateMatrixWorld(true);
-      const caixaLim = new THREE.Box3().setFromObject(alvo || obj);
-      const centro = caixaLim.getCenter(new THREE.Vector3());
-      const raio = caixaLim.getSize(new THREE.Vector3()).length() / 2;
-      const dist = (raio / Math.sin((cam.fov / 2) * Math.PI / 180)) * 1.02;
-      cam.position.set(...dir).normalize().multiplyScalar(dist).add(centro);
-      cam.lookAt(centro);
-      r.render(cena, cam);
-      url = r.domElement.toDataURL('image/png');
-      cena.remove(obj);
-      if (limpar) limpar(); else descartarObjeto(obj);
+      const caixaLim = new THREE.Box3().setFromObject(obj);
+      url = fotografar(obj, caixaLim.getCenter(new THREE.Vector3()), caixaLim.getSize(V3).length() / 2, dir);
+      descartarObjeto(obj);
+      if (obj.userData.par) descartarObjeto(obj.userData.par);
     }
   } catch (e) {
     console.warn('miniatura', id, e);
   }
   miniaturas.set(id, url);
   return url;
+}
+
+// Preenche as imagens aos poucos, sem travar a tela: fazer() devolve o endereço da imagem.
+const fila = [];
+let rodando = false;
+function processarFila() {
+  const t0 = performance.now();
+  while (fila.length && performance.now() - t0 < 12) {
+    const [img, fazer] = fila.shift();
+    if (!img.isConnected) continue;
+    const url = fazer();
+    if (url) img.src = url;
+  }
+  if (fila.length) setTimeout(processarFila, 16);
+  else rodando = false;
+}
+export function fotoNaFila(img, fazer) {
+  fila.push([img, fazer]);
+  if (!rodando) { rodando = true; setTimeout(processarFila, 0); }
 }
