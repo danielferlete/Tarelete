@@ -92,7 +92,7 @@ function normalizarConta(b) {
     livros,
     humor: humorValido(b.humor),
     tarefas: (Array.isArray(b.tarefas) ? b.tarefas : []).slice(0, 40)
-      .map(t => ({ id: String((t && t.id) || '').slice(0, 12), txt: String((t && t.txt) || '').slice(0, 80), ok: !!(t && t.ok) }))
+      .map(t => ({ id: String((t && t.id) || '').slice(0, 12), txt: String((t && t.txt) || '').slice(0, 80), ok: !!(t && t.ok), p: !!(t && t.p) }))
       .filter(t => t.id && t.txt),
     hoje: { d: String(h.d || ''), p: natural(h.p), ms: Math.max(0, Number(h.ms) || 0) }
   };
@@ -900,6 +900,7 @@ function tique() {
   const s = estado.sala;
   if (!s) return;
   const t = agora();
+  limparChat(t);
   const c = calcular(s, t);
   const chave = c.fase + c.indice;
   if (ultimaChave !== null && chave !== ultimaChave && c.fase !== 'ocioso') anunciar(c, s);
@@ -1953,6 +1954,7 @@ $('#btn-moedas-teste').onclick = () => mutarConta(c => { c.bonus += 100; });
 
 // ───────────────────────── Tarefas ─────────────────────────
 
+const BONUS_TAREFA = 5;   // moedas por tarefa concluída (uma vez por tarefa)
 let tarefasVistas = '';
 function renderTarefas() {
   const c = estado.conta;
@@ -1967,7 +1969,15 @@ function renderTarefas() {
     if (t.ok) feitas++;
     const li = el('li', t.ok ? 'feita' : ''), rot = el('label'), cx = el('input', '', null, { type: 'checkbox' });
     cx.checked = t.ok;
-    cx.onchange = () => mutarConta(k => { const a = k.tarefas.find(x => x.id === t.id); if (a) a.ok = cx.checked; });
+    cx.onchange = () => {
+      if (cx.checked && !t.p) toast(`Tarefa concluída: +${BONUS_TAREFA} moedas!`);
+      mutarConta(k => {
+        const a = k.tarefas.find(x => x.id === t.id);
+        if (!a) return;
+        a.ok = cx.checked;
+        if (a.ok && !a.p) { a.p = true; k.bonus += BONUS_TAREFA; }
+      });
+    };
     rot.append(cx, el('span', '', t.txt));
     const x = el('button', 'x', '×', { 'aria-label': 'Remover tarefa: ' + t.txt });
     x.onclick = () => mutarConta(k => { k.tarefas = k.tarefas.filter(a => a.id !== t.id); });
@@ -2007,8 +2017,19 @@ function novaMensagem(m) {
   tocar('msg');
   if (painelChat.dataset.aberto !== 'true') { chatNovas++; renderSelo(); }
 }
+// O chat se apaga de 30 em 30 minutos: nas viradas de :00 e :30 somem as mensagens anteriores.
+const corteChat = t => Math.floor(t / 1800000) * 1800000;
+let chatCorte = 0, chatFaxina = 0;
+function limparChat(t) {
+  const corte = corteChat(t), s = estado.sala;
+  if (corte !== chatCorte) { chatCorte = corte; renderChat(); }
+  if (!salaCarregada || !estado.usuario || chatFaxina === corte || !s.chat.some(m => m.t < corte)) return;
+  chatFaxina = corte;
+  mutar((k, agoraK) => { const c = corteChat(agoraK); k.chat = k.chat.filter(m => m.t >= c); return k; });
+}
 function renderChat() {
-  const s = estado.sala, lista = $('#chat-lista');
+  const lista = $('#chat-lista'), corte = corteChat(agora());
+  const s = { chat: estado.sala.chat.filter(m => m.t >= corte) };
   const assinatura = s.chat.map(m => m.i).join(',');
   if (assinatura !== chatAssinatura) {
     chatAssinatura = assinatura;
@@ -2034,7 +2055,7 @@ $('#chat-form').onsubmit = e => {
   mutar((s, t) => {
     if (s.chat.some(k => k.i === m.i)) return s;
     s.chat.push(Object.assign({ t }, m));
-    s.chat = s.chat.slice(-25);
+    s.chat = s.chat.filter(k => k.t >= corteChat(t)).slice(-25);
     return s;
   });
 };
