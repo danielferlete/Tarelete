@@ -5,19 +5,20 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import {
   criarPersonagem, normalizarChar, charAleatorio, PRESETS,
   PELES, CORES_CABELO, CORES_ROUPA, CORES_CALCA, CORES_OLHOS, CABELOS, OLHOS, BARBAS, MAQUIAGENS, MARCAS
-} from './personagem.js?v=10';
-import { criarMesa, CENARIOS, CORES_ASSENTO } from './cenarios.js?v=10';
-import { criarBoneco } from './boneco.js?v=10';
-import { criarEmotes, criarPet, criarItem, miniatura, fotoChar, fotoDe, fotoNaFila, descartarObjeto } from './itens3d.js?v=10';
+} from './personagem.js?v=11';
+import { criarMesa, CENARIOS, CORES_ASSENTO } from './cenarios.js?v=11';
+import { criarBoneco } from './boneco.js?v=11';
+import { criarEmotes, criarPet, criarItem, miniatura, fotoChar, fotoDe, fotoNaFila, descartarObjeto } from './itens3d.js?v=11';
 import {
   ITENS, ITEM, LIVROS, LIVRO, MS_POR_MOEDA, MS_LIVRO, CATEGORIAS_SNACK, EFEITOS,
   EQ_PADRAO, TOTAL_RECOMPENSAS, doSlot, normalizarEq, possui, precoDe, raridade
-} from './catalogo.js?v=10';
-import { ATRACOES, atracaoDaVez, criarAtracao } from './atracoes.js?v=10';
-import { criarMusica } from './musica.js?v=10';
-import { criarTelao, lerLink } from './telao.js?v=10';
-import { HUMORES, HUMOR, REACOES, REACAO, criarEmoji, criarReacao, criarHumores, criarReacoes, PREMIO } from './emojis.js?v=10';
-import { criarBackendFirebase, criarBackendLocal } from './sync.js?v=10';
+} from './catalogo.js?v=11';
+import { ATRACOES, atracaoDaVez, criarAtracao } from './atracoes.js?v=11';
+import { criarMusica } from './musica.js?v=11';
+import { criarTelao, lerLink } from './telao.js?v=11';
+import { HUMORES, HUMOR, REACOES, REACAO, criarEmoji, criarReacao, criarHumores, criarReacoes, PREMIO } from './emojis.js?v=11';
+import { criarBackendFirebase, criarBackendLocal } from './sync.js?v=11';
+import { criarVoz } from './voz.js?v=11';
 
 const $ = s => document.querySelector(s);
 const LS = {
@@ -623,6 +624,8 @@ function sentar(i, depois) {
 }
 function levantar() {
   const eu = uid();
+  querVoz = false;
+  if (voz) voz.sair();
   estado.quero = -1;
   estado.at = null;
   pedido = '';
@@ -756,6 +759,7 @@ function entrarSala(id) {
   videoVisto = null;
   quadro.feitos = null;
   $('#sala-nome').textContent = id;
+  if (voz) voz.trocarSala(id);
   renderSala();
   cancelarAssinatura = estado.backend.assinar(id, aoSnapshot, tratarErro);
 }
@@ -1184,7 +1188,7 @@ function renderDoca() {
   botoesDoca.pet.hidden = !ITEM[eq.pet];
   if (botoesDoca.pet.hidden) fecharMenuPet();
   if (eq.diversao !== 'celular') fecharMenuDiv();
-  for (const k of ['guarda', 'geladeira', 'ler', 'div', 'pet', 'passear']) {
+  for (const k of ['guarda', 'geladeira', 'ler', 'div', 'pet', 'passear', 'voz']) {
     const bloqueado = !livre || (!sentado && k !== 'guarda');
     botoesDoca[k].style.opacity = bloqueado ? '.45' : '';
     botoesDoca[k].title = !livre ? MSG_FOCO : !sentado && k !== 'guarda' ? 'Sente à mesa primeiro' : '';
@@ -1200,11 +1204,74 @@ function renderDoca() {
   if (cartomante >= 0) botoesDoca.tarot.textContent = 'Consultar tarot · ' + (estado.sala.seats[cartomante].nome || 'colega');
   botoesDoca.tarot.setAttribute('aria-pressed', String(!!at && at.k === 'tarot'));
   avisarConsultas();
+  conferirVoz();
   botoesDoca.humor.classList.toggle('ligado', !!estado.conta.humor);
   botoesDoca.reagir.style.opacity = sentado ? '' : '.45';
   botoesDoca.reagir.title = sentado ? '' : 'Sente à mesa primeiro';
   if (!sentado) fecharMenuReagir();
   renderMenuTelao();
+}
+// ── Voz nos intervalos (áudio direto entre os navegadores; ver voz.js)
+let voz = null, querVoz = false;
+const MSG_VOZ = {
+  suporte: 'Este navegador não tem chamada de voz.',
+  permissao: 'Libere o microfone para este site no navegador e tente de novo.',
+  microfone: 'Nenhum microfone encontrado.',
+  sala: 'Entre numa sala primeiro.',
+  erro: 'Não foi possível abrir o microfone.'
+};
+const noAssento = u => { for (let i = 0; i < 4; i++) { const o = estado.sala && estado.sala.seats[i]; if (o && o.uid === u) return o; } return null; };
+let avisoRede = 0;
+function iniciarVoz(falso) {
+  voz = criarVoz({
+    backend: estado.backend, meuUid: uid, valido: u => !!noAssento(u), aoMudar: renderVoz, falso,
+    aoAvisar: () => {
+      if (Date.now() - avisoRede < 60000) return;
+      avisoRede = Date.now();
+      toast('A voz não ligou com alguém: a rede de um dos dois bloqueia a conexão direta.');
+    }
+  });
+}
+async function ligarVoz(auto) {
+  const r = await voz.entrar();
+  if (r === '') toast(auto ? 'Intervalo: sua voz está ligada de novo.' : 'Voz ligada. Ela fecha sozinha quando o foco começar.');
+  else if (r !== 'cancelado') { querVoz = false; toast(MSG_VOZ[r] || MSG_VOZ.erro); }
+  renderVoz();
+}
+function alternarVoz() {
+  if (!voz) return;
+  if (voz.ativo || voz.entrando || querVoz) { querVoz = false; voz.sair(); toast('Você saiu da voz.'); return; }
+  querVoz = true;
+  ligarVoz(false);
+}
+// A voz só fica aberta com a pessoa sentada e fora do foco; no intervalo seguinte ela volta sozinha.
+function conferirVoz() {
+  if (!voz) return;
+  const pode = estado.meu >= 0 && podeBrincar();
+  if (!pode && (voz.ativo || voz.entrando)) {
+    voz.sair();
+    if (estado.meu >= 0) toast('Foco: a voz fechou e volta no intervalo.');
+  } else if (pode && querVoz && !voz.ativo && !voz.entrando) ligarVoz(true);
+  else voz.conferir();
+  renderVoz();
+}
+function renderVoz() {
+  if (!voz) return;
+  const b = botoesDoca.voz, mic = botoesDoca.mic, gente = voz.pessoas(), outros = gente.filter(g => !g.eu).length;
+  b.hidden = !voz.suporte;
+  b.setAttribute('aria-pressed', String(voz.ativo));
+  b.textContent = voz.entrando ? 'Voz…' : voz.ativo ? 'Voz · sair' : outros ? 'Voz · ' + outros : 'Voz';
+  mic.hidden = !voz.ativo;
+  mic.classList.toggle('mudo', voz.mudo);
+  mic.textContent = voz.mudo ? 'Microfone mudo' : 'Microfone aberto';
+  // Quem está na voz ganha uma bolinha no nome; quem está falando, um contorno verde.
+  for (let i = 0; i < 4; i++) {
+    const o = estado.sala && estado.sala.seats[i], g = o && gente.find(x => x.uid === o.uid), r = rotulos[i];
+    r.classList.toggle('voz', !!g && (g.eu || g.estado !== 'falhou'));
+    r.classList.toggle('voz-falhou', !!g && g.estado === 'falhou');
+    r.classList.toggle('voz-ligando', !!g && g.estado === 'ligando');
+    r.classList.toggle('falando', !!g && g.falando);
+  }
 }
 function permitido(precisaAssento = true) {
   if (!estado.usuario || !estado.conta || !estado.conta.char) return false;
@@ -1446,6 +1513,8 @@ doca.addEventListener('click', e => {
   if (acao === 'geladeira') pedirJanela('geladeira');
   else if (acao === 'ler') abrirLeitor();
   else if (acao === 'tarot') consultarTarot();
+  else if (acao === 'voz') alternarVoz();
+  else if (acao === 'mic') { if (voz) voz.alternarMudo(); }
   else if (acao === 'div') { if (estado.conta.eq.diversao !== 'celular') usarDiversao(); else if (menuDiv.hidden) abrirMenuDiv(); else fecharMenuDiv(); }
   else if (acao === 'pet') { if (menuPet.hidden) abrirMenuPet(); else fecharMenuPet(); }
   else if (acao === 'passear') { if (menuPasseio.hidden) abrirMenuPasseio(); else fecharMenuPasseio(); }
@@ -2520,6 +2589,8 @@ function primeiroNome(n) { return String(n || '').trim().split(/\s+/)[0].slice(0
 async function aoUsuario(u) {
   if (cancelarConta) { cancelarConta(); cancelarConta = null; }
   if (!u) {
+    querVoz = false;
+    if (voz) voz.trocarSala('');
     estado.usuario = null;
     if (cancelarAssinatura) { cancelarAssinatura(); cancelarAssinatura = null; }
     estado.servidor = null;
@@ -2675,12 +2746,14 @@ formLogin.addEventListener('submit', async e => {
 
 $('#btn-sair').onclick = async () => {
   estado.quero = -1;
+  querVoz = false;
+  if (voz) await voz.sair();
   await descarregar();
   await sairDoAssento(estado.salaId);
   if (estado.backend.tipo === 'local' && !estado.backend.comLogin) { location.search = ''; return; }
   estado.backend.sair();
 };
-addEventListener('pagehide', () => { anotarVolta(); descarregar(); if (estado.meu >= 0) sairDoAssento(estado.salaId); });
+addEventListener('pagehide', () => { if (voz) voz.sair(); anotarVolta(); descarregar(); if (estado.meu >= 0) sairDoAssento(estado.salaId); });
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) descarregar();
   else { batida(); tique(); }
@@ -2758,6 +2831,8 @@ async function iniciar() {
       return;
     }
   }
+  iniciarVoz(estado.backend.tipo === 'local' && new URLSearchParams(location.search).get('voz') === 'teste');
+  if (window.pomodoro) window.pomodoro.voz = voz;
   estado.backend.aoMudarUsuario(aoUsuario);
 }
 iniciar();

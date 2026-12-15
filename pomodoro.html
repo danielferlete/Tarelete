@@ -268,6 +268,13 @@ button.pill:hover{background:#fff}
 .premio-livro{display:block;margin-top:1px;color:#8a6200!important;font-size:10.5px!important}
 #modal-premio{z-index:60}
 .acao.tarot{background:#5b3fa8;color:#fff}
+.acao[aria-pressed=true]:hover:not(:disabled){background:var(--tinta)}
+.acao.mic,.acao.mic:hover:not(:disabled){background:#1f8a4c;color:#fff}
+.acao.mic.mudo,.acao.mic.mudo:hover:not(:disabled){background:var(--tomate)}
+.rotulo.voz::before,.rotulo.voz-falhou::before{content:"";display:inline-block;width:7px;height:7px;border-radius:50%;background:#4fe08a;margin-right:6px;vertical-align:1px}
+.rotulo.voz-ligando::before{background:#ffd35c}
+.rotulo.voz-falhou::before{background:#aaa}
+.rotulo.falando{box-shadow:0 0 0 3px #4fe08a}
 .tarot-janela{position:relative;width:min(560px,100%);padding:18px 18px 16px;border-radius:24px;text-align:center;background:linear-gradient(180deg,#2d2050,#1c1436);color:#fff;border-color:rgba(255,255,255,.18)}
 .tarot-janela .fechar{position:absolute;right:10px;top:10px;color:#fff}
 .tarot-janela h2{margin:0 30px 4px;font-size:20px;font-weight:900;color:#f2c14e}
@@ -577,6 +584,8 @@ button.pill:hover{background:#fff}
 
 <div class="vidro" id="dica" hidden>Clique numa cadeira para sentar</div>
 <nav class="vidro" id="doca" aria-label="Atividades" hidden>
+  <button class="acao" data-acao="voz" type="button" aria-pressed="false" hidden>Voz</button>
+  <button class="acao mic" data-acao="mic" type="button" hidden>Microfone aberto</button>
   <button class="acao" data-acao="guarda" type="button">Guarda-roupa</button>
   <button class="acao" data-acao="geladeira" type="button">Geladeira</button>
   <button class="acao" data-acao="ler" type="button" aria-pressed="false">Ler</button>
@@ -739,6 +748,6 @@ button.pill:hover{background:#fff}
   </div>
 </div>
 
-<script type="module" src="pomodoro/app.js?v=10"></script>
+<script type="module" src="pomodoro/app.js?v=11"></script>
 </body>
 </html>
