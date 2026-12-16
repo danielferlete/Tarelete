@@ -56,6 +56,10 @@ export function criarTelao({ camada, camera, agora, aoMudar, aoFim, aoErro, volu
   let alvo = null;         // telão do cenário atual: { tela, w, h, ligar }
   let original = null;     // material da tela quando não há vídeo
   let seguro = false;      // o navegador não deixou começar com som
+  let anuncio = false;     // parece que o YouTube está passando um anúncio: o som fica cortado
+  let frente = false;      // o player veio para a frente do cenário (para clicar em "Pular anúncio")
+  let caixaEl = null;
+  const camFrente = new THREE.PerspectiveCamera(50, 1, 0.1, 100);
   let estado = 'vazio', erro = 0, titulo = '';     // vazio | carregando | tocando | pausado | fim | erro
   const furo = new THREE.MeshBasicMaterial({ color: 0x000000, opacity: 0, blending: THREE.NoBlending, fog: false, toneMapped: false });
   const chave = v => (v ? v.id + ':' + v.t : '');
@@ -74,7 +78,7 @@ export function criarTelao({ camada, camera, agora, aoMudar, aoFim, aoErro, volu
   function aplicarSom() {
     if (!player || !pronto) return;
     player.setVolume(volume);
-    if (mudo || seguro || volume === 0) player.mute(); else player.unMute();
+    if (mudo || seguro || anuncio || volume === 0) player.mute(); else player.unMute();
   }
 
   async function montar() {
@@ -84,6 +88,7 @@ export function criarTelao({ camada, camera, agora, aoMudar, aoFim, aoErro, volu
     const caixa = document.createElement('div'), lugar = document.createElement('div');
     caixa.style.cssText = `width:${LARG}px;height:${ALT}px;background:#000;pointer-events:none`;
     caixa.appendChild(lugar);
+    caixaEl = caixa;
     objCss = new CSS3DObject(caixa);
     cenaCss = new THREE.Scene();
     cenaCss.add(objCss);
@@ -151,6 +156,41 @@ export function criarTelao({ camada, camera, agora, aoMudar, aoFim, aoErro, volu
   }
   setInterval(() => acertar(2.5), 5000);
 
+  // ── Anúncio do YouTube: o player não avisa, então deduz-se pelo comportamento e corta-se o som.
+  // Sinais: o player não começou (-1) quando devia estar tocando; o tempo dele não bate com o da sala
+  // e o pulo não pega; ou a duração informada não é a do vídeo (é a do anúncio).
+  const DURS = (() => { try { return JSON.parse(localStorage.getItem('pomo-yt-dur') || '{}') || {}; } catch { return {}; } })();
+  const guardarDur = (id, dur) => {
+    DURS[id] = Math.round(dur);
+    const ks = Object.keys(DURS);
+    if (ks.length > 60) delete DURS[ks[0]];
+    try { localStorage.setItem('pomo-yt-dur', JSON.stringify(DURS)); } catch { /* sem armazenamento */ }
+  };
+  let suspeito = 0, noPonto = 0;
+  function definirAnuncio(b) {
+    if (anuncio === b) return;
+    anuncio = b;
+    aplicarSom();
+    if (!b) { ultimoPulo = -1e9; acertar(1.2); }   // acabou: volta ao ponto em que a sala está
+    mudou();
+  }
+  setInterval(() => {
+    if (!player || !pronto || !video || estado === 'erro' || estado === 'fim' || estado === 'vazio') { suspeito = noPonto = 0; return void definirAnuncio(false); }
+    const s = player.getPlayerState(), t = player.getCurrentTime() || 0, dur = player.getDuration() || 0, quer = posicao();
+    const vivo = !!(player.getVideoData() || {}).isLive, sabida = DURS[video.id];
+    const bate = !vivo && dur > 0 && Math.abs(t - quer) < 2.5;
+    let sinal = false;
+    if (s === 2 || s === 5 || s === 0) sinal = false;                       // pausado, parado ou no fim
+    else if (sabida && dur && !vivo && Math.abs(dur - sabida) > 1.5) sinal = true;
+    else if (s === -1) sinal = true;
+    else if (!vivo && dur && quer < dur && Math.abs(t - quer) > 4) sinal = true;
+    // No ponto certo por um bom tempo: é o vídeo mesmo. Guarda (ou corrige) a duração dele.
+    noPonto = s === 1 && bate ? noPonto + 1 : 0;
+    if (noPonto >= 90 && sabida !== Math.round(dur)) { guardarDur(video.id, dur); sinal = false; }
+    suspeito = sinal ? suspeito + 1 : 0;
+    definirAnuncio(suspeito >= 3);
+  }, 500);
+
   return {
     // v: { id, t, ini } ou null para desligar.
     definir(v) {
@@ -162,6 +202,8 @@ export function criarTelao({ camada, camera, agora, aoMudar, aoFim, aoErro, volu
         titulo = '';
         clearTimeout(vigia);
         if (player && pronto) player.stopVideo();
+        if (frente) { frente = false; camada.classList.remove('frente'); if (caixaEl) caixaEl.style.pointerEvents = 'none'; }
+        anuncio = false;
         return void mudou();
       }
       estado = 'carregando';
@@ -178,7 +220,18 @@ export function criarTelao({ camada, camera, agora, aoMudar, aoFim, aoErro, volu
     },
     // Chamado a cada quadro, depois de desenhar a cena: põe o vídeo em cima da tela.
     atualizar() {
-      if (!css || !alvo || !video) return;
+      if (!css || !video) return;
+      if (frente) {      // de frente, reto e grande, por cima do cenário
+        const d = 10, vh = 2 * d * Math.tan(25 * Math.PI / 180), vw = vh * innerWidth / innerHeight;
+        camFrente.aspect = innerWidth / innerHeight;
+        camFrente.updateProjectionMatrix();
+        objCss.position.set(0, 0, -d);
+        objCss.quaternion.identity();
+        objCss.scale.setScalar(Math.min(vw * 0.94 / LARG, vh * 0.7 / ALT));
+        css.render(cenaCss, camFrente);
+        return;
+      }
+      if (!alvo) return;
       alvo.tela.updateWorldMatrix(true, false);
       alvo.tela.matrixWorld.decompose(objCss.position, objCss.quaternion, objCss.scale);
       objCss.scale.multiplyScalar(alvo.w / LARG);
@@ -188,6 +241,16 @@ export function criarTelao({ camada, camera, agora, aoMudar, aoFim, aoErro, volu
     // Som: vale só para este navegador.
     volume(v) { volume = Math.max(0, Math.min(100, Math.round(v))); if (volume > 0) seguro = false; aplicarSom(); mudou(); },
     silenciar(b) { mudo = !!b; if (!mudo) seguro = false; aplicarSom(); mudou(); },
+    // Traz o player para a frente (dá para clicar nele: "Pular anúncio") ou devolve à tela do cenário.
+    frente(b) {
+      b = !!b && !!css && !!video;
+      if (frente === b) return;
+      frente = b;
+      camada.classList.toggle('frente', b);
+      if (caixaEl) caixaEl.style.pointerEvents = b ? 'auto' : 'none';
+      if (!b && player && pronto && video) { ultimoPulo = -1e9; acertar(1.2); player.playVideo(); }
+      mudou();
+    },
     // Clique da pessoa: destrava o que o navegador segurou e volta ao ponto certo.
     retomar() {
       if (!player || !pronto || !video) return;
@@ -198,6 +261,6 @@ export function criarTelao({ camada, camera, agora, aoMudar, aoFim, aoErro, volu
       mudou();
     },
     // tempo: em que segundo do vídeo este navegador está.
-    get info() { return { estado, erro, titulo, volume, mudo, seguro, video, tempo: player && pronto ? player.getCurrentTime() || 0 : 0 }; }
+    get info() { return { estado, erro, titulo, volume, mudo, seguro, anuncio, frente, video, tempo: player && pronto ? player.getCurrentTime() || 0 : 0 }; }
   };
 }

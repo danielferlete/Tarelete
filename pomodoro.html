@@ -32,6 +32,10 @@ button:disabled{cursor:not-allowed;opacity:.45}
 
 #camada-telao{position:fixed;inset:0;pointer-events:none}
 #camada-telao iframe{display:block;border:0;pointer-events:none}
+#camada-telao.frente{z-index:70;pointer-events:auto;background:rgba(16,12,10,.86)}
+#camada-telao.frente iframe{pointer-events:auto}
+#telao-fechar{position:fixed;left:50%;bottom:max(18px,env(safe-area-inset-bottom));transform:translateX(-50%);z-index:71;padding:11px 18px;border-radius:999px;border:0;background:#fff;color:var(--tinta);font-weight:900;font-size:14px;box-shadow:var(--sombra)}
+#telao-fechar[hidden]{display:none}
 #cena{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:grab}
 #veu{position:fixed;inset:0;background:#1c1a22;opacity:0;pointer-events:none;z-index:1}
 #rotulos{position:fixed;inset:0;pointer-events:none;overflow:hidden;z-index:2}
@@ -744,6 +748,7 @@ button.pill:hover{background:#fff}
 </head>
 <body>
 <div id="camada-telao" aria-hidden="true"></div>
+<button id="telao-fechar" type="button" hidden>Fechar e voltar ao telão</button>
 <canvas id="cena" aria-label="Sala 3D com a mesa de pomodoro"></canvas>
 <div id="veu"></div>
 <div id="rotulos"></div>
@@ -1186,6 +1191,6 @@ button.pill:hover{background:#fff}
   </div>
 </div>
 
-<script type="module" src="pomodoro/app.js?v=48"></script>
+<script type="module" src="pomodoro/app.js?v=49"></script>
 </body>
 </html>

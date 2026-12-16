@@ -3,7 +3,7 @@
 // Tudo é gerado por código: nenhuma imagem ou modelo externo.
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
-import { criarPet } from './itens3d.js?v=48';
+import { criarPet } from './itens3d.js?v=49';
 
 // Gira um ângulo até outro pelo lado mais curto.
 const giraPara = (a, b, k) => { let d = (b - a) % (Math.PI * 2); if (d > Math.PI) d -= Math.PI * 2; if (d < -Math.PI) d += Math.PI * 2; return a + d * Math.min(1, k); };

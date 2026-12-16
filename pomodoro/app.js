@@ -6,21 +6,21 @@ import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import {
   criarPersonagem, normalizarChar, charAleatorio, PRESETS,
   PELES, CORES_CABELO, CORES_ROUPA, CORES_CALCA, CORES_OLHOS, CABELOS, OLHOS, BARBAS, MAQUIAGENS, MARCAS
-} from './personagem.js?v=48';
-import { criarMesa, CENARIOS, CORES_ASSENTO } from './cenarios.js?v=48';
-import { criarBoneco } from './boneco.js?v=48';
-import { criarEmotes, criarPet, criarItem, miniatura, fotoChar, fotoDe, fotoGueixa, fotoNaFila, descartarObjeto } from './itens3d.js?v=48';
+} from './personagem.js?v=49';
+import { criarMesa, CENARIOS, CORES_ASSENTO } from './cenarios.js?v=49';
+import { criarBoneco } from './boneco.js?v=49';
+import { criarEmotes, criarPet, criarItem, miniatura, fotoChar, fotoDe, fotoGueixa, fotoNaFila, descartarObjeto } from './itens3d.js?v=49';
 import {
   ITENS, ITEM, LIVROS, LIVRO, MS_POR_MOEDA, MS_LIVRO, CATEGORIAS_SNACK, EFEITOS,
   EQ_PADRAO, TOTAL_RECOMPENSAS, doSlot, normalizarEq, petsDe, possui, precoDe, raridade
-} from './catalogo.js?v=48';
-import { ATRACOES, atracaoDaVez, criarAtracao } from './atracoes.js?v=48';
-import { criarMusica } from './musica.js?v=48';
-import { criarTelao, lerLink } from './telao.js?v=48';
-import { criarLousa } from './lousa.js?v=48';
-import { HUMORES, HUMOR, REACOES, REACAO, criarEmoji, criarReacao, criarHumores, criarReacoes, PREMIO } from './emojis.js?v=48';
-import { criarBackendFirebase, criarBackendLocal } from './sync.js?v=48';
-import { criarVoz } from './voz.js?v=48';
+} from './catalogo.js?v=49';
+import { ATRACOES, atracaoDaVez, criarAtracao } from './atracoes.js?v=49';
+import { criarMusica } from './musica.js?v=49';
+import { criarTelao, lerLink } from './telao.js?v=49';
+import { criarLousa } from './lousa.js?v=49';
+import { HUMORES, HUMOR, REACOES, REACAO, criarEmoji, criarReacao, criarHumores, criarReacoes, PREMIO } from './emojis.js?v=49';
+import { criarBackendFirebase, criarBackendLocal } from './sync.js?v=49';
+import { criarVoz } from './voz.js?v=49';
 
 const $ = s => document.querySelector(s);
 const LS = {
@@ -577,6 +577,12 @@ const telao = criarTelao({
   volume: lim(LS.get('pomo-telao-vol', 60), 0, 100, 60), mudo: LS.get('pomo-telao-mudo', false) === true,
   aoMudar: () => renderMenuTelao(), aoFim: v => encerrarVideo(v), aoErro: (v, codigo) => aoErroVideo(v, codigo)
 });
+
+// Vídeo aberto na frente do cenário: fecha no botão, no fundo escuro ou com Esc.
+$('#telao-fechar').onclick = () => telao.frente(false);
+$('#camada-telao').addEventListener('click', e => { if (e.target.tagName !== 'IFRAME') telao.frente(false); });
+addEventListener('keydown', e => { if (e.key === 'Escape' && telao.info.frente) telao.frente(false); });
+let avisoAnuncio = 0, emAnuncio = false;
 
 let cenario = null, cenaAtual = null;
 let atracao = null;   // profissional do intervalo longo que está em cena
@@ -3408,13 +3414,15 @@ const telaoUI = (() => {
   const campo = el('input', '', null, { type: 'text', inputmode: 'url', placeholder: 'Cole o link do YouTube', 'aria-label': 'Link do vídeo no YouTube', autocomplete: 'off', spellcheck: 'false' });
   form.append(campo, el('button', 'cheio', 'Passar', { type: 'submit' }));
   const destravar = el('button', 'destaque'), perto = el('button', '', '', { 'aria-pressed': 'false' }), parar = el('button', '', 'Parar o vídeo');
+  const abrir = el('button', '', 'Abrir o vídeo (pular anúncio)');
   const som = el('div', 'linha-som'), vol = el('input', '', null, { type: 'range', min: '0', max: '100', step: '1', 'aria-label': 'Volume do vídeo' });
   const mudo = el('button', '', 'Mudo', { 'aria-pressed': 'false' });
   som.append(el('span', '', 'Volume'), vol, mudo);
-  menuTelao.append(titulo, status, form, destravar, perto, parar, som, el('div', 'nota', 'O volume e o mudo valem só para você.'));
+  menuTelao.append(titulo, status, form, destravar, abrir, perto, parar, som, el('div', 'nota', 'O volume e o mudo valem só para você.'));
   form.onsubmit = e => { e.preventDefault(); if (passarVideo(campo.value)) campo.value = ''; };
   destravar.onclick = () => telao.retomar();   // um clique da pessoa é o que o navegador pede para soltar o som
   perto.onclick = () => verTelao(!cinema);
+  abrir.onclick = () => { fecharMenuTelao(); telao.frente(true); };
   parar.onclick = pararVideo;
   vol.oninput = () => {
     const v = Number(vol.value);
@@ -3423,7 +3431,7 @@ const telaoUI = (() => {
     if (v > 0 && telao.info.mudo) { telao.silenciar(false); LS.set('pomo-telao-mudo', false); }
   };
   mudo.onclick = () => { const m = !telao.info.mudo; telao.silenciar(m); LS.set('pomo-telao-mudo', m); };
-  return { titulo, status, destravar, perto, parar, vol, mudo };
+  return { titulo, status, destravar, abrir, perto, parar, vol, mudo };
 })();
 function renderMenuTelao() {
   const i = telao.info, v = estado.sala ? estado.sala.video : null, nome = nomeTelao(), u = telaoUI;
@@ -3431,11 +3439,18 @@ function renderMenuTelao() {
   botoesDoca.telao.classList.toggle('ligado', !!v);
   if (!i.seguro) avisoSemSom = false;
   else if (!avisoSemSom && !i.mudo) { avisoSemSom = true; toast(`O vídeo começou sem som. Abra “${nome}” para ligar.`); }
+  $('#telao-fechar').hidden = !i.frente;
+  // Anúncio: o som é cortado sozinho; avisa uma vez (no máximo a cada 5 min) que dá para abrir e pular.
+  if (i.anuncio && !emAnuncio && !i.frente && Date.now() - avisoAnuncio > 300000) { avisoAnuncio = Date.now(); toast(`Anúncio do YouTube: som cortado. Abra “${nome}” se quiser pular.`); }
+  emAnuncio = i.anuncio;
+  u.abrir.hidden = !v || i.estado === 'erro' || i.estado === 'fim';
+  u.abrir.classList.toggle('destaque', !!i.anuncio);
   u.titulo.textContent = nome;
   u.status.textContent = !v ? 'Cole o link de um vídeo do YouTube: ele passa aqui para a sala toda.'
     : i.estado === 'erro' ? (ERROS_VIDEO[i.erro] || 'Não deu para passar esse vídeo neste navegador.')
       : i.estado === 'fim' ? 'O vídeo acabou.'
-        : (i.titulo ? 'Passando: ' + i.titulo : 'Carregando o vídeo…') + (v.n ? ` · quem pôs: ${v.n}` : '');
+        : i.anuncio ? 'Parece que o YouTube está passando um anúncio. O som está cortado e volta sozinho quando o vídeo voltar.'
+          : (i.titulo ? 'Passando: ' + i.titulo : 'Carregando o vídeo…') + (v.n ? ` · quem pôs: ${v.n}` : '');
   u.destravar.hidden = !v || !((i.seguro && !i.mudo) || i.estado === 'pausado');
   u.destravar.textContent = i.seguro ? 'Ligar o som do vídeo' : 'Continuar o vídeo';
   u.parar.hidden = !v;
