@@ -8,7 +8,7 @@ import * as THREE from 'three';
 const TAU = Math.PI * 2;
 const M = (cor, o) => new THREE.MeshStandardMaterial(Object.assign({ color: cor, roughness: 0.45, metalness: 0 }, o));
 const malha = (geo, mat, x = 0, y = 0, z = 0) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); return m; };
-const esf = (r, a = 14, b = 10) => new THREE.SphereGeometry(r, a, b);
+const esf = (r, a = 24, b = 16) => new THREE.SphereGeometry(r, a, b);
 const cil = (r1, r2, h, s = 12) => new THREE.CylinderGeometry(r1, r2, h, s);
 const caixa = (w, h, d) => new THREE.BoxGeometry(w, h, d);
 const cone = (r, h, s = 12) => new THREE.ConeGeometry(r, h, s);

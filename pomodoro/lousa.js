@@ -45,7 +45,7 @@ function normalizarItem(a) {
   }
   const x = int(a.x, 0, W), y = int(a.y, 0, H);
   if (a.k === 'a') return { i, u, k: 'a', x, y, s: int(a.s, 0, ADESIVOS.length - 1) };
-  const tx = String(a.tx || '').slice(0, MAX_TEXTO);
+  const tx = String(a.tx || '').slice(0, MAX_TEXTO).replace(/[\uD800-\uDBFF]$/, '');
   if (!tx.trim()) return null;
   if (a.k === 'p') return { i, u, k: 'p', x, y, c: int(a.c, 0, 3), tx };
   if (a.k === 'x') return { i, u, k: 'x', x, y, c: int(a.c, 0, 4), s: int(a.s, 0, 2), tx };
@@ -416,7 +416,7 @@ export function criarLousa({ modal, backend, meuUid, podeUsar, aoMudar, aoAvisar
   }
   function fecharCaixa(gravar) {
     if (!caixa) return;
-    const c = caixa, tx = c.el.value.replace(/\s+$/, '').slice(0, MAX_TEXTO);
+    const c = caixa, tx = c.el.value.replace(/\s+$/, '').slice(0, MAX_TEXTO).replace(/[\uD800-\uDBFF]$/, '');
     caixa = null;
     oculto = '';
     c.el.onblur = null;

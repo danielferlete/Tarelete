@@ -1,8 +1,8 @@
 // Modelos 3D dos itens do catálogo (snacks, diversões, plantas, computadores, pets e seus mimos),
 // as miniaturas usadas no guarda-roupa e na geladeira, e os "emotes" que flutuam sobre os personagens.
 import * as THREE from 'three';
-import { ITEM } from './catalogo.js?v=22';
-import { criarPersonagem } from './personagem.js?v=22';
+import { ITEM } from './catalogo.js?v=34';
+import { criarPersonagem } from './personagem.js?v=34';
 
 const TAU = Math.PI * 2;
 const M = (cor, o) => new THREE.MeshStandardMaterial(Object.assign({ color: cor, roughness: 0.7, metalness: 0 }, o));
@@ -16,7 +16,7 @@ function malha(geo, mat, x = 0, y = 0, z = 0) {
 }
 const caixa = (w, h, d) => new THREE.BoxGeometry(w, h, d);
 const cil = (rt, rb, h, s = 14) => new THREE.CylinderGeometry(rt, rb, h, s);
-const esf = (r, ws = 14, hs = 10) => new THREE.SphereGeometry(r, ws, hs);
+const esf = (r, ws = 18, hs = 12) => new THREE.SphereGeometry(r, ws, hs);
 const cone = (r, h, s = 10) => new THREE.ConeGeometry(r, h, s);
 function bola(mat, rx, ry, rz, x = 0, y = 0, z = 0) {
   const m = malha(esf(1), mat, x, y, z);
@@ -29,8 +29,13 @@ const girar = (o, x = 0, y = 0, z = 0) => { o.rotation.set(x, y, z); return o; }
 export function descartarObjeto(obj) {
   obj.traverse(o => {
     if (o.geometry) o.geometry.dispose();
+    // Luz que projeta sombra guarda um mapa de sombra na placa de vídeo: sem isto ele ficava para trás a cada troca de cenário.
+    if (o.isLight && o.dispose) o.dispose();
     const ms = Array.isArray(o.material) ? o.material : o.material ? [o.material] : [];
-    ms.forEach(m => { if (m.map) m.map.dispose(); m.dispose(); });
+    ms.forEach(m => {
+      for (const k of ['map', 'emissiveMap', 'alphaMap', 'normalMap', 'roughnessMap', 'metalnessMap', 'aoMap', 'bumpMap']) if (m[k] && m[k].dispose) m[k].dispose();
+      m.dispose();
+    });
   });
 }
 
@@ -1386,6 +1391,52 @@ export function miniatura(id, base, soCache = false) {
 
 // Foto de um objeto qualquer (os emojis de humor e de reação). criar() devolve o objeto;
 // centro e raio dizem o que enquadrar. A foto fica guardada pela chave.
+// Gueixa no estilo dos personagens, para o painel do cenário Japão: quimono vermelho, coque com
+// enfeites (kanzashi) e um leque aberto na mão. Devolve a imagem pronta (PNG com fundo transparente).
+const FIGURINO_GUEIXA = { pele: '#fbeee6', cabelo: 'coque', corCabelo: '#1b1718', olhos: 'cilios', corOlhos: '#3a2a1c', maquiagem: 'blush', camisa: '#c8372d', calca: '#f3d9a4', traje: 'tr_quimono', acessorio: 'nenhum' };
+let urlGueixa = '';
+export function fotoGueixa() {
+  if (urlGueixa) return urlGueixa;
+  try {
+    if (!estudio) estudio = prepararEstudio();
+    const p = criarPersonagem(FIGURINO_GUEIXA, { pronto: true });
+    const R = 0.25, ouro = M('#e8b84a', { metalness: 0.5, roughness: 0.35 }), rosa = M('#f6a5b8', { roughness: 0.6 }), verm = M('#c8372d', { roughness: 0.6 });
+    // Kanzashi: dois palitos dourados cruzando o coque, flores de um lado e pingentes do outro.
+    const enfeite = new THREE.Group();
+    enfeite.position.set(0, 1.05 * R, -0.4 * R);
+    for (const rz of [1.15, -1.15]) { const pal = malha(cil(0.008, 0.008, 1.25 * R, 8), ouro); pal.rotation.z = rz; enfeite.add(pal, malha(esf(0.018, 10, 8), verm, Math.sin(-rz) * 0.63 * R, Math.cos(rz) * 0.63 * R, 0)); }
+    for (let i = 0; i < 5; i++) { const a = i / 5 * Math.PI * 2; enfeite.add(malha(esf(0.026, 10, 8), rosa, 0.4 * R + Math.cos(a) * 0.028, 0.12 * R + Math.sin(a) * 0.028, 0.1 * R)); }
+    enfeite.add(malha(esf(0.016, 8, 6), ouro, 0.4 * R, 0.12 * R, 0.1 * R + 0.02));
+    for (let i = 0; i < 3; i++) enfeite.add(malha(esf(0.014, 8, 6), i % 2 ? rosa : verm, -0.42 * R, -0.05 * R - i * 0.034, 0.08 * R));
+    p.cabeca.add(enfeite);
+    // Leque aberto: meia-lua vermelha com borda dourada e varetas.
+    const leque = new THREE.Group();
+    const folha = new THREE.Mesh(new THREE.CircleGeometry(0.2, 24, 0.35, Math.PI - 0.7), new THREE.MeshStandardMaterial({ color: '#d6453a', roughness: 0.7, side: THREE.DoubleSide }));
+    const borda = new THREE.Mesh(new THREE.RingGeometry(0.2, 0.214, 24, 1, 0.35, Math.PI - 0.7), new THREE.MeshStandardMaterial({ color: '#e8b84a', roughness: 0.4, metalness: 0.4, side: THREE.DoubleSide }));
+    const sol = new THREE.Mesh(new THREE.CircleGeometry(0.05, 20), new THREE.MeshStandardMaterial({ color: '#fff3df', roughness: 0.7, side: THREE.DoubleSide }));
+    sol.position.set(0, 0.115, 0.002);
+    leque.add(folha, borda, sol);
+    for (let i = 0; i < 6; i++) { const a = 0.35 + (Math.PI - 0.7) * i / 5; const v = malha(cil(0.004, 0.004, 0.2, 6), M('#3a2a22'), Math.cos(a) * 0.1, Math.sin(a) * 0.1, -0.003); v.rotation.z = a - Math.PI / 2; leque.add(v); }
+    leque.position.set(0, -0.02, 0.03);
+    leque.rotation.set(Math.PI, 0, 0);
+    p.maoD.add(leque);
+    p.atualizar(0.6, 0, { base: 'pe', gesto: 'acenar' });
+    p.grupo.rotation.y = -0.25;
+    p.grupo.updateMatrixWorld(true);
+    const cx = new THREE.Box3().setFromObject(p.grupo), c = cx.getCenter(new THREE.Vector3()), raio = cx.getSize(new THREE.Vector3()).length() / 2 * 0.68;
+    const { r } = estudio;
+    r.setSize(460, 460, false);
+    urlGueixa = fotografar(p.grupo, c, raio, [0.18, 0.12, 1]);
+    r.setSize(TAM, TAM, false);
+    descartarObjeto(leque);
+    descartarObjeto(enfeite);
+    p.descartar();
+  } catch (e) {
+    console.warn('gueixa', e);
+  }
+  return urlGueixa;
+}
+
 export function fotoDe(chave, criar, centro, raio, soCache = false) {
   chave = 'livre:' + chave;
   if (miniaturas.has(chave)) return miniaturas.get(chave);

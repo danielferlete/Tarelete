@@ -1,8 +1,8 @@
 // Personagem "chibi" (cabeça grande, corpo curto), montado só com primitivas do three.js.
 // Origem do grupo = ponto do chão onde ele está; o personagem olha para +Z.
 import * as THREE from 'three';
-import { ITENS } from './catalogo.js?v=22';
-import { resolverRoupa, texturaRoupa, texturaTatuagem, VOLTA_INTEIRA, misturar } from './roupas.js?v=22';
+import { ITENS } from './catalogo.js?v=34';
+import { resolverRoupa, texturaRoupa, texturaTatuagem, VOLTA_INTEIRA, misturar } from './roupas.js?v=34';
 
 export const PELES = ['#ffe3cc', '#f7cba4', '#e3ab7e', '#c98a5a', '#9c623c', '#6d4329'];
 export const CORES_CABELO = ['#1f1b1b', '#4b2e1f', '#8b5a2b', '#d6a544', '#b8402a', '#e9e5dd', '#7b61ff', '#ff7eb6', '#27a69a'];
@@ -177,8 +177,8 @@ export function criarPersonagem(cfgInicial, opcoes) {
     o.receiveShadow = true;
     return o;
   };
-  const esferaGeo = () => geo('esf', () => new THREE.SphereGeometry(1, 16, 12));
-  const cilindroGeo = () => geo('cil', () => new THREE.CylinderGeometry(1, 1, 1, 18));
+  const esferaGeo = () => geo('esf', () => new THREE.SphereGeometry(1, 28, 18));
+  const cilindroGeo = () => geo('cil', () => new THREE.CylinderGeometry(1, 1, 1, 26));
   const caixaGeo = () => geo('cx', () => new THREE.BoxGeometry(1, 1, 1));
 
   function cabelo(grupo, m, comChapeu) {
@@ -676,6 +676,7 @@ export function criarPersonagem(cfgInicial, opcoes) {
     const mPerna = v.pintarPerna ? matTex('perna', v.corPerna, v.pintarPerna, v.paletaPerna) : mPernaLisa;
     const mAnel = v.anel ? mat(v.anel) : null;
     const mSapato = mat('#2f3340');
+    const mSola = mat('#1c1e26', { roughness: 0.9 });
     const comChapeu = CHAPEUS.includes(cfg.acessorio);
 
     const braco = lado => {
@@ -695,7 +696,14 @@ export function criarPersonagem(cfgInicial, opcoes) {
       const ante = malha(geo('antebraco', () => new THREE.CapsuleGeometry(0.045, 0.07, 5, 10)), v.manga === 'longa' ? mManga : mPele, 0, -0.07, 0);
       ante.scale.set(eA, 1, eA);
       cotovelo.add(ante);
-      cotovelo.add(malha(geo('mao', () => new THREE.SphereGeometry(0.056, 12, 10)), mPele, 0, -0.155, 0));
+      // Mão de luva: palma achatada, os quatro dedos juntos e o polegar para a frente.
+      const palma = malha(geo('mao', () => new THREE.SphereGeometry(0.052, 16, 12)), mPele, 0, -0.15, 0);
+      palma.scale.set(0.8, 1, 1.02);
+      const dedos = malha(geo('dedos', () => new THREE.CapsuleGeometry(0.03, 0.026, 4, 10)), mPele, 0, -0.186, 0.002);
+      dedos.scale.set(0.8, 1, 1.35);
+      const polegar = malha(geo('polegar', () => new THREE.CapsuleGeometry(0.0165, 0.024, 4, 8)), mPele, -lado * 0.008, -0.162, 0.05);
+      polegar.rotation.x = -0.75;
+      cotovelo.add(palma, dedos, polegar);
       const mao = new THREE.Group();   // âncora para o que a mão segura
       mao.position.set(0, -0.165, 0.02);
       cotovelo.add(mao);
@@ -732,9 +740,14 @@ export function criarPersonagem(cfgInicial, opcoes) {
         s.scale.set(eK, 1, eK);
         joelho.add(s);
       }
-      const pe = malha(esferaGeo(), mSapato, 0, -0.165 * Lp, 0.032);
-      pe.scale.set(0.07, 0.05, 0.108);
-      joelho.add(pe);
+      // Sapato: corpo, biqueira arredondada na frente e sola mais escura.
+      const pe = malha(esferaGeo(), mSapato, 0, -0.165 * Lp, 0.03);
+      pe.scale.set(0.068, 0.05, 0.1);
+      const bico = malha(esferaGeo(), mSapato, 0, -0.172 * Lp, 0.085);
+      bico.scale.set(0.062, 0.04, 0.062);
+      const sola = malha(geo('sola', () => new THREE.CylinderGeometry(1, 1, 1, 20)), mSola, 0, -0.165 * Lp - 0.041, 0.04);
+      sola.scale.set(0.07, 0.02, 0.118);
+      joelho.add(pe, bico, sola);
       quadril.add(joelho);
       return { quadril, joelho };
     };

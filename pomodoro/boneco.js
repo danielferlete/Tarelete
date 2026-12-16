@@ -2,9 +2,9 @@
 // busca o snack na geladeira e come quando clicam nele, marca o quadro de pomodoros, descansa
 // no cantinho, brinca com o pet e participa da atração do intervalo longo.
 import * as THREE from 'three';
-import { criarPersonagem } from './personagem.js?v=22';
-import { criarItem, criarPet, criarLivro, criarProp, criarTarot, descartarObjeto } from './itens3d.js?v=22';
-import { ITEM, LIVRO, normalizarEq } from './catalogo.js?v=22';
+import { criarPersonagem } from './personagem.js?v=34';
+import { criarItem, criarPet, criarLivro, criarProp, criarTarot, descartarObjeto } from './itens3d.js?v=34';
+import { ITEM, LIVRO, normalizarEq } from './catalogo.js?v=34';
 
 const ANEL = 2.05;    // raio do caminho em volta da mesa
 const OBST = 1.9;     // mesa + cadeiras: ninguém atravessa
@@ -144,7 +144,7 @@ export function criarBoneco(o) {
     const c = o.cenario();
     if (id === 'quadro') {
       const q = c.quadro.grupo, r = q.rotation.y;
-      const lado = (o.assento - 1.5) * 0.3;   // cada assento escreve num pedaço do quadro
+      const lado = (o.assento - 1.5) * 0.5;   // cada assento tem o seu pedaço do quadro, sem encostar no vizinho
       return { id, pos: [q.position.x + Math.sin(r) * 0.6 + Math.cos(r) * lado, q.position.z + Math.cos(r) * 0.6 - Math.sin(r) * lado], rot: r + Math.PI, base: 'pe', gesto: 'escrever', elev: 0 };
     }
     if (id.startsWith('descanso') && c.descanso) {
@@ -204,7 +204,7 @@ export function criarBoneco(o) {
     if (vez > 0) {
       // O lugar principal está ocupado. De pé ou de joelhos: ao lado, olhando para o mesmo ponto.
       // Móvel de sentar (rede, jipe, tronco): os outros ficam em pé em volta, de frente para ele.
-      const [dl, dt] = AO_REDOR[vez % 4];
+      const [dl, dt] = (d.redor || AO_REDOR)[vez % 4];   // redor: lugares próprios quando o padrão cairia em cima de outro móvel
       if (senta) {
         const c0 = chegada, f = Math.atan2(d.pos[0] - c0[0], d.pos[1] - c0[1]);
         const pos = [c0[0] + Math.cos(f) * dl - Math.sin(f) * (dt + 0.1), c0[1] - Math.sin(f) * dl - Math.cos(f) * (dt + 0.1)];

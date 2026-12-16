@@ -2,6 +2,7 @@
 // guarda-roupa, quadro de pomodoros, cantinho de descanso e objetos para interagir no intervalo.
 // Tudo é gerado por código: nenhuma imagem ou modelo externo.
 import * as THREE from 'three';
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 
 const TAU = Math.PI * 2;
 const M = (cor, o) => new THREE.MeshStandardMaterial(Object.assign({ color: cor, roughness: 0.85, metalness: 0 }, o));
@@ -13,9 +14,16 @@ function malha(geo, mat, x = 0, y = 0, z = 0, projeta = true) {
   m.receiveShadow = true;
   return m;
 }
-const caixa = (w, h, d) => new THREE.BoxGeometry(w, h, d);
-const cil = (rt, rb, h, s = 16) => new THREE.CylinderGeometry(rt, rb, h, s);
-const esf = (r, ws = 16, hs = 12) => new THREE.SphereGeometry(r, ws, hs);
+// Caixas com as quinas arredondadas (cara de brinquedo). Peças muito finas ou enormes (piso, paredes)
+// continuam de aresta viva: nas finas o arredondado não aparece e nas enormes abriria frestas nos cantos.
+const caixa = (w, h, d) => {
+  const menor = Math.min(w, h, d), maior = Math.max(w, h, d);
+  if (menor < 0.05 || maior > 6) return new THREE.BoxGeometry(w, h, d);
+  const raio = Math.min(0.04, menor * 0.24);
+  return new RoundedBoxGeometry(w, h, d, raio >= 0.03 ? 2 : 1, raio);
+};
+const cil = (rt, rb, h, s = 24) => new THREE.CylinderGeometry(rt, rb, h, s);
+const esf = (r, ws = 24, hs = 16) => new THREE.SphereGeometry(r, ws, hs);
 const cone = (r, h, s = 12) => new THREE.ConeGeometry(r, h, s);
 const gira = (o, x = 0, y = 0, z = 0) => { o.rotation.set(x, y, z); return o; };
 const suave = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
@@ -246,22 +254,51 @@ function bando(g, r, n, cor, alt) {
 
 function fogo() {
   const g = new THREE.Group();
-  const cores = ['#ff7a1a', '#ffb02e', '#ffe58a'];
-  const chamas = [];
-  for (let i = 0; i < 3; i++) {
-    const c = new THREE.Mesh(cone(0.2 - i * 0.055, 0.52 - i * 0.1, 7), B(cores[i]));
-    c.position.y = 0.26 - i * 0.03;
+  // Perfil de chama: gota larga embaixo e ponta fina, girada em volta do eixo.
+  const perfil = [];
+  for (let i = 0; i <= 12; i++) { const u = i / 12; perfil.push(new THREE.Vector2(Math.sin(Math.PI * Math.pow(u, 0.62)) * (1 - u * 0.2), u)); }
+  const geoChama = new THREE.LatheGeometry(perfil, 12);
+  // [cor, raio, altura, x, z, opacidade]: três camadas no centro (de fora para dentro) e três línguas em volta.
+  const defs = [
+    ['#ff4d17', 0.215, 0.62, 0, 0, 0.55], ['#ff8a1f', 0.15, 0.5, 0, 0, 0.8], ['#ffd257', 0.085, 0.34, 0, 0, 1],
+    ['#ff6a1a', 0.1, 0.4, 0.13, 0.04, 0.7], ['#ff7a1f', 0.09, 0.34, -0.12, -0.05, 0.7], ['#ff9a2e', 0.08, 0.3, 0.02, 0.13, 0.75]
+  ];
+  const chamas = defs.map(([cor, raio, alt, x, z, op], i) => {
+    const c = new THREE.Mesh(geoChama, B(cor, { transparent: op < 1, opacity: op, depthWrite: op >= 1 }));
+    c.position.set(x, 0.02, z);
+    c.renderOrder = 2 + (i < 3 ? i : 0);
+    c.userData = { raio, alt, fase: i * 1.7 };
     g.add(c);
-    chamas.push(c);
+    return c;
+  });
+  // Brasa no pé do fogo e faíscas que sobem e somem.
+  const brasa = new THREE.Mesh(new THREE.SphereGeometry(0.17, 12, 8), B('#ff9a3a', { transparent: true, opacity: 0.55, depthWrite: false }));
+  brasa.scale.y = 0.3;
+  brasa.position.y = 0.04;
+  g.add(brasa);
+  const geoFaisca = new THREE.SphereGeometry(0.012, 5, 4), matFaisca = B('#ffd98a');
+  const faiscas = [];
+  for (let i = 0; i < 9; i++) {
+    const f = new THREE.Mesh(geoFaisca, matFaisca);
+    f.userData = { fase: i / 9, vel: 0.32 + (i % 4) * 0.07, raio: 0.05 + (i % 3) * 0.045, giro: i * 2.4 };
+    g.add(f);
+    faiscas.push(f);
   }
   return {
     grupo: g,
     animar(t) {
-      chamas.forEach((c, i) => {
-        const s = 1 + Math.sin(t * (9 + i * 3) + i) * 0.14 + Math.sin(t * (17 + i * 5)) * 0.08;
-        c.scale.set(1 + Math.sin(t * (7 + i)) * 0.08, s, 1 + Math.cos(t * (8 + i)) * 0.08);
-        c.rotation.y = t * (1 + i);
-      });
+      for (const c of chamas) {
+        const { raio, alt, fase } = c.userData;
+        const s = 1 + Math.sin(t * 9.5 + fase) * 0.13 + Math.sin(t * 17.3 + fase * 2.1) * 0.08;
+        c.scale.set(raio * (1 + Math.sin(t * 7 + fase) * 0.09), alt * s, raio * (1 + Math.cos(t * 8 + fase) * 0.09));
+        c.rotation.set(Math.sin(t * 3.1 + fase) * 0.1, t * (0.8 + fase * 0.2), Math.cos(t * 2.7 + fase) * 0.1);
+      }
+      brasa.material.opacity = 0.45 + Math.sin(t * 6) * 0.12;
+      for (const f of faiscas) {
+        const { fase, vel, raio, giro } = f.userData, u = (t * vel + fase) % 1;
+        f.position.set(Math.cos(giro + u * 3) * raio * (1 + u), 0.25 + u * 0.85, Math.sin(giro + u * 3) * raio * (1 + u));
+        f.scale.setScalar(u < 0.1 ? u * 10 : 1.15 - u);
+      }
     },
     tremor: t => 1 + Math.sin(t * 11) * 0.12 + Math.sin(t * 23.7) * 0.08
   };
@@ -968,6 +1005,17 @@ function casa() {
   const pN = new THREE.Group(), pS = new THREE.Group(), pL = new THREE.Group(), pO = new THREE.Group();
   g.add(pN, pS, pL, pO);
 
+  // Rodapé e moldura do teto em cada parede (somem junto com ela).
+  const mRodape = M('#fbf4e8', { roughness: 0.7 }), mSanca = M('#f7eddc', { roughness: 0.8 });
+  for (const [p, eixo, sinal] of [[pN, 'z', -1], [pS, 'z', 1], [pL, 'x', 1], [pO, 'x', -1]]) {
+    const trechos = p === pS ? [[-4.15, 1.7], [1.45, 7.1]] : [[0, 10]];   // na parede sul o rodapé pula a porta
+    for (const [meio, comp] of trechos) {
+      const r = malha(caixa(eixo === 'z' ? comp : 0.05, 0.13, eixo === 'z' ? 0.05 : comp), mRodape, eixo === 'z' ? meio : sinal * 4.975, 0.065, eixo === 'z' ? sinal * 4.975 : meio, false);
+      p.add(r);
+    }
+    p.add(malha(caixa(eixo === 'z' ? 10 : 0.09, 0.12, eixo === 'z' ? 0.09 : 10), mSanca, eixo === 'z' ? 0 : sinal * 4.955, 3.94, eixo === 'z' ? sinal * 4.955 : 0, false));
+  }
+
   // Tapete e centro da sala
   const tap = [['#e7d8bd', 2.55], ['#7fa596', 2.32], ['#e7d8bd', 2.18], ['#d9c3a0', 0.95]];
   tap.forEach(([cor, raio], i) => {
@@ -1147,8 +1195,8 @@ function casa() {
   reg.add({ id: 'guarda', nome: 'Guarda-roupa', pos: [-3.7, -3.0], olhar: [-5, -3.0], gesto: 'vestir', caixa: [0.8, 2.1, 1.5, -4.6, 1.05, -3.0], pai: pO });
   reg.add({ id: 'lareira', nome: 'Aquecer as mãos na lareira', pos: [-3.85, 0.2], olhar: [-5, 0.2], gesto: 'aquecer', caixa: [0.8, 1.5, 1.9, -4.6, 0.75, 0.2], marca: [-4.15, 1.95, 0.2], pai: pO });
   reg.add({ id: 'gato', nome: 'Fazer carinho no gato', pos: [-2.75, 1.42], olhar: [-3.2, 1.75], base: 'joelhos', gesto: 'carinho', emote: ['♥', '#ff8fab', 1.1], caixa: [0.75, 0.5, 0.75, -3.2, 0.25, 1.75] });
-  reg.add({ id: 'planta', nome: 'Regar a planta', pos: [-2.5, -3.72], olhar: [-2.5, -4.4], gesto: 'regar', prop: 'regador', caixa: [0.8, 1.4, 0.8, -2.5, 0.7, -4.4], pai: pN });
-  reg.add({ id: 'vitrola', nome: 'Colocar um disco e dançar', pos: [3.65, 2.2], olhar: [5, 2.2], gesto: 'dancar', emote: ['♪', '#ffd166', 0.7], caixa: [0.8, 1.3, 0.8, 4.5, 0.65, 2.2], pai: pL });
+  reg.add({ id: 'planta', nome: 'Regar a planta', pos: [-2.5, -3.72], olhar: [-2.5, -4.4], gesto: 'regar', prop: 'regador', redor: [[0, 0], [0.82, 0.16], [0.45, 0.9], [-0.4, 0.9]], caixa: [0.8, 1.4, 0.8, -2.5, 0.7, -4.4], pai: pN });
+  reg.add({ id: 'vitrola', nome: 'Colocar um disco e dançar', pos: [3.65, 2.2], olhar: [5, 2.2], gesto: 'dancar', emote: ['♪', '#ffd166', 0.7], redor: [[0, 0], [0.82, 0.4], [-0.82, 0.16], [0, 0.86]], caixa: [0.8, 1.3, 0.8, 4.5, 0.65, 2.2], pai: pL });
   reg.add({ id: 'estante', nome: 'Folhear um livro da estante', pos: [4.02, -0.4], olhar: [5, -0.4], gesto: 'folhear', prop: 'livro', caixa: [0.5, 2.6, 2.2, 4.75, 1.3, -0.4], marca: [4.5, 2.85, -0.4], pai: pL });
   const dc = instalarCantinho(g, reg, () => 0, 'casa', -0.35, -4.25, 0, false);
   const tl = telao('tv', 1.9);
@@ -1427,7 +1475,7 @@ function praia() {
   reg.add({ id: 'castelo', nome: 'Construir o castelo de areia', pos: [2.35, 2.2], olhar: [2.9, 2.7], base: 'joelhos', gesto: 'construir', caixa: [1.3, 1.2, 1.3, 2.9, 0.6, 2.7] });
   reg.add({ id: 'bola', nome: 'Fazer embaixadinhas', pos: [-3.2, 1.6], olhar: [-2.9, 2.0], gesto: 'chutar', caixa: [0.7, 0.7, 0.7, -2.9, 0.3, 2.0] });
   reg.add({ id: 'prancha', nome: 'Surfar na areia', pos: [1.3, -4.4], rot: 0.5 + Math.PI / 2, gesto: 'surfar', elev: 0.1, caixa: [1.3, 0.5, 2.4, 1.3, 0.2, -4.4], marca: [1.3, 0.8, -4.4] });
-  reg.add({ id: 'conchas', nome: 'Catar conchinhas', pos: [-1.6, -6.3], olhar: [-1.6, -9], base: 'joelhos', gesto: 'coletar', caixa: [3, 0.5, 1.4, -1.6, 0.1, -6.9], marca: [-1.6, 0.6, -6.6] });
+  reg.add({ id: 'conchas', nome: 'Catar conchinhas', pos: [-1.6, -6.3], olhar: [-1.6, -9], base: 'joelhos', gesto: 'coletar', redor: [[0, 0], [0.9, -0.25], [-0.9, -0.25], [1.8, -0.1]], caixa: [3, 0.5, 1.4, -1.6, 0.1, -6.9], marca: [-1.6, 0.6, -6.6] });
   const dc = instalarCantinho(g, reg, altura, 'praia', -1.5, -5.55, 0.12, true);
   const tl = telao('praia', 2.9);
   tl.grupo.position.set(-5.2, altura(-5.2, -2.2), -2.2);
@@ -1688,9 +1736,9 @@ function montanha() {
   reg.add({ id: 'geladeira', nome: 'Caixa térmica', pos: [-3.5, -0.5], olhar: [-5, -0.5], gesto: 'pegar', caixa: [1.0, 1.2, 1.5, -4.35, 0.6, -0.5], marca: [-4.35, 1.3, -0.5] });
   reg.add({ id: 'guarda', nome: 'Baú e arara de roupas', pos: [3.6, 1.3], olhar: [5, 1.3], gesto: 'vestir', caixa: [1.0, 1.9, 2.0, 4.5, 0.95, 1.3] });
   reg.add({ id: 'fogueira', nome: 'Assar marshmallow', pos: [2.3, -0.95], olhar: [2.9, -1.3], gesto: 'assar', prop: 'espeto', caixa: [1.1, 1.0, 1.1, 2.9, 0.5, -1.3] });
-  reg.add({ id: 'tronco', nome: 'Sentar no tronco', pos: [4.2, -1.9], olhar: [2.9, -1.3], base: 'sentado', hip: 0.47, gesto: 'aquecer', caixa: [1.0, 0.6, 1.7, 4.2, 0.3, -1.9], marca: [4.2, 1.0, -1.9] });
+  reg.add({ id: 'tronco', nome: 'Sentar no tronco', pos: [4.2, -1.9], olhar: [2.9, -1.3], base: 'sentado', hip: 0.47, gesto: 'aquecer', redor: [[0, 0], [0.82, 0.16], [-0.82, 0.16], [1.55, 0.3]], caixa: [1.0, 0.6, 1.7, 4.2, 0.3, -1.9], marca: [4.2, 1.0, -1.9] });
   reg.add({ id: 'barraca', nome: 'Cochilar na barraca', pos: [-4.52, -3.47], rot: 0.75, base: 'chao', gesto: 'dormir', emote: ['z', '#ffffff', 1.3], caixa: [2.6, 1.6, 2.6, -5.2, 0.8, -4.2], marca: [-4.6, 1.8, -3.6] });
-  reg.add({ id: 'lago', nome: 'Pescar no lago', pos: [5.9, -6.97], olhar: [11, -13], gesto: 'pescar', prop: 'vara', caixa: [9, 0.8, 6, 9.5, 0, -11], marca: [6.3, 1.3, -7.4] });
+  reg.add({ id: 'lago', nome: 'Pescar no lago', pos: [5.9, -6.97], olhar: [11, -13], gesto: 'pescar', prop: 'vara', redor: [[0, 0], [0.82, 0.16], [-0.82, 0.16], [-1.64, 0.2]], caixa: [9, 0.8, 6, 9.5, 0, -11], marca: [6.3, 1.3, -7.4] });
   reg.add({ id: 'flores', nome: 'Colher flores', pos: [-2.28, 2.1], olhar: [-2.7, 2.5], base: 'joelhos', gesto: 'coletar', caixa: [0.9, 0.5, 0.9, -2.7, 0.25, 2.5] });
   reg.add({ id: 'luneta', nome: 'Observar os picos', pos: [1.5, -3.72], olhar: [1.5, -6], gesto: 'espiar', caixa: [0.9, 1.4, 0.9, 1.5, 0.7, -4.35] });
   const dc = instalarCantinho(g, reg, altura, 'montanha', -1.0, -5.4, 0.08, false);
@@ -1905,11 +1953,11 @@ function lua() {
   }
 
   // Terra no céu
-  const terra = new THREE.Mesh(esf(15, 40, 24), M('#ffffff', { map: texturaTerra(), roughness: 0.75, emissive: '#16305f', emissiveIntensity: 0.35, fog: false }));
+  const terra = new THREE.Mesh(esf(22, 48, 28), M('#ffffff', { map: texturaTerra(), roughness: 0.75, emissive: '#1d4a8f', emissiveIntensity: 0.55, fog: false }));
   terra.position.set(-58, 54, -118);
   terra.rotation.z = 0.4;
   g.add(terra);
-  const halo = new THREE.Mesh(esf(16.2, 32, 20), B('#6fb7ff', { transparent: true, opacity: 0.14, side: THREE.BackSide, depthWrite: false, fog: false }));
+  const halo = new THREE.Mesh(esf(23.8, 32, 20), B('#6fb7ff', { transparent: true, opacity: 0.2, side: THREE.BackSide, depthWrite: false, fog: false }));
   halo.position.copy(terra.position);
   g.add(halo);
 
@@ -1979,7 +2027,7 @@ function lua() {
   reg.add({ id: 'guarda', nome: 'Cápsula de trajes', pos: [3.5, -0.5], olhar: [5, -0.5], gesto: 'vestir', caixa: [1.5, 2.3, 1.4, 4.5, 1.15, -0.5] });
   reg.add({ id: 'bandeira', nome: 'Saudar a bandeira', pos: [0.45, -3.8], olhar: [0.45, -6], gesto: 'saudar', caixa: [1.0, 2.0, 0.5, 0.5, 1.0, -4.6] });
   reg.add({ id: 'pedras', nome: 'Coletar pedras lunares', pos: [1.72, -3.72], olhar: [2.0, -4.3], base: 'joelhos', gesto: 'coletar', caixa: [1.0, 0.6, 0.9, 2.0, 0.3, -4.3] });
-  reg.add({ id: 'jipe', nome: 'Dirigir o jipe lunar', pos: [3.9, -3.0], rot: -0.6, chegada: [3.28, -3.42], base: 'sentado', hip: 0.62, gesto: 'dirigir', caixa: [1.5, 1.3, 1.5, 3.9, 0.65, -3.0], marca: [3.9, 1.65, -3.0] });
+  reg.add({ id: 'jipe', nome: 'Dirigir o jipe lunar', pos: [3.9, -3.0], rot: -0.6, chegada: [3.28, -3.42], base: 'sentado', hip: 0.62, gesto: 'dirigir', redor: [[0, 0], [0.82, 0.16], [-0.82, 0.16], [-1.64, 0.16]], caixa: [1.5, 1.3, 1.5, 3.9, 0.65, -3.0], marca: [3.9, 1.65, -3.0] });
   reg.add({ id: 'luneta', nome: 'Olhar a Terra pela luneta', pos: [-4.09, 0.46], olhar: [-5.6, -2.7], gesto: 'espiar', caixa: [0.9, 1.5, 0.9, -4.4, 0.75, -0.2] });
   reg.add({ id: 'cratera', nome: 'Pular na cratera', pos: [CRATERA[0], CRATERA[1]], rot: 0, gesto: 'pular', caixa: [3.4, 0.5, 3.4, CRATERA[0], 0.1, CRATERA[1]], marca: [CRATERA[0], 0.9, CRATERA[1]] });
   reg.add({ id: 'modulo', nome: 'Acenar para a Terra', pos: [-5.0, -4.6], olhar: [-10, -15], gesto: 'acenar', caixa: [2.6, 3.0, 2.6, -6.8, 1.5, -6.2], marca: [-6.8, 3.4, -6.2] });
@@ -1997,6 +2045,13 @@ function lua() {
 
   g.add(new THREE.HemisphereLight('#b9c6ff', '#4a4d5c', 1.2));
   g.add(sol('#fff7ea', 3.3, 7, 9, 5));
+  // Luz azul vinda da Terra no lado da sombra e luz quente junto do módulo: quebram o cinza.
+  const luzTerra = new THREE.DirectionalLight('#5f9bff', 0.9);
+  luzTerra.position.set(-58, 54, -118);
+  g.add(luzTerra);
+  const luzModulo = new THREE.PointLight('#ffc27a', 14, 11, 1.7);
+  luzModulo.position.set(-5.6, 1.5, -4.9);
+  g.add(luzModulo);
 
   return {
     grupo: g,

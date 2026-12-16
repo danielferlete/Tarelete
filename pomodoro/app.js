@@ -2,24 +2,25 @@
 // atividades do intervalo (guarda-roupa, geladeira, leitor, cenário), tarefas e chat.
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import {
   criarPersonagem, normalizarChar, charAleatorio, PRESETS,
   PELES, CORES_CABELO, CORES_ROUPA, CORES_CALCA, CORES_OLHOS, CABELOS, OLHOS, BARBAS, MAQUIAGENS, MARCAS
-} from './personagem.js?v=22';
-import { criarMesa, CENARIOS, CORES_ASSENTO } from './cenarios.js?v=22';
-import { criarBoneco } from './boneco.js?v=22';
-import { criarEmotes, criarPet, criarItem, miniatura, fotoChar, fotoDe, fotoNaFila, descartarObjeto } from './itens3d.js?v=22';
+} from './personagem.js?v=34';
+import { criarMesa, CENARIOS, CORES_ASSENTO } from './cenarios.js?v=34';
+import { criarBoneco } from './boneco.js?v=34';
+import { criarEmotes, criarPet, criarItem, miniatura, fotoChar, fotoDe, fotoGueixa, fotoNaFila, descartarObjeto } from './itens3d.js?v=34';
 import {
   ITENS, ITEM, LIVROS, LIVRO, MS_POR_MOEDA, MS_LIVRO, CATEGORIAS_SNACK, EFEITOS,
   EQ_PADRAO, TOTAL_RECOMPENSAS, doSlot, normalizarEq, possui, precoDe, raridade
-} from './catalogo.js?v=22';
-import { ATRACOES, atracaoDaVez, criarAtracao } from './atracoes.js?v=22';
-import { criarMusica } from './musica.js?v=22';
-import { criarTelao, lerLink } from './telao.js?v=22';
-import { criarLousa } from './lousa.js?v=22';
-import { HUMORES, HUMOR, REACOES, REACAO, criarEmoji, criarReacao, criarHumores, criarReacoes, PREMIO } from './emojis.js?v=22';
-import { criarBackendFirebase, criarBackendLocal } from './sync.js?v=22';
-import { criarVoz } from './voz.js?v=22';
+} from './catalogo.js?v=34';
+import { ATRACOES, atracaoDaVez, criarAtracao } from './atracoes.js?v=34';
+import { criarMusica } from './musica.js?v=34';
+import { criarTelao, lerLink } from './telao.js?v=34';
+import { criarLousa } from './lousa.js?v=34';
+import { HUMORES, HUMOR, REACOES, REACAO, criarEmoji, criarReacao, criarHumores, criarReacoes, PREMIO } from './emojis.js?v=34';
+import { criarBackendFirebase, criarBackendLocal } from './sync.js?v=34';
+import { criarVoz } from './voz.js?v=34';
 
 const $ = s => document.querySelector(s);
 const LS = {
@@ -48,13 +49,13 @@ const normalizarRe = r => (r && typeof r === 'object' && typeof r.k === 'string'
 // Vídeo do telão: código do YouTube, quando começou (relógio da sala), de que segundo partiu e quem pôs.
 function normalizarVideo(v) {
   if (!v || typeof v !== 'object' || !/^[\w-]{11}$/.test(String(v.id || ''))) return null;
-  return { id: String(v.id), t: Number(v.t) || 0, ini: Math.min(86400, Math.max(0, Math.floor(Number(v.ini) || 0))), u: String(v.u || '').slice(0, 64), n: String(v.n || '').slice(0, 20) };
+  return { id: String(v.id), t: Number(v.t) || 0, ini: Math.min(86400, Math.max(0, Math.floor(Number(v.ini) || 0))), u: String(v.u || '').slice(0, 64), n: String(v.n || '').slice(0, 20).replace(MEIO_EMOJI, '') };
 }
 
 // Reações às mensagens do chat.
 const RE_CHAT = { amei: ['❤️', 'Amei'], joia: ['👍', 'Joia'], triste: ['😢', 'Triste'], feliz: ['😄', 'Feliz'], fogo: ['🔥', 'Fogo'], foco: ['🎯', 'Foco'], maos: ['🙌', 'Mãos para cima'] };
 const normalizarReChat = r => (Array.isArray(r) ? r : []).slice(0, 12)
-  .map(a => ({ u: String((a && a.u) || '').slice(0, 64), n: String((a && a.n) || '').slice(0, 20), k: String((a && a.k) || '') }))
+  .map(a => ({ u: String((a && a.u) || '').slice(0, 64), n: String((a && a.n) || '').slice(0, 20).replace(MEIO_EMOJI, ''), k: String((a && a.k) || '') }))
   .filter((a, i, l) => a.u && Object.hasOwn(RE_CHAT, a.k) && l.findIndex(b => b.u === a.u) === i);
 
 const estado = {
@@ -75,6 +76,29 @@ const uid = () => (estado.usuario ? estado.usuario.uid : '');
 
 const hojeTexto = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
 const natural = v => Math.max(0, Math.floor(Number(v) || 0));
+const MEIO_EMOJI = /[\uD800-\uDBFF]$/;   // metade de um emoji que sobra quando o corte cai no meio dele
+// Tetos dos números da conta: valores acima disso só aparecem em conta adulterada.
+const DIA_MS = 86400000, TETO_FOCO = 20 * 365 * DIA_MS, TETO_CONTAGEM = 1000000, TETO_MOEDAS = 10000000;
+const ate = (v, teto) => Math.min(teto, Math.max(0, Number(v) || 0));
+// Conquistas: cada uma dá moedas uma única vez. p(conta, extra) devolve [quanto já tem, quanto precisa].
+const HORA = 3600000;
+const CONQUISTAS = [
+  ['primeiro', 'Primeiro pomodoro', 'Conclua um pomodoro.', 10, c => [c.pomos, 1]],
+  ['pomos10', 'Dez pomodoros', 'Conclua 10 pomodoros.', 20, c => [c.pomos, 10]],
+  ['pomos50', 'Cinquenta pomodoros', 'Conclua 50 pomodoros.', 60, c => [c.pomos, 50]],
+  ['pomos100', 'Cem pomodoros', 'Conclua 100 pomodoros.', 120, c => [c.pomos, 100]],
+  ['foco1h', 'Uma hora de foco', 'Some 1 hora de foco.', 10, c => [Math.floor(c.focoMs / HORA * 10) / 10, 1]],
+  ['foco10h', 'Dez horas de foco', 'Some 10 horas de foco.', 60, c => [Math.floor(c.focoMs / HORA * 10) / 10, 10]],
+  ['foco50h', 'Cinquenta horas de foco', 'Some 50 horas de foco.', 200, c => [Math.floor(c.focoMs / HORA * 10) / 10, 50]],
+  ['seq3', 'Três dias seguidos', 'Foque 3 dias seguidos.', 15, (c, x) => [x.seq, 3]],
+  ['seq7', 'Uma semana seguida', 'Foque 7 dias seguidos.', 40, (c, x) => [x.seq, 7]],
+  ['seq30', 'Trinta dias seguidos', 'Foque 30 dias seguidos.', 200, (c, x) => [x.seq, 30]],
+  ['meta', 'Meta do dia', 'Bata a sua meta diária de foco.', 10, (c, x) => [x.hojeMs >= c.meta * 60000 ? 1 : 0, 1]],
+  ['tarefas10', 'Dez tarefas feitas', 'Conclua 10 tarefas.', 20, c => [c.feitas, 10]],
+  ['leitor', 'Leitor', 'Leia um livro até o fim.', 30, c => [Object.keys(c.livros).filter(k => c.livros[k] >= MS_LIVRO).length, 1]]
+].map(([id, nome, desc, moedas, p]) => ({ id, nome, desc, moedas, p }));
+const META_PADRAO = 120, META_MIN = 15, META_MAX = 600, META_PASSO = 15;
+const metaValida = v => Math.min(META_MAX, Math.max(META_MIN, Math.round((Number(v) || META_PADRAO) / META_PASSO) * META_PASSO));
 
 // Peças do personagem que precisam estar no inventário (as grátis sempre estão).
 const SLOTS_CHAR = ['acessorio', 'tatuagem', 'pulso', 'top', 'baixo', 'traje'];
@@ -96,19 +120,23 @@ function normalizarConta(b) {
   const h = b.hoje && typeof b.hoje === 'object' ? b.hoje : {};
   // Foco de cada dia (ms), para o gráfico da semana: guardam-se os 182 dias mais recentes (26 semanas).
   const dias = {};
-  if (b.dias && typeof b.dias === 'object') for (const k of Object.keys(b.dias).filter(k => /^\d{4}-\d{2}-\d{2}$/.test(k)).sort().slice(-182)) { const v = Math.max(0, Number(b.dias[k]) || 0); if (v) dias[k] = v; }
-  if (/^\d{4}-\d{2}-\d{2}$/.test(String(h.d || '')) && Number(h.ms) > 0 && !dias[h.d]) dias[h.d] = Number(h.ms);   // contas de antes do gráfico
+  if (b.dias && typeof b.dias === 'object') for (const k of Object.keys(b.dias).filter(k => /^\d{4}-\d{2}-\d{2}$/.test(k)).sort().slice(-182)) { const v = ate(b.dias[k], DIA_MS); if (v) dias[k] = v; }
+  if (/^\d{4}-\d{2}-\d{2}$/.test(String(h.d || '')) && Number(h.ms) > 0 && !dias[h.d]) dias[h.d] = ate(h.ms, DIA_MS);   // contas de antes do gráfico
   const pets = {};   // nome que a pessoa deu a cada pet
-  if (b.pets && typeof b.pets === 'object') for (const k of Object.keys(b.pets)) { const n = String(b.pets[k] || '').trim().slice(0, 14); if (n && ITEM[k] && ITEM[k].slot === 'pet') pets[k] = n; }
+  if (b.pets && typeof b.pets === 'object') for (const k of Object.keys(b.pets)) { const n = String(b.pets[k] || '').trim().slice(0, 14).replace(MEIO_EMOJI, ''); if (n && ITEM[k] && ITEM[k].slot === 'pet') pets[k] = n; }
   return {
-    v: 2, criado: Number(b.criado) || 0, nome: String(b.nome || '').slice(0, 20), char, inv, eq,
-    focoMs: Math.max(0, Number(b.focoMs) || 0), pomos: natural(b.pomos), gasto: natural(b.gasto), bonus: natural(b.bonus),
+    v: 2, criado: Number(b.criado) || 0, nome: String(b.nome || '').slice(0, 20).replace(MEIO_EMOJI, ''), char, inv, eq,
+    focoMs: ate(b.focoMs, TETO_FOCO), pomos: ate(natural(b.pomos), TETO_CONTAGEM), gasto: ate(natural(b.gasto), TETO_MOEDAS), bonus: ate(natural(b.bonus), TETO_MOEDAS),
     livros, pets, dias,
     humor: humorValido(b.humor),
     tarefas: (Array.isArray(b.tarefas) ? b.tarefas : []).slice(0, 40)
-      .map(t => ({ id: String((t && t.id) || '').slice(0, 12), txt: String((t && t.txt) || '').slice(0, 80), ok: !!(t && t.ok), p: !!(t && t.p) }))
+      .map(t => ({ id: String((t && t.id) || '').slice(0, 12), txt: String((t && t.txt) || '').slice(0, 80).replace(MEIO_EMOJI, ''), ok: !!(t && t.ok), p: !!(t && t.p), n: Math.min(999, natural(t && t.n)) }))
       .filter(t => t.id && t.txt),
-    hoje: { d: String(h.d || ''), p: natural(h.p), ms: Math.max(0, Number(h.ms) || 0) }
+    feitas: ate(natural(b.feitas), TETO_CONTAGEM),                                 // tarefas concluídas desde sempre
+    conq: Object.fromEntries(CONQUISTAS.filter(q => b.conq && b.conq[q.id]).map(q => [q.id, 1])),   // conquistas já premiadas
+    tf: String(b.tf || '').slice(0, 12),                       // id da tarefa em foco
+    meta: b.meta === undefined ? META_PADRAO : metaValida(b.meta),   // meta diária de foco, em minutos
+    hoje: { d: String(h.d || ''), p: ate(natural(h.p), 1000), ms: ate(h.ms, DIA_MS) }
   };
 }
 
@@ -243,7 +271,7 @@ function normalizarSala(b) {
     seats: {},
     fora: normalizarFora(b.fora),
     chat: (Array.isArray(b.chat) ? b.chat : []).slice(-25)
-      .map(m => ({ i: String((m && m.i) || '').slice(0, 16), u: String((m && m.u) || '').slice(0, 64), n: String((m && m.n) || '').slice(0, 20), x: String((m && m.x) || '').slice(0, 140), t: Number(m && m.t) || 0, r: normalizarReChat(m && m.r) }))
+      .map(m => ({ i: String((m && m.i) || '').slice(0, 16), u: String((m && m.u) || '').slice(0, 64), n: String((m && m.n) || '').slice(0, 20).replace(MEIO_EMOJI, ''), x: String((m && m.x) || '').slice(0, 140).replace(MEIO_EMOJI, ''), t: Number(m && m.t) || 0, r: normalizarReChat(m && m.r) }))
       .filter(m => m.i && m.u && m.x),
     video: normalizarVideo(b.video)
   };
@@ -251,8 +279,8 @@ function normalizarSala(b) {
     const o = b.seats && b.seats[i];
     if (o && typeof o.uid === 'string' && o.uid) {
       s.seats[i] = {
-        uid: o.uid, nome: String(o.nome || '').slice(0, 20), char: normalizarChar(o.char), eq: normalizarEq(o.eq),
-        at: normalizarAt(o.at), ef: normalizarEf(o.ef), hu: humorValido(o.hu), re: normalizarRe(o.re), dg: Math.max(0, Number(o.dg) || 0), pn: String(o.pn || '').slice(0, 14), seen: Number(o.seen) || 0
+        uid: o.uid, nome: String(o.nome || '').slice(0, 20).replace(MEIO_EMOJI, ''), char: normalizarChar(o.char), eq: normalizarEq(o.eq),
+        at: normalizarAt(o.at), ef: normalizarEf(o.ef), hu: humorValido(o.hu), re: normalizarRe(o.re), dg: Math.max(0, Number(o.dg) || 0), pn: String(o.pn || '').slice(0, 14).replace(MEIO_EMOJI, ''), tf: String(o.tf || '').slice(0, 80).replace(MEIO_EMOJI, ''), fh: Math.min(1440, natural(o.fh)), fs: Math.min(10080, natural(o.fs)), seen: Number(o.seen) || 0
       };
     }
   }
@@ -314,11 +342,64 @@ const canvas = $('#cena');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: 'high-performance' });
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
 renderer.shadowMap.enabled = true;
+renderer.shadowMap.autoUpdate = false;   // as sombras são refeitas a cada poucos quadros (ver desenharCena)
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.toneMapping = THREE.NeutralToneMapping;
 
 const cena = new THREE.Scene();
 cena.background = new THREE.Color('#1c1a22');
+// Reflexo de ambiente: uma sala clara genérica, fraca, só para vidro, metal e telas terem o que refletir.
+{
+  const pmrem = new THREE.PMREMGenerator(renderer), sala = new RoomEnvironment();
+  cena.environment = pmrem.fromScene(sala, 0.04).texture;
+  cena.environmentIntensity = 0.3;
+  sala.dispose();
+  pmrem.dispose();
+}
+// ── Qualidade que se ajusta ao aparelho ──
+// Nível 0 é o visual completo. Se a cena ficar abaixo de ~38 quadros por segundo por dois períodos seguidos,
+// desce um nível (até 3) e fica nele até a página ser recarregada: 1 = menos resolução e sombras mais espaçadas;
+// 2 = resolução 1; 3 = mapa de sombra menor e sombras ainda mais espaçadas. Nunca sobe sozinho, para não ficar oscilando.
+const NIVEIS = [{ dpr: 2, sombra: 2 }, { dpr: 1.25, sombra: 3 }, { dpr: 1, sombra: 3 }, { dpr: 1, sombra: 4, sombraPequena: true }];
+let nivel = Math.min(3, Math.max(0, Number(sessionStorage.getItem('pomo-nivel')) || 0)), nQuadro = 0;
+const medidor = { soma: 0, n: 0, ruins: 0, ultimo: 0, folga: performance.now() + 6000 };
+const darFolga = (ms = 4000) => { medidor.folga = performance.now() + ms; medidor.soma = 0; medidor.n = 0; };
+function aplicarNivel() {
+  const q = NIVEIS[nivel];
+  renderer.setPixelRatio(Math.min(devicePixelRatio, q.dpr));
+  const lado = q.sombraPequena ? 1024 : 2048;
+  cena.traverse(o => {
+    if (!o.isLight || !o.castShadow || o.shadow.mapSize.x === lado) return;
+    o.shadow.mapSize.set(lado, lado);
+    if (o.shadow.map) { o.shadow.map.dispose(); o.shadow.map = null; }
+  });
+  renderer.shadowMap.needsUpdate = true;
+}
+function definirNivel(n) {
+  nivel = Math.min(3, Math.max(0, n));
+  sessionStorage.setItem('pomo-nivel', String(nivel));
+  aplicarNivel();
+  redimensionar();
+  darFolga();
+}
+function medirQuadro() {
+  const t = performance.now(), dt = t - medidor.ultimo;
+  medidor.ultimo = t;
+  if (nivel >= 3 || document.hidden || t < medidor.folga || dt > 1000) return;
+  medidor.soma += dt;
+  medidor.n++;
+  if (medidor.soma < 3000) return;   // um período = 3 segundos de cena visível
+  const fps = 1000 * medidor.n / medidor.soma;
+  medidor.soma = 0; medidor.n = 0;
+  medidor.ruins = fps < 38 ? medidor.ruins + 1 : 0;
+  if (medidor.ruins >= 2) { medidor.ruins = 0; definirNivel(nivel + 1); }
+}
+function desenharCena(forcarSombra) {
+  const q = NIVEIS[nivel];
+  if (forcarSombra || nQuadro % q.sombra === 0) renderer.shadowMap.needsUpdate = true;
+  nQuadro++;
+  renderer.render(cena, camera);
+}
 const camera = new THREE.PerspectiveCamera(44, 1, 0.1, 600);
 camera.position.set(1.5, 2.7, 6.2);
 const CENTRO = new THREE.Vector3(0, 1.0, 0);
@@ -385,6 +466,8 @@ function trocarCenario(id) {
   cenaAtual = id;
   cena.add(cenario.grupo);
   cena.fog = cenario.neblina;
+  aplicarNivel();
+  darFolga();
   telao.anexar(cenario.telao);
   anexarLousa();
   renderMenuTelao();
@@ -558,11 +641,13 @@ function posicionarRotulos() {
     const x = ((vProj.x * 0.5 + 0.5) * w).toFixed(1), y = ((-vProj.y * 0.5 + 0.5) * h).toFixed(1);
     rotulos[i].style.visibility = baloes[i].el.style.visibility = pontinhos[i].style.visibility = fora ? 'hidden' : 'visible';
     if (fora) continue;
-    rotulos[i].style.transform = `translate(${x}px,${y}px) translate(-50%,-100%)`;
+    const tr = `translate(${x}px,${y}px) translate(-50%,-100%)`;
+    if (rotulos[i].dataset.tr !== tr) { rotulos[i].dataset.tr = tr; rotulos[i].style.transform = tr; }
     if (!baloes[i].el.hidden || !pontinhos[i].hidden) {
       // Com o humor à mostra, o balão sobe para não cobrir o emoji.
-      let sobe = 34;
-      if (humores.de(i)) { o.b.topo(vProj).y += 0.72; vProj.project(camera); sobe = Math.max(34, y - (-vProj.y * 0.5 + 0.5) * h + 4); }
+      const base = rotulos[i].classList.contains('com-tarefa') ? 49 : 34;
+      let sobe = base;
+      if (humores.de(i)) { o.b.topo(vProj).y += 0.72; vProj.project(camera); sobe = Math.max(base, y - (-vProj.y * 0.5 + 0.5) * h + 4); }
       baloes[i].el.style.transform = pontinhos[i].style.transform = `translate(${x}px,${y}px) translate(-50%,-100%) translateY(${(-sobe).toFixed(1)}px)`;
     }
   }
@@ -702,7 +787,16 @@ function tentarVoltar() {
   sentar(i);
 }
 
-const meuAssento = t => ({ uid: uid(), nome: estado.conta.nome, char: estado.conta.char, eq: estado.conta.eq, at: estado.at, ef: estado.ef, hu: estado.conta.humor, re: estado.re, dg: estado.dg || 0, pn: estado.conta.pets[estado.conta.eq.pet] || '', seen: t });
+const meuAssento = t => ({ uid: uid(), nome: estado.conta.nome, char: estado.conta.char, eq: estado.conta.eq, at: estado.at, ef: estado.ef, hu: estado.conta.humor, re: estado.re, dg: estado.dg || 0, pn: estado.conta.pets[estado.conta.eq.pet] || '', tf: tarefaEmFoco() ? tarefaEmFoco().txt : '', fh: Math.floor(focoHojeMs() / 60000), fs: Math.floor(focoSemanaMs() / 60000), seen: t });
+function focoHojeMs() { return estado.conta ? (estado.conta.dias[hojeTexto()] || 0) + pend.ms : 0; }
+function focoSemanaMs() {
+  if (!estado.conta) return 0;
+  const seg = segundaDe(0);
+  let ms = pend.ms;
+  for (let i = 0; i < 7; i++) { const d = new Date(seg); d.setDate(seg.getDate() + i); ms += estado.conta.dias[chaveDia(d)] || 0; }
+  return ms;
+}
+function tarefaEmFoco() { const c = estado.conta; return (c && c.tf && c.tarefas.find(a => a.id === c.tf && !a.ok)) || null; }
 let dicaObjetosVista = false;
 function sentar(i, depois) {
   if (!estado.usuario) return;
@@ -939,6 +1033,9 @@ let toastTimer = 0;
 function toast(msg) {
   const t = $('#toast');
   t.textContent = msg;
+  // Com um menu da barra aberto, o aviso desce para cima da barra em vez de cobrir os botões do menu.
+  const menu = document.querySelector('.menu:not([hidden])');
+  t.style.bottom = menu ? Math.max(8, innerHeight - $('#doca').getBoundingClientRect().bottom + 5) + 'px' : '';
   t.classList.add('visivel');
   clearTimeout(toastTimer);
   toastTimer = setTimeout(() => t.classList.remove('visivel'), 3400);
@@ -987,7 +1084,13 @@ function renderSala() {
     chip.disabled = !estado.usuario;
     rotulos[i].hidden = !o;
     if (!o) baloes[i].el.hidden = pontinhos[i].hidden = true;
-    rotulos[i].textContent = o ? (o.nome || 'Alguém') : '';
+    const rotuloNome = o ? (o.nome || 'Alguém') : '', rotuloChave = rotuloNome + '\n' + (o ? o.tf : '');
+    if (rotulos[i].dataset.c !== rotuloChave) {
+      rotulos[i].dataset.c = rotuloChave;
+      rotulos[i].textContent = rotuloNome;
+      if (o && o.tf) rotulos[i].appendChild(el('small', '', o.tf));   // no que a pessoa está focando
+      rotulos[i].classList.toggle('com-tarefa', !!(o && o.tf));
+    }
     rotulos[i].classList.toggle('eu', sou);
   }
   estado.meu = meu;
@@ -1009,8 +1112,9 @@ function renderSala() {
 
 // Timer
 const elTempo = $('#tempo');
-elTempo.innerHTML = '<span></span><span></span><span class="sep">:</span><span></span><span></span>';
-const digitos = [...elTempo.querySelectorAll('span:not(.sep)')];
+elTempo.innerHTML = '<span class="cent" hidden></span><span></span><span></span><span class="sep">:</span><span></span><span></span>';
+const digitoCent = elTempo.querySelector('.cent');   // centena dos minutos: só aparece com 100 min ou mais
+const digitos = [...elTempo.querySelectorAll('span:not(.sep):not(.cent)')];
 let ultimaChave = null, ultimoTexto = '', faseAtual = 'ocioso', pausadoAtual = false, ultimoTic = '';
 const campos = { qtd: $('#cfg-qtd'), foco: $('#cfg-foco'), pausa: $('#cfg-pausa'), longa: $('#cfg-longa'), cada: $('#cfg-cada') };
 const podeBrincar = () => faseAtual !== 'foco';
@@ -1024,6 +1128,42 @@ function duracaoTexto(min) {
 // Moedas: 1 por minuto de foco sentado à mesa. Um pulo de etapa não rende nada,
 // porque o crédito nunca passa do tempo que realmente correu no relógio.
 let credito = { foco: null, t: 0, sala: '', feitos: 0, acumulado: 0 }, tUltimoTique = 0, tUltimaDescarga = 0;
+// Resumo da sessão: guarda como a conta estava quando a sessão começou (ou quando a pessoa entrou nela)
+// e, no fim, mostra a diferença. Fica no sessionStorage para sobreviver a um recarregamento.
+let sessao = null;
+const fotoDaConta = () => ({ ms: estado.conta.focoMs + pend.ms, pomos: estado.conta.pomos + pend.pomos, feitas: estado.conta.feitas, bonus: estado.conta.bonus });
+function conferirSessao(s, c) {
+  if (!estado.conta || estado.meu < 0 || !s.timer.seed) return;
+  const chave = estado.salaId + ':' + s.timer.seed;
+  const guardar = () => { try { sessionStorage.setItem('pomo-sessao', JSON.stringify(sessao)); } catch (e) { /* sem armazenamento */ } };
+  if (!sessao || sessao.chave !== chave) {
+    let salvo = null;
+    try { salvo = JSON.parse(sessionStorage.getItem('pomo-sessao') || 'null'); } catch (e) { /* ilegível */ }
+    // Quem chega com a sessão já terminada não participou: não há o que resumir.
+    sessao = salvo && salvo.chave === chave ? salvo : Object.assign({ chave, visto: c.fase === 'fim' }, fotoDaConta());
+    guardar();
+  }
+  if (c.fase !== 'fim' || sessao.visto) return;
+  sessao.visto = true;
+  guardar();
+  const agoraC = fotoDaConta(), ms = Math.max(0, agoraC.ms - sessao.ms), pomos = Math.max(0, agoraC.pomos - sessao.pomos);
+  if (ms < 60000 && !pomos) return;   // sessão pulada até o fim
+  mostrarResumo({ ms, pomos, feitas: Math.max(0, agoraC.feitas - sessao.feitas),
+    moedas: Math.max(0, Math.floor(agoraC.ms / MS_POR_MOEDA) - Math.floor(sessao.ms / MS_POR_MOEDA) + agoraC.bonus - sessao.bonus) });
+}
+function mostrarResumo(r) {
+  const dl = $('#resumo-dados'), c = estado.conta, seq = sequenciaDias(c);
+  dl.textContent = '';
+  for (const [k, v] of [['Tempo focado', tempoLongo(Math.round(r.ms / 60000) * 60000)], ['Pomodoros', String(r.pomos)], ['Tarefas feitas', String(r.feitas)], ['Moedas ganhas', '+' + r.moedas]]) dl.append(el('dt', '', k), el('dd', '', v));
+  const hoje = focoHojeMs(), meta = c.meta * 60000;
+  $('#resumo-extra').textContent = (hoje >= meta ? `Meta do dia batida (${tempoLongo(hoje)}).` : `Hoje: ${tempoLongo(hoje)} de ${tempoLongo(meta)}.`)
+    + (seq.n > 1 ? ` Sequência: ${seq.n} dias seguidos.` : '');
+  $('#modal-resumo').hidden = false;
+  $('#resumo-ok').focus();
+}
+$('#resumo-ok').onclick = () => { $('#modal-resumo').hidden = true; };
+$('#resumo-livro').onclick = () => { $('#modal-resumo').hidden = true; abrirLivroStats(true); };
+$('#modal-resumo').onclick = e => { if (e.target === e.currentTarget) e.currentTarget.hidden = true; };
 function creditar(s, c, t) {
   const sentado = (estado.quero >= 0 || estado.meu >= 0) && !!estado.conta;
   const total = focoTotal(s, t);
@@ -1035,11 +1175,11 @@ function creditar(s, c, t) {
   if (total < credito.foco) credito.acumulado = 0;
   credito.foco = total;
   credito.t = t;
-  if (ganho > 0) { pend.ms += ganho; credito.acumulado += ganho; }
+  if (ganho > 0) { pend.ms += ganho; credito.acumulado += ganho; conferirMeta(); }
   // Pomodoro concluído só conta para quem ficou nele quase inteiro.
   const F = s.cfg.foco * 60000;
   for (let i = credito.feitos; i < c.feitos; i++) {
-    if (credito.acumulado >= F * 0.9) { pend.pomos++; credito.acumulado = Math.max(0, credito.acumulado - F); }
+    if (credito.acumulado >= F * 0.9) { pend.pomos++; credito.acumulado = Math.max(0, credito.acumulado - F); contarPomoNaTarefa(); }
     else credito.acumulado = 0;
   }
   credito.feitos = c.feitos;
@@ -1103,6 +1243,7 @@ function tique() {
     else if (c.fase !== 'foco' && estado.ef.a) { estado.ef = null; publicarAssento(true); }
   }
   creditar(s, c, t);
+  conferirSessao(s, c);
   contarLeitura(c, t);
   tUltimoTique = t;
   if (t - tUltimaDescarga > 60000) { tUltimaDescarga = t; descarregar(); }
@@ -1110,7 +1251,7 @@ function tique() {
   for (const o of bonecos) if (o) o.b.definirFase(c.fase, c.pausado);
 
   const seg = Math.ceil(c.restante / 1000);
-  const texto = String(Math.floor(seg / 60)).padStart(2, '0') + String(seg % 60).padStart(2, '0');
+  const minutos = String(Math.floor(seg / 60)).padStart(2, '0'), texto = minutos.slice(-2) + String(seg % 60).padStart(2, '0'), cent = minutos.slice(0, -2);
   const rotulo = c.fase === 'ocioso' ? 'Pronto para começar'
     : c.fase === 'foco' ? `Foco ${c.indice + 1} de ${s.cfg.qtd}`
     : c.fase === 'pausa' ? (c.longa ? 'Pausa longa · com atração' : 'Pausa') : 'Sessão concluída';
@@ -1125,10 +1266,13 @@ function tique() {
     chip = naAtracao ? 'Aproveite a atração da pausa longa!' : atracaoAtiva() ? 'Pausa longa: ' + ATRACOES[atracao.id].nome.toLowerCase() : 'Pausa longa: tem atração no cenário';
     chipEstado = naAtracao || !atracaoAtiva() ? 'vendo' : 'agora';
   }
-  const assinatura = [texto, rotulo, c.pausado, c.feitos, s.cfg.qtd, s.cfg.foco, s.cfg.pausa, s.cfg.longa, s.cfg.cada, s.timer.status, !!estado.usuario, hAgora, hEtapa, hSessao, chip, chipEstado].join('|');
+  const assinatura = [cent, texto, rotulo, c.pausado, c.feitos, s.cfg.qtd, s.cfg.foco, s.cfg.pausa, s.cfg.longa, s.cfg.cada, s.timer.status, !!estado.usuario, hAgora, hEtapa, hSessao, chip, chipEstado].join('|');
   if (assinatura !== ultimoTexto) {
     ultimoTexto = assinatura;
     for (let i = 0; i < 4; i++) digitos[i].textContent = texto[i];
+    digitoCent.textContent = cent;
+    digitoCent.hidden = !cent;
+    elTempo.classList.toggle('longo', !!cent);
     $('#fase').textContent = rotulo + (c.pausado ? ' · em espera' : '');
     $('#hora-agora').textContent = hAgora;
     $('#hora-etapa').textContent = hEtapa;
@@ -1169,7 +1313,7 @@ function tique() {
     $('#resumo').textContent = s.timer.status === 'idle' ? `Sessão de ${duracaoTexto(total)} · ajustar` : 'Zere para mudar os tempos';
     $('#resumo').disabled = s.timer.status !== 'idle';
     const emAndamento = c.fase === 'foco' || c.fase === 'pausa';
-    document.title = emAndamento ? `${texto.slice(0, 2)}:${texto.slice(2)} · ${c.fase === 'foco' ? 'Foco' : c.longa ? 'Pausa longa' : 'Pausa'} — Pomotopia`
+    document.title = emAndamento ? `${cent}${texto.slice(0, 2)}:${texto.slice(2)} · ${c.fase === 'foco' ? 'Foco' : c.longa ? 'Pausa longa' : 'Pausa'} — Pomotopia`
       : c.fase === 'fim' ? 'Concluído — Pomotopia' : 'Pomotopia';
   }
   if (Math.floor(pend.ms / MS_POR_MOEDA) !== moedasPendVistas) { moedasPendVistas = Math.floor(pend.ms / MS_POR_MOEDA); renderConta(); }
@@ -1233,10 +1377,14 @@ $('#btn-principal').onclick = () => {
   if (!estado.usuario) return;
   const c = calcular(estado.sala, agora());
   if (c.fase === 'ocioso' || c.fase === 'fim') {
-    if (estado.meu >= 0) return void mutar(acoes.iniciar);
+    // Um tempo recém-ajustado ainda espera 0,4 s para ser gravado: vai junto com o início,
+    // senão a gravação chegaria com o timer já rodando e seria descartada.
+    const cfg = cfgPendente ? Object.assign({}, cfgPendente) : null;
+    const iniciar = cfg ? (s, t) => { if (s.timer.status === 'idle') s.cfg = Object.assign({}, cfg); return acoes.iniciar(s, t); } : acoes.iniciar;
+    if (estado.meu >= 0) return void mutar(iniciar);
     const livre = assentoLivre();
     if (livre < 0) return void toast('Mesa cheia — crie uma nova sala.');
-    return void sentar(livre, acoes.iniciar);
+    return void sentar(livre, iniciar);
   }
   if (precisaSentar()) return;
   mutar(c.pausado ? acoes.retomar : acoes.pausar);
@@ -1321,7 +1469,7 @@ $('#btn-notif-fechar').onclick = () => { $('#aviso-notif').hidden = true; };
 renderLigas();
 
 addEventListener('keydown', e => {
-  if (e.code === 'Escape') { fecharTudo(); lousa.fechar(); return; }
+  if (e.code === 'Escape') { fecharTudo(); lousa.fechar(); $('#modal-resumo').hidden = true; fecharMeta(); return; }
   if (e.code !== 'Space' || e.repeat) return;
   const alvo = e.target;
   if (alvo && (alvo.tagName === 'INPUT' || alvo.tagName === 'BUTTON' || alvo.tagName === 'A')) return;
@@ -1342,6 +1490,169 @@ for (const id of CENAS) {
   };
   $('#cenarios').appendChild(b);
 }
+
+// ───────────────────────── Cenários por meta coletiva ─────────────────────────
+// Um cenário novo começa bloqueado e é liberado com doações de moedas de todo mundo, de qualquer sala.
+// As doações ficam num documento comum: { v, metas: { japao: { d: { uid: { n, v } }, l: [{ u, n, v, t }] } } }
+//   d = total doado por pessoa; l = cada contribuição, da mais antiga para a mais nova.
+const METAS = { japao: { nome: 'Japão', custo: 3000 } };
+const DOC_METAS = 'comum.metas';   // tem ponto no nome: nunca coincide com uma sala
+const MAX_DOADORES = 300, MAX_CONTRIB = 60;
+const CORES_PIZZA = ['#c8372d', '#24385b', '#5f8a4e', '#c98a1b', '#8a4a7d', '#2f8f8a', '#6b5d50'];
+function normalizarMetas(b) {
+  const metas = {};
+  for (const id of Object.keys(METAS)) {
+    const m = (b && b.metas && b.metas[id]) || {}, d = {};
+    if (m.d && typeof m.d === 'object') for (const u of Object.keys(m.d).slice(0, MAX_DOADORES)) {
+      const v = ate(natural(m.d[u] && m.d[u].v), METAS[id].custo);
+      if (u.length <= 64 && v > 0) d[u] = { n: String((m.d[u] && m.d[u].n) || 'Alguém').slice(0, 20).replace(MEIO_EMOJI, ''), v };
+    }
+    const l = (Array.isArray(m.l) ? m.l : []).slice(-MAX_CONTRIB)
+      .map(c => ({ u: String((c && c.u) || '').slice(0, 64), n: String((c && c.n) || 'Alguém').slice(0, 20).replace(MEIO_EMOJI, ''), v: ate(natural(c && c.v), METAS[id].custo), t: Number(c && c.t) || 0 }))
+      .filter(c => c.v > 0);
+    metas[id] = { d, l };
+  }
+  return { v: 1, metas };
+}
+let metasDoc = normalizarMetas(null), cancelarMetas = null, metaAberta = '', doando = false, metasLidas = false;
+const doadoNa = id => Math.min(METAS[id].custo, Object.values(metasDoc.metas[id].d).reduce((s, p) => s + p.v, 0));
+const faltaNa = id => METAS[id].custo - doadoNa(id);
+function assinarMetas(u) {
+  if (cancelarMetas) { cancelarMetas(); cancelarMetas = null; }
+  metasLidas = false;
+  if (!u) { metasDoc = normalizarMetas(null); renderMetas(); return; }
+  cancelarMetas = estado.backend.assinar(DOC_METAS, b => {
+    // Só avisa da meta batida quem estava vendo quando ela bateu, não quem acabou de entrar.
+    const antes = metasLidas ? Object.keys(METAS).filter(id => faltaNa(id) > 0) : [];
+    metasLidas = true;
+    metasDoc = normalizarMetas(b);
+    renderMetas();
+    for (const id of antes) if (faltaNa(id) <= 0) { tocar('moeda'); toast(`Meta batida: o cenário ${METAS[id].nome} foi desbloqueado por todos!`); }
+  }, tratarErro);
+}
+function renderMetas() {
+  for (const id of Object.keys(METAS)) {
+    const b = document.querySelector(`.cenario[data-id="${id}"]`), falta = faltaNa(id);
+    if (!b) continue;
+    b.classList.toggle('bloqueado', falta > 0);
+    b.title = falta > 0 ? `Cenário ${METAS[id].nome}: bloqueado, faltam ${falta} moedas` : `Cenário ${METAS[id].nome}: desbloqueado`;
+  }
+  const id = metaAberta;
+  if (!id || $('#modal-doa').hidden) return;
+  const meta = METAS[id], m = metasDoc.metas[id], doado = doadoNa(id), falta = meta.custo - doado;
+  $('#doa-falta').textContent = falta > 0 ? `Faltam ${falta} moedas` : 'Meta batida!';
+  $('#doa-sub').textContent = falta > 0 ? `${doado} de ${meta.custo} moedas doadas` : 'O cenário está em preparação e chega em breve.';
+  $('#doa-estado').textContent = falta > 0 ? 'Cenário bloqueado · meta de todos' : 'Cenário desbloqueado por todos';
+  // Pizza: uma fatia por pessoa, do tamanho do que ela doou em relação à meta; o que falta fica em cinza.
+  let fatias = Object.entries(m.d).map(([u, p]) => ({ n: p.n + (u === uid() ? ' (você)' : ''), v: p.v })).sort((a, b) => b.v - a.v);
+  if (fatias.length > 7) fatias = fatias.slice(0, 6).concat({ n: 'Outras pessoas', v: fatias.slice(6).reduce((s, f) => s + f.v, 0) });
+  fatias.forEach((f, i) => { f.cor = CORES_PIZZA[i % CORES_PIZZA.length]; });
+  if (falta > 0) fatias.push({ n: 'Falta', v: falta, cor: '#d9d2c4', falta: true });
+  const pct = v => (Math.round(v / meta.custo * 1000) / 10).toLocaleString('pt-BR') + '%';
+  const NS = 'http://www.w3.org/2000/svg', svg = $('#doa-pizza'), leg = $('#doa-legenda');
+  const no = (tag, attrs, txt) => { const e = document.createElementNS(NS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); if (txt != null) e.textContent = txt; return e; };
+  svg.textContent = '';
+  leg.textContent = '';
+  let a0 = -Math.PI / 2;
+  for (const f of fatias) {
+    const fr = f.v / meta.custo, a1 = a0 + fr * Math.PI * 2, meio = (a0 + a1) / 2;
+    const forma = fr >= 0.9999 ? no('circle', { r: 100 }) : no('path', { d: `M0 0L${(Math.cos(a0) * 100).toFixed(2)} ${(Math.sin(a0) * 100).toFixed(2)}A100 100 0 ${fr > 0.5 ? 1 : 0} 1 ${(Math.cos(a1) * 100).toFixed(2)} ${(Math.sin(a1) * 100).toFixed(2)}Z` });
+    forma.setAttribute('fill', f.cor);
+    forma.setAttribute('stroke', '#f7f0e1');
+    forma.setAttribute('stroke-width', '2');
+    forma.append(no('title', {}, `${f.n}: ${pct(f.v)}`));
+    svg.append(forma);
+    if (fr >= 0.1) {   // fatia grande o bastante para levar o nome e o percentual dentro
+      const rx = fr >= 0.9999 ? 0 : Math.cos(meio) * 60, ry = fr >= 0.9999 ? 0 : Math.sin(meio) * 60, cor = f.falta ? '#5d5348' : '#fff';
+      const nome = f.n.length > 11 ? f.n.slice(0, 10).replace(MEIO_EMOJI, '') + '…' : f.n;
+      svg.append(no('text', { x: rx.toFixed(1), y: (ry - 3).toFixed(1), fill: cor, class: 'pz-nome' }, nome), no('text', { x: rx.toFixed(1), y: (ry + 14).toFixed(1), fill: cor, class: 'pz-pct' }, pct(f.v)));
+    }
+    const li = el('li', f.falta ? 'falta' : '');
+    const cor = el('i');
+    cor.style.background = f.cor;
+    li.append(cor, el('span', '', f.n), el('b', '', pct(f.v)));
+    leg.append(li);
+    a0 = a1;
+  }
+  svg.setAttribute('aria-label', 'Doações para o cenário: ' + fatias.map(f => `${f.n} ${pct(f.v)}`).join(', '));
+  if (!$('#doa-gueixa').getAttribute('src')) { const u = fotoGueixa(); if (u) $('#doa-gueixa').src = u; }
+  const pode = !!estado.usuario && !!estado.conta && falta > 0, saldo = moedas();
+  $('#doa-doar').hidden = falta <= 0;
+  $('#doa-saldo').textContent = !estado.usuario ? 'Entre na sua conta para doar.' : `Você tem ${saldo} moedas.`;
+  const campo = $('#doa-valor-doar');
+  campo.max = String(Math.max(1, Math.min(saldo, falta)));
+  campo.disabled = !pode || doando;
+  $('#doa-enviar').disabled = !pode || doando || saldo < 1;
+  document.querySelectorAll('#doa-fichas button').forEach(bt => { bt.disabled = !pode || doando || Number(bt.dataset.v) > Math.min(saldo, falta); });
+}
+function abrirMeta(id) {
+  metaAberta = id;
+  $('#modal-doa').hidden = false;
+  $('#doa-valor-doar').value = '';
+  cancelarConfirmacao();
+  renderMetas();
+  $('#doa-fechar').focus();
+}
+function fecharMeta() { $('#modal-doa').hidden = true; metaAberta = ''; }
+// Doa moedas para a meta: primeiro registra no documento comum (só o que ainda falta), depois desconta da conta.
+async function doar(id, valor) {
+  valor = natural(valor);
+  if (doando || !estado.usuario || !estado.conta || !METAS[id]) return false;
+  if (valor < 1) { toast('Escolha quantas moedas doar.'); return false; }
+  doando = true;
+  renderMetas();
+  await descarregar();
+  let aceito = 0;
+  try {
+    if (valor > moedas()) { toast('Moedas insuficientes: cada minuto de foco vale 1 moeda.'); return false; }
+    const meuUid = uid(), meuNome = estado.conta.nome || 'Convidado', t = agora();
+    const novo = await estado.backend.transacao(DOC_METAS, bruto => {
+      const doc = normalizarMetas(bruto), m = doc.metas[id];
+      const falta = METAS[id].custo - Math.min(METAS[id].custo, Object.values(m.d).reduce((s, p) => s + p.v, 0));
+      aceito = Math.min(valor, falta);
+      if (aceito < 1) return undefined;
+      m.d[meuUid] = { n: meuNome, v: ((m.d[meuUid] && m.d[meuUid].v) || 0) + aceito };
+      m.l = m.l.concat({ u: meuUid, n: meuNome, v: aceito, t }).slice(-MAX_CONTRIB);
+      return doc;
+    });
+    if (aceito < 1) { toast('Essa meta já foi batida. Obrigado!'); return false; }
+    if (novo) metasDoc = normalizarMetas(novo);
+    await mutarConta(c => { c.gasto += aceito; });
+    tocar('moeda');
+    toast(aceito < valor ? `Você doou ${aceito} moedas: era o que faltava!` : `Você doou ${aceito} moedas para o cenário ${METAS[id].nome}. Obrigado!`);
+    $('#doa-valor-doar').value = '';
+    return true;
+  } catch (e) { tratarErro(e); return false; }
+  finally { doando = false; renderMetas(); }
+}
+for (const id of Object.keys(METAS)) {
+  const b = el('button', 'cenario vidro bloqueado', null, { type: 'button', 'aria-haspopup': 'dialog' });
+  b.dataset.id = id;
+  b.append(el('i'), document.createTextNode(METAS[id].nome));
+  b.onclick = () => abrirMeta(id);
+  $('#cenarios').appendChild(b);
+}
+$('#doa-fechar').onclick = fecharMeta;
+$('#modal-doa').addEventListener('click', e => { if (e.target === e.currentTarget) fecharMeta(); });
+// Doar tem dois passos: escolher o valor (botão pronto ou digitado) e confirmar. Nada sai da conta antes do Confirmar.
+let valorADoar = 0;
+function pedirConfirmacao(v) {
+  v = natural(v);
+  if (!metaAberta || !estado.conta || faltaNa(metaAberta) < 1) return;
+  if (v < 1) { toast('Escolha quantas moedas doar.'); return; }
+  if (v > moedas()) { toast('Moedas insuficientes: cada minuto de foco vale 1 moeda.'); return; }
+  valorADoar = Math.min(v, faltaNa(metaAberta));
+  $('#doa-confirma-texto').textContent = `Doar ${valorADoar} moedas para o cenário ${METAS[metaAberta].nome}?`;
+  $('#doa-escolha').hidden = true;
+  $('#doa-confirma').hidden = false;
+  $('#doa-confirmar').focus();
+}
+function cancelarConfirmacao() { valorADoar = 0; $('#doa-confirma').hidden = true; $('#doa-escolha').hidden = false; }
+document.querySelectorAll('#doa-fichas button').forEach(bt => { bt.onclick = () => pedirConfirmacao(Number(bt.dataset.v)); });
+$('#doa-doar').addEventListener('submit', e => { e.preventDefault(); if ($('#doa-confirma').hidden) pedirConfirmacao($('#doa-valor-doar').value); });
+$('#doa-cancelar').onclick = cancelarConfirmacao;
+$('#doa-confirmar').onclick = async () => { const v = valorADoar; if (v < 1 || doando) return; $('#doa-confirmar').disabled = true; await doar(metaAberta, v); $('#doa-confirmar').disabled = false; cancelarConfirmacao(); };
+renderMetas();
 
 // ───────────────────────── Atividades do intervalo ─────────────────────────
 
@@ -1673,7 +1984,7 @@ function abrirMenuPet() {
   fNome.append(iNome, bNome);
   fNome.onsubmit = e => {
     e.preventDefault();
-    const n = iNome.value.trim().slice(0, 14), pet = eq.pet;
+    const n = iNome.value.trim().slice(0, 14).replace(MEIO_EMOJI, ''), pet = eq.pet;
     mutarConta(c => { if (n) c.pets[pet] = n; else delete c.pets[pet]; });
     publicarAssento(true);
     toast(n ? `Seu pet agora se chama ${n}.` : 'Seu pet ficou sem nome.');
@@ -2139,7 +2450,7 @@ function abrirCriacao() {
   abrirGuarda();
 }
 $('#btn-criar').onclick = () => {
-  const ch = rascunho, nome = $('#nome').value.trim().slice(0, 20) || estado.conta.nome || 'Convidado';
+  const ch = rascunho, nome = $('#nome').value.trim().slice(0, 20).replace(MEIO_EMOJI, '') || estado.conta.nome || 'Convidado';
   criando = false;
   mutarConta(c => { c.char = ch; c.nome = nome; if (!c.criado) c.criado = agora(); });
   modalGuarda.hidden = true;
@@ -2148,7 +2459,7 @@ $('#btn-criar').onclick = () => {
 };
 let nomeTimer = 0;
 $('#nome').oninput = e => {
-  const nome = e.target.value.trim().slice(0, 20) || 'Convidado';
+  const nome = e.target.value.trim().slice(0, 20).replace(MEIO_EMOJI, '') || 'Convidado';
   if (criando) { estado.conta.nome = nome; return; }
   clearTimeout(nomeTimer);
   nomeTimer = setTimeout(() => { mutarConta(c => { c.nome = nome; }); publicarAssento(); }, 400);
@@ -2277,10 +2588,98 @@ function livroLimite() {
   const [a, m, d] = antigo.split('-').map(Number);
   return Math.max(0, Math.round((segundaDe(0) - new Date(a, m - 1, d, 12)) / 86400000 / 7 + 0.4999));
 }
+// Sequência: dias seguidos com pelo menos 5 min de foco. Cada semana (segunda a domingo) perdoa um dia
+// em branco, e o dia de hoje só quebra a sequência depois que acabar.
+const MIN_DIA = 5 * 60000;
+function sequenciaDias(c) {
+  const hoje = hojeTexto(), vale = k => (c.dias[k] || 0) + (k === hoje ? pend.ms : 0) >= MIN_DIA;
+  const d = new Date();
+  d.setHours(12, 0, 0, 0);
+  const feitoHoje = vale(hoje);
+  if (!feitoHoje) d.setDate(d.getDate() - 1);
+  let n = 0, semFolga = '', folgaAgora = false;
+  const estaSemana = chaveDia(segundaDe(0));
+  for (let i = 0, espera = false; i < 182; i++) {
+    const k = chaveDia(d);
+    if (vale(k)) { n++; if (espera && semFolga === estaSemana) folgaAgora = true; espera = false; }
+    else {
+      const seg = new Date(d);
+      seg.setDate(seg.getDate() - (seg.getDay() + 6) % 7);
+      const sem = chaveDia(seg);
+      if (sem === semFolga) break;   // a folga dessa semana já foi usada
+      semFolga = sem;
+      espera = true;
+    }
+    d.setDate(d.getDate() - 1);
+  }
+  return { n, feitoHoje, folgaAgora: n > 0 && folgaAgora };
+}
+let conqOcupado = false;
+const extraConq = c => ({ seq: sequenciaDias(c).n, hojeMs: c.dias[hojeTexto()] || 0 });
+function conferirConquistas() {
+  const c = estado.conta;
+  if (!c || !c.char || conqOcupado) return;
+  const x = extraConq(c), novas = CONQUISTAS.filter(q => { if (c.conq[q.id]) return false; const [tem, precisa] = q.p(c, x); return tem >= precisa; });
+  if (!novas.length) return;
+  conqOcupado = true;
+  const total = novas.reduce((s, q) => s + q.moedas, 0);
+  toast(novas.length === 1 ? `Conquista: ${novas[0].nome}! +${total} moedas` : `${novas.length} conquistas novas! +${total} moedas`);
+  tocar('marca');
+  livroChaveConq = '';
+  mutarConta(k => { for (const q of novas) if (!k.conq[q.id]) { k.conq[q.id] = 1; k.bonus += q.moedas; } }).then(() => { conqOcupado = false; });
+}
+let livroChaveConq = '', livroAba = 'foco';
+function renderConquistas() {
+  const c = estado.conta, x = extraConq(c), feitas = CONQUISTAS.filter(q => c.conq[q.id]).length;
+  $('#aba-conq-n').textContent = `${feitas}/${CONQUISTAS.length}`;
+  const dados = CONQUISTAS.map(q => { const [tem, precisa] = q.p(c, x); return { q, ok: !!c.conq[q.id], tem: Math.min(tem, precisa), precisa }; });
+  const chave = dados.map(d => d.q.id + d.ok + d.tem).join('|');
+  if (chave === livroChaveConq) return;
+  livroChaveConq = chave;
+  const ul = $('#livro-conq');
+  ul.textContent = '';
+  for (const d of dados) {
+    const li = el('li', d.ok ? 'ok' : ''), txt = el('span'), barra = el('i');
+    barra.style.width = Math.round(d.tem / d.precisa * 100) + '%';
+    txt.append(el('b', '', d.q.nome), el('small', '', d.ok ? d.q.desc : `${d.q.desc} ${String(d.tem).replace('.', ',')}/${d.precisa}`), el('u', '', null));
+    txt.lastChild.appendChild(barra);
+    li.append(el('em', '', d.ok ? '✓' : '★'), txt, el('strong', '', `+${d.q.moedas}`));
+    ul.appendChild(li);
+  }
+}
+function abaLivro(qual) {
+  livroAba = qual;
+  $('#aba-foco').setAttribute('aria-pressed', String(qual === 'foco'));
+  $('#aba-conq').setAttribute('aria-pressed', String(qual === 'conq'));
+  $('#livro-foco').hidden = qual !== 'foco';
+  $('#livro-conq').hidden = qual !== 'conq';
+  livroChave = '';
+  renderLivroStats();
+}
+// Aviso único quando o foco do dia alcança a meta (só se a pessoa viu o dia abaixo dela nesta visita).
+let metaAbaixo = false;
+function conferirMeta() {
+  const c = estado.conta;
+  if (!c) return;
+  const bateu = (c.dias[hojeTexto()] || 0) + pend.ms >= c.meta * 60000;
+  if (bateu && metaAbaixo) { toast(`Meta do dia batida: ${tempoLongo(c.meta * 60000)} de foco!`); tocar('marca'); }
+  metaAbaixo = !bateu;
+}
+function mudarMeta(d) {
+  if (!estado.conta) return;
+  livroChave = '';
+  mutarConta(c => { c.meta = metaValida(c.meta + d * META_PASSO); });
+  metaAbaixo = false;
+  conferirMeta();
+  renderLivroStats();
+}
 function renderLivroStats() {
   const p = $('#painel-livro'), c = estado.conta;
   $('#btn-livro').hidden = !estado.usuario || !c;
+  if (c) conferirConquistas();
   if (p.hidden || !c) return;
+  renderConquistas();
+  if (livroAba !== 'foco') return;
   const dia = hojeTexto(), limite = livroLimite(), dados = [];
   livroVolta = Math.min(livroVolta, limite);
   const seg = segundaDe(livroVolta);
@@ -2291,20 +2690,36 @@ function renderLivroStats() {
     dados.push({ k, d, nome: DIAS_SEMANA[i], ms: (c.dias[k] || 0) + (k === dia ? pend.ms : 0), hoje: k === dia, futuro: k > dia });
   }
   const semana = dados.reduce((s, d) => s + d.ms, 0), dom = dados[6].d;
-  $('#livro-hoje').textContent = tempoLongo((c.dias[dia] || 0) + pend.ms);
+  const msHoje = (c.dias[dia] || 0) + pend.ms, msMeta = c.meta * 60000, seq = sequenciaDias(c);
+  $('#livro-hoje').textContent = tempoLongo(msHoje);
+  $('#livro-seq-n').textContent = seq.n === 1 ? '1 dia seguido' : `${seq.n} dias seguidos`;
+  $('#livro-seq').dataset.estado = seq.n ? (seq.feitoHoje ? 'acesa' : 'espera') : 'apagada';
+  $('#livro-seq-dica').textContent = !seq.n ? 'Foque 5 min hoje para começar uma sequência.'
+    : !seq.feitoHoje ? 'Foque 5 min hoje para não perder.'
+    : seq.folgaAgora ? 'A folga desta semana já foi usada.' : 'Um dia de folga por semana não quebra.';
+  $('#meta-valor').textContent = tempoLongo(msMeta);
+  $('#meta-menos').disabled = c.meta <= META_MIN;
+  $('#meta-mais').disabled = c.meta >= META_MAX;
+  $('#meta-barra').style.width = Math.min(100, msHoje / msMeta * 100).toFixed(1) + '%';
+  $('#livro-meta').dataset.batida = String(msHoje >= msMeta);
+  $('#meta-texto').textContent = msHoje >= msMeta ? `Meta batida! ${tempoLongo(msHoje)} de foco hoje.` : `${tempoLongo(msHoje)} de ${tempoLongo(msMeta)} · faltam ${tempoLongo(Math.ceil((msMeta - msHoje) / 60000) * 60000)}`;
   $('#livro-semana').textContent = tempoLongo(semana);
   $('#livro-semana-rotulo').textContent = livroVolta === 0 ? 'Esta semana' : livroVolta === 1 ? 'Semana passada' : 'Na semana';
   $('#livro-periodo').textContent = seg.getMonth() === dom.getMonth() ? `${seg.getDate()} a ${dom.getDate()} de ${MESES[dom.getMonth()]}` : `${seg.getDate()} de ${MESES[seg.getMonth()]} a ${dom.getDate()} de ${MESES[dom.getMonth()]}`;
   $('#livro-antes').disabled = livroVolta >= limite;
   $('#livro-depois').disabled = livroVolta <= 0;
   // Só redesenha as barras quando algum minuto muda, para a animação não recomeçar a cada segundo.
-  const chave = dados.map(d => d.k + Math.floor(d.ms / 60000)).join('|');
+  const chave = dados.map(d => d.k + Math.floor(d.ms / 60000)).join('|') + '|' + c.meta;
   if (chave === livroChave) return;
   livroChave = chave;
-  const g = $('#livro-barras'), teto = Math.max(...dados.map(d => d.ms), 60000);
+  const g = $('#livro-barras'), teto = Math.max(...dados.map(d => d.ms), msMeta, 60000);
   g.textContent = '';
+  // Linha tracejada na altura da meta diária.
+  const linhaMeta = el('div', 'linha-meta', null, { title: 'Meta diária: ' + tempoLongo(msMeta) });
+  linhaMeta.style.bottom = Math.round(msMeta / teto * 96) + 'px';
+  g.appendChild(linhaMeta);
   for (const d of dados) {
-    const col = el('div', 'col' + (d.hoje ? ' hoje' : '') + (d.futuro ? ' futuro' : ''), null, { title: `${d.nome}, dia ${d.d.getDate()}: ${tempoLongo(d.ms)}` });
+    const col = el('div', 'col' + (d.hoje ? ' hoje' : '') + (d.futuro ? ' futuro' : '') + (d.ms >= msMeta ? ' meta' : ''), null, { title: `${d.nome}, dia ${d.d.getDate()}: ${tempoLongo(d.ms)}` });
     const min = Math.floor(d.ms / 60000);
     col.append(el('small', '', d.ms ? (min >= 60 ? `${Math.floor(min / 60)}h${String(min % 60).padStart(2, '0')}` : `${min}m`) : ''), el('i'), el('span', '', d.nome));
     col.children[1].style.height = (d.ms ? Math.max(4, Math.round(d.ms / teto * 96)) : 0) + 'px';   // a área das barras tem 96 px
@@ -2317,7 +2732,7 @@ function renderLivroStats() {
 function abrirLivroStats(abre) {
   $('#painel-livro').hidden = !abre;
   $('#btn-livro').setAttribute('aria-expanded', String(abre));
-  if (abre) { livroChave = ''; livroVolta = 0; $('#painel-conta').hidden = true; $('#btn-conta').setAttribute('aria-expanded', 'false'); abrirPessoas(false); renderLivroStats(); }
+  if (abre) { livroChave = livroChaveConq = ''; livroVolta = 0; $('#painel-conta').hidden = true; $('#btn-conta').setAttribute('aria-expanded', 'false'); abrirPessoas(false); renderLivroStats(); }
 }
 function renderStats() {
   renderLivroStats();
@@ -2342,6 +2757,7 @@ function renderStats() {
 function renderConta() {
   const c = estado.conta;
   $('#btn-conta').hidden = !estado.usuario || !c;
+  if (metaAberta) renderMetas();
   if (!c) return;
   const m = String(moedas());
   $('#moedas').textContent = m;
@@ -2354,6 +2770,10 @@ function renderConta() {
   renderLeitor();
 }
 $('#btn-livro').onclick = () => abrirLivroStats($('#painel-livro').hidden);
+$('#aba-foco').onclick = () => abaLivro('foco');
+$('#aba-conq').onclick = () => abaLivro('conq');
+$('#meta-menos').onclick = () => mudarMeta(-1);
+$('#meta-mais').onclick = () => mudarMeta(1);
 $('#livro-antes').onclick = () => { livroVolta++; renderLivroStats(); };
 $('#livro-depois').onclick = () => { livroVolta = Math.max(0, livroVolta - 1); renderLivroStats(); };
 $('#btn-conta').onclick = () => {
@@ -2373,18 +2793,46 @@ addEventListener('pointerdown', e => {
   if (!menuHumor.hidden && !e.target.closest('#menu-humor,#doca')) fecharMenuHumor();
   if (!menuReagir.hidden && !e.target.closest('#menu-reagir,#doca')) fecharMenuReagir();
 });
+// Instalar como aplicativo: o navegador avisa quando dá (Chrome, Edge); no iPhone é pelo menu Compartilhar.
+let pedidoInstalar = null;
+const jaInstalado = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+const ehIOS = /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+const btnInstalar = $('#btn-instalar');
+btnInstalar.hidden = jaInstalado() || !ehIOS;
+addEventListener('beforeinstallprompt', e => { e.preventDefault(); pedidoInstalar = e; btnInstalar.hidden = jaInstalado(); });
+addEventListener('appinstalled', () => { pedidoInstalar = null; btnInstalar.hidden = true; toast('Pomotopia instalada!'); });
+btnInstalar.onclick = () => {
+  if (!pedidoInstalar) return void toast('No iPhone ou iPad: toque em Compartilhar e depois em “Adicionar à Tela de Início”.');
+  pedidoInstalar.prompt();
+  pedidoInstalar.userChoice.then(() => { pedidoInstalar = null; btnInstalar.hidden = true; }, () => {});
+};
 $('#btn-moedas-teste').onclick = () => mutarConta(c => { c.bonus += 100; });
 
 // ───────────────────────── Tarefas ─────────────────────────
 
 const BONUS_TAREFA = 5;   // moedas por tarefa concluída (uma vez por tarefa)
 let tarefasVistas = '';
+// O pomodoro que acabou de ser concluído entra na conta da tarefa em foco.
+function contarPomoNaTarefa() {
+  if (!tarefaEmFoco()) return;
+  mutarConta(c => { const a = c.tarefas.find(x => x.id === c.tf); if (a && !a.ok) a.n = Math.min(999, (a.n || 0) + 1); });
+}
+function focarTarefa(id) {
+  if (!estado.conta) return;
+  mutarConta(c => { c.tf = c.tf === id ? '' : id; });
+  publicarAssento(true);
+}
 function renderTarefas() {
   const c = estado.conta;
   if (!c) return;
-  const assinatura = JSON.stringify(c.tarefas);
+  const assinatura = JSON.stringify(c.tarefas) + c.tf + (estado.meu >= 0);
   if (assinatura === tarefasVistas) return;
   tarefasVistas = assinatura;
+  const emFoco = tarefaEmFoco(), linha = $('#tarefa-foco'), abertas = c.tarefas.some(a => !a.ok);
+  linha.hidden = !emFoco && !abertas;
+  linha.classList.toggle('vazia', !emFoco);
+  linha.lastChild.textContent = emFoco ? emFoco.txt : 'Escolher a tarefa do foco';
+  linha.title = emFoco ? 'Tarefa em foco (os colegas veem embaixo do seu nome). Clique para trocar.' : 'Escolha em qual tarefa você vai focar';
   const ul = $('#tarefas-lista');
   ul.textContent = '';
   let feitas = 0;
@@ -2400,13 +2848,21 @@ function renderTarefas() {
         const a = k.tarefas.find(x => x.id === t.id);
         if (!a) return;
         a.ok = cx.checked;
-        if (a.ok && !a.p) { a.p = true; k.bonus += BONUS_TAREFA; }
+        if (a.ok && !a.p) { a.p = true; k.bonus += BONUS_TAREFA; k.feitas = (k.feitas || 0) + 1; }
+        if (a.ok && k.tf === a.id) k.tf = '';
       });
+      publicarAssento();
     };
     rot.append(cx, el('span', '', t.txt));
+    if (t.n) rot.appendChild(el('small', 'pomos', String(t.n), { title: `${t.n} pomodoro${t.n === 1 ? '' : 's'} nesta tarefa` }));
+    const naMira = !t.ok && c.tf === t.id;
+    li.classList.toggle('em-foco', naMira);
+    const alvo = el('button', 'alvo', '◎', { 'aria-label': (naMira ? 'Tirar do foco: ' : 'Focar nesta tarefa: ') + t.txt, 'aria-pressed': String(naMira), title: naMira ? 'Tirar do foco' : 'Focar nesta tarefa: ela aparece no timer e embaixo do seu nome' });
+    alvo.hidden = t.ok;
+    alvo.onclick = () => focarTarefa(t.id);
     const x = el('button', 'x', '×', { 'aria-label': 'Remover tarefa: ' + t.txt });
-    x.onclick = () => mutarConta(k => { k.tarefas = k.tarefas.filter(a => a.id !== t.id); });
-    li.append(rot, x);
+    x.onclick = () => { mutarConta(k => { k.tarefas = k.tarefas.filter(a => a.id !== t.id); if (k.tf === t.id) k.tf = ''; }); publicarAssento(); };
+    li.append(rot, alvo, x);
     ul.appendChild(li);
   }
   $('#tarefas-vazio').hidden = c.tarefas.length > 0;
@@ -2415,7 +2871,7 @@ function renderTarefas() {
 }
 $('#tarefas-form').onsubmit = e => {
   e.preventDefault();
-  const inp = $('#tarefa-nova'), txt = inp.value.trim().slice(0, 80);
+  const inp = $('#tarefa-nova'), txt = inp.value.trim().slice(0, 80).replace(MEIO_EMOJI, '');
   if (!txt || !estado.conta) return;
   if (estado.conta.tarefas.length >= 40) return void toast('A lista comporta até 40 tarefas. Limpe as concluídas.');
   inp.value = '';
@@ -2423,6 +2879,12 @@ $('#tarefas-form').onsubmit = e => {
   mutarConta(c => { if (c.tarefas.length < 40 && !c.tarefas.some(a => a.id === nova.id)) c.tarefas.push(Object.assign({}, nova)); });
 };
 $('#tarefas-limpar').onclick = () => mutarConta(c => { c.tarefas = c.tarefas.filter(a => !a.ok); });
+// A linha do timer leva até a lista, para escolher ou trocar a tarefa em foco.
+$('#tarefa-foco').onclick = () => {
+  if ($('#painel-tarefas').dataset.aberto !== 'true') $('#tarefas-cabecalho').click();
+  const b = $('#tarefas-lista .alvo:not([hidden])');
+  if (b) b.focus();
+};
 
 // ───────────────────────── Chat ─────────────────────────
 
@@ -2530,7 +2992,7 @@ $('#chat-texto').addEventListener('input', e => avisarDigitando(!!e.target.value
 $('#chat-texto').addEventListener('blur', () => avisarDigitando(false));
 $('#chat-form').onsubmit = e => {
   e.preventDefault();
-  const inp = $('#chat-texto'), x = inp.value.trim().slice(0, 140);
+  const inp = $('#chat-texto'), x = inp.value.trim().slice(0, 140).replace(MEIO_EMOJI, '');
   if (!x || !estado.usuario || !estado.conta) return;
   inp.value = '';
   const m = { i: idCurto(), u: uid(), n: estado.conta.nome, x, r: [] }, eu = uid();
@@ -2551,6 +3013,8 @@ for (const p of document.querySelectorAll('.painel')) {
     p.dataset.aberto = String(aberto);
     cab.setAttribute('aria-expanded', String(aberto));
     if (p === painelChat && aberto) { chatNovas = 0; renderSelo(); const l = $('#chat-lista'); l.scrollTop = l.scrollHeight; }
+    // No celular não cabem os dois abertos lado a lado: abrir um recolhe o outro.
+    if (aberto && innerWidth <= 520) for (const o of document.querySelectorAll('.painel')) if (o !== p && o.dataset.aberto === 'true') o.querySelector('.cabecalho').click();
   };
   cab.onclick = () => abrir(p.dataset.aberto !== 'true');
   if (innerWidth <= 1140) abrir(false);
@@ -2564,7 +3028,9 @@ function renderPessoas() {
   for (let i = 0; i < 4; i++) { const o = s && vivo(s.seats[i], t); if (o) gente.push([i, o]); }
   $('#pessoas-n').textContent = String(gente.length);
   if (painelPessoas.hidden) return;
-  const chave = gente.map(([i, o]) => i + o.uid + o.nome + (t - o.seen > 75000 ? '!' : '')).join('|') + '|' + eu;
+  // Foco de cada pessoa em minutos; o meu vem da conta, na hora, e o dos colegas do que eles publicam.
+  const foco = o => (o.uid === eu ? Math.floor((rankSemana ? focoSemanaMs() : focoHojeMs()) / 60000) : rankSemana ? o.fs : o.fh);
+  const chave = gente.map(([i, o]) => i + o.uid + o.nome + (t - o.seen > 75000 ? '!' : '') + foco(o)).join('|') + '|' + eu + rankSemana;
   if (chave === painelPessoas.dataset.chave) return;
   painelPessoas.dataset.chave = chave;
   const lista = $('#pessoas-lista');
@@ -2581,7 +3047,22 @@ function renderPessoas() {
     lista.appendChild(li);
   }
   $('#pessoas-vazio').hidden = gente.length > 0;
+  const rank = $('#pessoas-rank'), ordem = gente.slice().sort((a, b) => foco(b[1]) - foco(a[1])), teto = Math.max(1, ...ordem.map(g => foco(g[1])));
+  $('#rank-caixa').hidden = !gente.length;
+  $('#rank-hoje').setAttribute('aria-pressed', String(!rankSemana));
+  $('#rank-semana').setAttribute('aria-pressed', String(rankSemana));
+  rank.textContent = '';
+  ordem.forEach(([i, o], n) => {
+    const li = el('li', o.uid === eu ? 'eu' : ''), barra = el('i'), min = foco(o);
+    barra.style.width = Math.round(min / teto * 100) + '%';
+    barra.style.background = CORES_ASSENTO[i];
+    li.append(el('b', '', `${n + 1}º`), el('span', '', o.nome || 'Alguém'), el('em', '', tempoLongo(min * 60000)), barra);
+    rank.appendChild(li);
+  });
 }
+let rankSemana = false;
+$('#rank-hoje').onclick = () => { rankSemana = false; renderPessoas(); };
+$('#rank-semana').onclick = () => { rankSemana = true; renderPessoas(); };
 function abrirPessoas(abre) {
   painelPessoas.hidden = !abre;
   btnPessoas.setAttribute('aria-expanded', String(abre));
@@ -2922,13 +3403,17 @@ function posarParaFoto() {
   toast(`Faça uma pose: ${estado.sala.seats[i].nome || 'o fotógrafo'} vem tirar o seu retrato.`);
 }
 // O retrato dura alguns segundos e termina sozinho; se o fotógrafo guardar a câmera, também.
+let vezRetrato = 0;   // quando chegou a minha vez de ser fotografado
 function conferirRetrato() {
   const at = estado.at;
-  if (!at || at.k !== 'foto' || estado.meu < 0) return;
+  if (!at || at.k !== 'foto' || estado.meu < 0) { vezRetrato = 0; return; }
   const f = estado.sala.seats[Number(at.v)];
   const ainda = !!f && !!f.at && f.at.k === 'div' && !!ITEM[f.eq.diversao] && !!ITEM[f.eq.diversao].passeia;
   if (!ainda) { definirAt(null); return void toast('O fotógrafo guardou a câmera.'); }
-  if (agora() - at.t > T_RETRATO) { definirAt(null); tocar('marca'); toast(`Retrato feito por ${f.nome || 'colega'}!`); }
+  // Com mais de uma pessoa posando, o fotógrafo atende uma por vez: o tempo só corre na minha vez.
+  if (modeloDe(Number(at.v)) !== estado.meu) { vezRetrato = 0; return; }
+  if (!vezRetrato) vezRetrato = agora();
+  if (agora() - vezRetrato > T_RETRATO) { vezRetrato = 0; definirAt(null); tocar('marca'); toast(`Retrato feito por ${f.nome || 'colega'}!`); }
 }
 // Avisa quem está com o baralho quando alguém pede uma consulta.
 const consultasVistas = new Set();
@@ -2957,7 +3442,7 @@ function modoFoto(ligar) {
 }
 function tirarFoto() {
   // O desenho some do canvas depois do quadro: desenha e copia na mesma hora.
-  renderer.render(cena, camera);
+  desenharCena(true);
   const url = canvas.toDataURL('image/jpeg', 0.92), d = new Date(), n = v => String(v).padStart(2, '0');
   $('#foto-img').src = url;
   $('#foto-salvar').href = url;
@@ -3058,10 +3543,11 @@ canvas.addEventListener('pointerup', e => {
 
 // ───────────────────────── Login ─────────────────────────
 
-function primeiroNome(n) { return String(n || '').trim().split(/\s+/)[0].slice(0, 20); }
+function primeiroNome(n) { return String(n || '').trim().split(/\s+/)[0].slice(0, 20).replace(MEIO_EMOJI, ''); }
 
 async function aoUsuario(u) {
   if (cancelarConta) { cancelarConta(); cancelarConta = null; }
+  assinarMetas(u);
   if (!u) {
     querVoz = false;
     if (voz) voz.trocarSala('');
@@ -3100,6 +3586,7 @@ async function aoUsuario(u) {
 
 // ── Ícone 3D da tela de entrada: o tomate-timer da Pomotopia, girando devagar.
 const modalLogin = $('#login');
+const marcaTomate = $('#marca-tomate'), ctxMarca = marcaTomate.getContext('2d');
 const iconeLogin = (() => {
   const cv = $('#icone-login');
   let r = null, c = null, cam = null, tomate = null, falhou = false;
@@ -3156,6 +3643,12 @@ const iconeLogin = (() => {
       tomate.rotation.set(0.08, t * 0.7, 0.1);
       tomate.position.y = Math.sin(t * 1.7) * 0.035;
       r.render(c, cam);
+    },
+    // Copia o quadro recém-desenhado para outro canvas (a marca do topo), na mesma hora, antes de o desenho sumir.
+    copiarPara(ctx, w, h) {
+      if (falhou || !r) return;
+      ctx.clearRect(0, 0, w, h);
+      ctx.drawImage(cv, 0, 0, w, h);
     }
   };
 })();
@@ -3231,6 +3724,7 @@ $('#btn-sair').onclick = async () => {
 };
 addEventListener('pagehide', () => { if (voz) voz.sair(); anotarVolta(); descarregar(); if (estado.meu >= 0) sairDoAssento(estado.salaId); });
 document.addEventListener('visibilitychange', () => {
+  darFolga(3000);
   if (document.hidden) descarregar();
   else { batida(); tique(); }
 });
@@ -3265,12 +3759,15 @@ function simular(dt) {
 function animar() {
   requestAnimationFrame(animar);
   const dt = Math.min(relogio.getDelta(), 0.1);
+  medirQuadro();
   simular(dt);
-  renderer.render(cena, camera);
+  desenharCena();
   telao.atualizar();
   posicionarRotulos();
   if (!modalGuarda.hidden) previa.desenhar(tCena, dt);
+  // O tomate gira na tela de entrada e, depois dela, na marca do topo (a cada dois quadros, que é pequeno).
   if (!modalLogin.hidden) iconeLogin.desenhar(tCena);
+  else if (nQuadro % 2 === 0 && marcaTomate.offsetParent) { iconeLogin.desenhar(tCena); iconeLogin.copiarPara(ctxMarca, marcaTomate.width, marcaTomate.height); }
 }
 
 function ligarRelogio() {
@@ -3294,7 +3791,7 @@ async function iniciar() {
   if (new URLSearchParams(location.search).has('local')) {
     estado.backend = criarBackendLocal();
     // Para testar pelo console no modo local.
-    window.pomodoro = { visitarPet, posarParaFoto, quemFotografa, adiantarVariar: ms => { ultimaAcao -= ms; }, removerPessoa, lousa, reagirMsg, lerLivro, comerSnack, mostrarPremio, abrirTarot, consultarTarot, quemLeTarot, telao, humores, reacoes, reagir, definirHumor, passarVideo, pararVideo, verTelao, estado, bonecos, pend, mutar, mutarConta, acoes, tique, calcular, agora, camera, controles, cenario: () => cenario, atracao: () => atracao, etapas, cena, mesa, renderer, usar: usarObjeto, usarDiversao, mudarEq, mudarChar, ITEM, ITENS, musica, volumesMusica, usarAtracao, brincarPet, abrirMenuPet, comerSnack, avancar: s => { for (let i = 0; i < s * 20; i++) simular(0.05); } };
+    window.pomodoro = { nivel: n => (n === undefined ? nivel : definirNivel(n)), medidor, medirQuadro, mostrarResumo, visitarPet, posarParaFoto, quemFotografa, adiantarVariar: ms => { ultimaAcao -= ms; }, removerPessoa, lousa, reagirMsg, lerLivro, comerSnack, mostrarPremio, abrirTarot, consultarTarot, quemLeTarot, telao, humores, reacoes, reagir, definirHumor, passarVideo, pararVideo, verTelao, estado, bonecos, pend, mutar, mutarConta, acoes, tique, calcular, agora, camera, controles, cenario: () => cenario, atracao: () => atracao, etapas, cena, mesa, renderer, usar: usarObjeto, usarDiversao, mudarEq, mudarChar, ITEM, ITENS, musica, volumesMusica, usarAtracao, brincarPet, abrirMenuPet, comerSnack, avancar: s => { for (let i = 0; i < s * 20; i++) simular(0.05); } };
   } else {
     try {
       estado.backend = await criarBackendFirebase();

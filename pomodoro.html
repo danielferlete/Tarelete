@@ -4,6 +4,15 @@
 <meta charset="UTF-8"/>
 <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
 <title>Pomotopia</title>
+<link rel="manifest" href="pomodoro.webmanifest"/>
+<meta name="theme-color" content="#3a2212"/>
+<link rel="icon" href="pomodoro/icone.svg" type="image/svg+xml"/>
+<link rel="icon" href="pomodoro/icone-192.png" type="image/png" sizes="192x192"/>
+<link rel="apple-touch-icon" href="pomodoro/icone-180.png"/>
+<meta name="mobile-web-app-capable" content="yes"/>
+<meta name="apple-mobile-web-app-capable" content="yes"/>
+<meta name="apple-mobile-web-app-title" content="Pomotopia"/>
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"/>
 <link rel="preconnect" href="https://fonts.googleapis.com"/>
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
 <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@500;700;800;900&display=swap" rel="stylesheet"/>
@@ -28,6 +37,8 @@ button:disabled{cursor:not-allowed;opacity:.45}
 #rotulos{position:fixed;inset:0;pointer-events:none;overflow:hidden;z-index:2}
 .rotulo{position:absolute;left:0;top:0;padding:3px 10px;border-radius:999px;background:rgba(28,24,22,.74);color:#fff;font-size:12px;font-weight:800;white-space:nowrap;will-change:transform}
 .rotulo.eu{background:var(--tomate)}
+.rotulo.com-tarefa{border-radius:13px;text-align:center;padding:3px 10px 4px}
+.rotulo small{display:block;max-width:150px;margin:0 auto;overflow:hidden;text-overflow:ellipsis;font-size:10.5px;font-weight:700;opacity:.88;line-height:1.25}
 
 .vidro{background:var(--creme);-webkit-backdrop-filter:blur(14px) saturate(1.2);backdrop-filter:blur(14px) saturate(1.2);border:1px solid rgba(255,255,255,.7);box-shadow:var(--sombra)}
 
@@ -35,6 +46,10 @@ button:disabled{cursor:not-allowed;opacity:.45}
 .topo{position:fixed;top:12px;left:12px;right:12px;display:flex;gap:8px;align-items:flex-start;pointer-events:none;z-index:10}
 .topo>*{pointer-events:auto}
 .espaco{flex:1}
+.marca-topo{min-height:40px;padding:2px 14px 2px 6px;gap:4px}
+.marca-topo canvas{width:40px;height:32px;flex:none}
+.marca-topo b{font-size:17px;font-weight:900;letter-spacing:-.01em;color:var(--tomate)}
+@media (max-width:760px){.marca-topo{padding:2px 6px}.marca-topo b{display:none}}
 .pill{display:flex;align-items:center;gap:8px;min-height:40px;padding:5px 8px 5px 14px;border-radius:999px;font-size:13px;font-weight:700;text-decoration:none;color:var(--tinta)}
 a.pill{padding-right:14px}
 a.pill:hover{background:#fff}
@@ -51,9 +66,18 @@ a.pill:hover{background:#fff}
 #painel-timer{padding:12px 12px 10px;border-radius:20px;text-align:center;flex:none}
 #painel-timer[data-fase=pausa]{--destaque:var(--folha)}
 #fase{font-size:11.5px;font-weight:900;letter-spacing:.1em;text-transform:uppercase;color:var(--destaque)}
+#tarefa-foco{display:flex;align-items:center;justify-content:center;gap:5px;width:100%;margin:4px 0 0;padding:3px 8px;border:0;border-radius:9px;background:rgba(255,255,255,.6);font-size:12.5px;font-weight:800;color:var(--tinta);min-width:0}
+#tarefa-foco[hidden]{display:none}
+#tarefa-foco:hover{background:#fff}
+#tarefa-foco i{font-style:normal;color:var(--tomate);flex:none}
+#tarefa-foco span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+#tarefa-foco.vazia{background:transparent;color:var(--suave);font-weight:700;text-decoration:underline}
+#tarefa-foco.vazia i{color:var(--suave)}
 #tempo{display:flex;justify-content:center;font-size:48px;font-weight:900;line-height:1;margin:3px 0 7px}
 #tempo span{display:inline-block;width:.62em;text-align:center}
 #tempo span.sep{width:.3em}
+#tempo.longo{font-size:42px}
+#tempo span[hidden]{display:none}
 #horas{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;margin:0 0 9px;padding:6px 4px 5px;border-radius:12px;background:rgba(255,255,255,.62);border:1px solid var(--borda)}
 #horas span{display:flex;flex-direction:column;align-items:center;gap:1px;min-width:0}
 #horas span[hidden]{display:none}
@@ -184,6 +208,12 @@ a.pill:hover{background:#fff}
 #tarefas-lista label{display:flex;align-items:flex-start;gap:8px;flex:1;min-width:0;padding:5px 0;font-size:13.5px;font-weight:700;line-height:1.35;cursor:pointer;overflow-wrap:anywhere}
 #tarefas-lista input{width:17px;height:17px;margin:1px 0 0;flex:none;accent-color:var(--folha)}
 #tarefas-lista li.feita span{text-decoration:line-through;color:var(--suave)}
+.alvo{border:0;background:transparent;width:24px;height:28px;border-radius:8px;font-size:15px;line-height:1;color:var(--suave);flex:none;opacity:.55}
+.alvo[hidden]{display:none}
+.alvo:hover,.alvo[aria-pressed=true]{opacity:1;color:var(--tomate)}
+#tarefas-lista li.em-foco{background:rgba(232,83,62,.1)}
+#tarefas-lista .pomos{flex:none;align-self:center;font-size:11px;font-weight:900;color:var(--suave);white-space:nowrap}
+#tarefas-lista .pomos::before{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--tomate);margin-right:3px}
 .x{border:0;background:transparent;width:26px;height:28px;border-radius:8px;font-size:17px;line-height:1;color:var(--suave);flex:none}
 .x:hover{background:rgba(0,0,0,.08);color:var(--tinta)}
 #tarefas-limpar{margin:0;align-self:flex-start}
@@ -249,6 +279,58 @@ button.pill:hover{background:#fff}
 #livro-barras .col i{display:block;width:100%;max-width:26px;border-radius:7px 7px 0 0;background:#f0b7a8;transform-origin:bottom;animation:barra-sobe .7s cubic-bezier(.2,.8,.2,1) both}
 #livro-barras .col.hoje i{background:var(--tomate)}
 #livro-barras .col.futuro span{opacity:.45}
+.livro-abas{display:flex;gap:6px;margin-bottom:12px}
+.livro-abas button{flex:1}
+.livro-abas button[aria-pressed=true],.rank-topo button[aria-pressed=true]{background:var(--tinta);color:#fff;border-color:var(--tinta)}
+.livro-abas small{font-weight:800;opacity:.7}
+#livro-conq{list-style:none;margin:0;padding:0 2px 0 0;display:grid;gap:6px;max-height:min(420px,calc(100dvh - 190px));overflow-y:auto}
+#livro-conq[hidden]{display:none}
+#livro-conq li{display:flex;align-items:center;gap:9px;padding:7px 10px;border-radius:13px;background:rgba(255,255,255,.7);border:1px solid var(--borda)}
+#livro-conq em{font-style:normal;flex:none;width:26px;height:26px;border-radius:50%;display:grid;place-items:center;font-size:13px;font-weight:900;background:rgba(0,0,0,.08);color:var(--suave)}
+#livro-conq li.ok em{background:var(--folha);color:#fff}
+#livro-conq span{flex:1;min-width:0}
+#livro-conq b{display:block;font-size:13px;font-weight:900;line-height:1.25}
+#livro-conq small{display:block;font-size:11px;font-weight:700;color:var(--suave);line-height:1.3}
+#livro-conq u{display:block;height:4px;border-radius:999px;background:rgba(0,0,0,.09);overflow:hidden;margin-top:4px;text-decoration:none}
+#livro-conq u i{display:block;height:100%;background:var(--tomate);border-radius:999px}
+#livro-conq li.ok u{display:none}
+#livro-conq strong{flex:none;font-size:12px;font-weight:900;color:#8a6200}
+#livro-conq li.ok strong{color:var(--folha)}
+#rank-caixa{margin:2px 0 10px;padding-top:10px;border-top:1px solid var(--borda)}
+.rank-topo{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px;font-size:13px}
+.rank-topo span{display:flex;gap:4px}
+.rank-topo button{padding:3px 9px;font-size:11.5px}
+#pessoas-rank{list-style:none;margin:0;padding:0;display:grid;gap:7px}
+#pessoas-rank li{display:grid;grid-template-columns:22px 1fr auto;align-items:baseline;gap:2px 6px;font-size:12.5px;font-weight:800}
+#pessoas-rank li b{color:var(--suave);font-weight:900}
+#pessoas-rank li.eu span{color:var(--tomate)}
+#pessoas-rank li span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#pessoas-rank li em{font-style:normal;font-weight:900}
+#pessoas-rank li i{grid-column:2/-1;height:5px;border-radius:999px;min-width:3px}
+.resumo{animation-duration:.35s}
+#resumo-dados{display:grid;grid-template-columns:1fr auto;gap:8px 14px;margin:4px 0 12px;padding:12px 14px;border-radius:16px;background:rgba(255,255,255,.75);text-align:left;font-size:14px}
+#resumo-dados dt{font-weight:700;color:var(--suave)}
+#resumo-dados dd{margin:0;font-weight:900;text-align:right}
+#resumo-extra{display:block;margin-bottom:12px;font-size:12px;font-weight:700;color:var(--suave);line-height:1.4}
+.livro-seq{display:flex;align-items:center;gap:10px;margin-bottom:10px;color:#b9b0a6}
+.livro-seq[data-estado=acesa]{color:var(--tomate)}
+.livro-seq[data-estado=espera]{color:#e2a13a}
+.livro-seq svg{flex:none}
+.livro-seq b{display:block;font-size:16px;font-weight:900;color:var(--tinta)}
+.livro-seq small,.livro-meta small{font-size:11.5px;font-weight:700;color:var(--suave)}
+.livro-meta{background:rgba(255,255,255,.7);border:1px solid var(--borda);border-radius:14px;padding:9px 11px;margin-bottom:8px}
+.topo-meta{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.topo-meta small{font-size:10.5px;font-weight:900;letter-spacing:.06em;text-transform:uppercase}
+.topo-meta span{display:flex;align-items:center;gap:6px}
+.topo-meta b{font-size:13.5px;font-weight:900;min-width:66px;text-align:center}
+.topo-meta button{padding:1px 9px;font-size:15px;line-height:1.3}
+.topo-meta button:disabled{opacity:.35;cursor:default}
+.trilho{height:8px;border-radius:999px;background:rgba(0,0,0,.09);overflow:hidden;margin:8px 0 5px}
+.trilho i{display:block;height:100%;border-radius:999px;background:var(--tomate);transition:width .5s}
+.livro-meta[data-batida=true] .trilho i{background:var(--folha)}
+#livro-barras{position:relative}
+#livro-barras .linha-meta{position:absolute;left:0;right:0;border-top:2px dashed rgba(0,0,0,.22);pointer-events:auto;height:0}
+#livro-barras .col.meta i{background:var(--folha)}
 .livro-nav{display:flex;align-items:center;gap:8px;margin-bottom:4px}
 .livro-nav span{flex:1;text-align:center;font-size:12.5px;font-weight:800}
 .livro-nav button{padding:3px 11px;font-size:15px;line-height:1.2}
@@ -457,10 +539,12 @@ button.pill:hover{background:#fff}
 
 @media (max-width:1140px){
   #lado-esquerdo{display:contents}
-  #painel-timer{position:fixed;top:60px;left:50%;transform:translateX(-50%);width:min(430px,calc(100vw - 24px));padding:8px 12px;z-index:11;display:grid;grid-template-columns:auto 1fr;grid-template-areas:"fase pontos" "tempo acoes" "horas horas" "longa longa" "config config" "rodape rodape";gap:3px 12px;align-items:center;text-align:left}
+  #painel-timer{position:fixed;top:60px;left:50%;transform:translateX(-50%);width:min(430px,calc(100vw - 24px));padding:8px 12px;z-index:11;display:grid;grid-template-columns:auto 1fr;grid-template-areas:"fase pontos" "tarefa tarefa" "tempo acoes" "horas horas" "longa longa" "config config" "rodape rodape";gap:3px 12px;align-items:center;text-align:left}
   #fase{grid-area:fase}
+  #tarefa-foco{grid-area:tarefa;justify-content:flex-start;margin:0;padding:2px 6px}
   #pontos{grid-area:pontos;justify-content:flex-end;margin:0}
   #tempo{grid-area:tempo;font-size:38px;margin:0;justify-content:flex-start}
+  #tempo.longo{font-size:33px}
   .acoes{grid-area:acoes;display:flex;gap:6px}
   #horas{grid-area:horas;margin:3px 0 0;padding:4px 6px}
   #horas span{flex-direction:row;justify-content:center;align-items:baseline;gap:5px}
@@ -490,7 +574,9 @@ button.pill:hover{background:#fff}
   #chat-lista{max-height:30dvh}
   #dica{bottom:172px}
   #toast{bottom:220px}
-  .menu{bottom:172px}
+  .menu{bottom:172px;max-height:max(180px,min(56dvh,calc(100dvh - 390px)))}
+  /* Com o chat aberto, os botões redondos de foto e centralizar saem de baixo dele. */
+  body:has(#painel-chat[data-aberto=true]) #btn-foto,body:has(#painel-chat[data-aberto=true]) #btn-centralizar{right:calc(min(300px,100vw - 24px) + 20px)}
   .guarda{grid-template-columns:1fr;overflow-y:auto;padding:0 14px 14px}
   .guarda-previa{display:grid;grid-template-columns:130px 1fr;align-items:end}
   #previa{height:190px}
@@ -501,15 +587,33 @@ button.pill:hover{background:#fff}
 @media (max-width:520px){
   .pill small,#usuario-nome,.so-largo{display:none}
   .so-estreito{display:inline}
+  svg.so-estreito{vertical-align:-2px}
+  .topo{gap:5px}
+  .topo .pill{gap:5px;padding-left:10px;padding-right:6px;min-width:0}
+  .topo .pill .mini{padding:5px 8px}
+  #btn-livro{padding:7px 8px}
+  #btn-conta{padding-left:9px;padding-right:9px;flex:none}
   .topo{gap:6px}
   .pill{padding-left:10px;gap:6px}
   a.pill{padding:5px 13px}
-  #sala-nome{max-width:64px}
+  #sala-nome{max-width:52px}
   .assento{padding:7px 9px 7px 7px;font-size:12px}
   .assento b{max-width:64px}
   #tempo{font-size:34px}
+  #tempo.longo{font-size:29px}
+  /* No celular a marca sobe para uma faixa própria acima da barra, e o resto desce junto. */
+  .marca-topo{position:fixed;top:4px;left:50%;transform:translateX(-50%);min-height:0;padding:0 10px 0 4px}
+  .marca-topo canvas{width:30px;height:24px}
+  .marca-topo b{display:inline;font-size:14px}
+  .topo{top:32px}
+  #painel-timer{top:80px}
+  #painel-conta,#painel-pessoas,#painel-livro{top:80px}
+  #cenarios{bottom:170px}
   .acoes .botao{padding:8px 8px;font-size:12.5px}
   .config{grid-template-columns:repeat(2,1fr)}
+  #painel-tarefas[data-aberto=true],#painel-chat[data-aberto=true]{width:min(300px,calc(100vw - 96px));z-index:10}
+  body:has(#painel-chat[data-aberto=true]) #btn-foto,body:has(#painel-chat[data-aberto=true]) #btn-centralizar{display:none}
+  body:has(.menu:not([hidden])) #btn-foto,body:has(.menu:not([hidden])) #btn-centralizar{display:none}
   .acao{padding:8px 10px;font-size:12.5px}
   .painel[data-aberto=false] .cabecalho .seta{display:none}
   .itens{grid-template-columns:repeat(auto-fill,minmax(84px,1fr))}
@@ -517,11 +621,59 @@ button.pill:hover{background:#fff}
   .detalhe div{flex:1 1 150px}
   .detalhe .botao,.detalhe .botao.principal{flex:1 1 100%;justify-content:center}
 }
+@media (max-width:1140px) and (max-height:500px){body:has(#painel-chat[data-aberto=true]) #btn-foto,body:has(#painel-chat[data-aberto=true]) #btn-centralizar{display:none}}
 @media (prefers-reduced-motion:reduce){.ponto.atual,.chip-longa[data-estado=agora]{animation:none}}
+/* Cenário por meta coletiva (Japão): botão bloqueado e painel de doação em papel washi, torii e selo vermelho */
+.cenario[data-id=japao] i{position:relative;background:radial-gradient(circle at 50% 48%,#d6382e 0 27%,transparent 28%),linear-gradient(#fffaf3,#ffe4e1)}
+.cenario.bloqueado{color:var(--suave)}
+.cenario.bloqueado i{filter:grayscale(1)}
+.cenario.bloqueado i::after{content:"";position:absolute;inset:0;border-radius:inherit;background:rgba(34,26,24,.5) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23fff' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='5' y='11' width='14' height='9' rx='2' fill='%23fff'/%3E%3Cpath d='M8 11V8a4 4 0 0 1 8 0v3'/%3E%3C/svg%3E") center/56% no-repeat}
+.doa-jp{--verm:#c8372d;--anil:#24385b;width:min(420px,100%);max-height:calc(100dvh - 32px);display:flex;flex-direction:column;overflow:hidden;border-radius:6px;background:#f7f0e1;color:#2b2622;box-shadow:0 18px 50px rgba(0,0,0,.35);border-top:10px solid #3a2a22;border-bottom:10px solid #3a2a22;font-family:inherit}
+.doa-topo{position:relative;display:flex;align-items:center;gap:12px;padding:14px 16px 12px;background:
+  radial-gradient(circle at 50% 100%,transparent 0 9px,rgba(36,56,91,.13) 9px 10px,transparent 10px 14px,rgba(36,56,91,.13) 14px 15px,transparent 15px) 0 0/30px 15px,
+  radial-gradient(circle at 50% 100%,transparent 0 9px,rgba(36,56,91,.13) 9px 10px,transparent 10px 14px,rgba(36,56,91,.13) 14px 15px,transparent 15px) 15px 7.5px/30px 15px,#efe5cf;border-bottom:2px solid var(--verm)}
+.doa-torii{flex:none;width:52px;height:46px}
+.doa-nome{flex:1;min-width:0}
+.doa-nome h2{margin:0;font-size:24px;font-weight:900;letter-spacing:.01em;line-height:1.1}
+.doa-nome h2 span{margin-left:6px;font-size:18px;font-weight:700;color:var(--verm);font-family:"Yu Mincho","Hiragino Mincho ProN","Noto Serif JP",serif}
+.doa-nome p{margin:2px 0 0;font-size:12px;font-weight:700;color:#6b5d50}
+.doa-selo{flex:none;display:grid;place-items:center;width:40px;height:40px;border-radius:7px;background:var(--verm);color:#fff6ea;font-size:24px;font-family:"Yu Mincho","Hiragino Mincho ProN","Noto Serif JP",serif;transform:rotate(-6deg);box-shadow:inset 0 0 0 2px rgba(255,246,234,.55)}
+.doa-corpo{display:flex;flex-direction:column;gap:8px;padding:14px 16px 16px;overflow-y:auto}
+.doa-palco{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:8px;align-items:end}
+#doa-gueixa{width:100%;height:auto;aspect-ratio:1;object-fit:contain;filter:drop-shadow(0 6px 8px rgba(43,38,34,.22))}
+#doa-gueixa:not([src]){visibility:hidden}
+.doa-grafico{display:flex;flex-direction:column;align-items:center;gap:3px;min-width:0}
+#doa-falta{font-size:19px;font-weight:900;color:var(--verm);text-align:center;line-height:1.1}
+#doa-sub{text-align:center;font-size:11.5px;font-weight:700;color:#6b5d50}
+#doa-pizza{width:100%;max-width:210px;height:auto;margin-top:4px;filter:drop-shadow(0 3px 5px rgba(43,38,34,.18))}
+#doa-pizza text{text-anchor:middle;font-weight:900;pointer-events:none}
+#doa-pizza .pz-nome{font-size:13px}
+#doa-pizza .pz-pct{font-size:15px}
+#doa-legenda{list-style:none;margin:2px 0 0;padding:0;display:flex;flex-wrap:wrap;gap:5px 12px;justify-content:center;max-height:74px;overflow-y:auto}
+#doa-legenda li{display:flex;align-items:center;gap:5px;font-size:12.5px;font-weight:700;max-width:100%}
+#doa-legenda li i{flex:none;width:11px;height:11px;border-radius:3px}
+#doa-legenda li span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:130px}
+#doa-legenda li b{font-weight:900;color:var(--verm)}
+#doa-legenda li.falta,#doa-legenda li.falta b{color:#6b5d50}
+#doa-doar{display:flex;flex-direction:column;gap:8px;margin-top:6px;padding-top:10px;border-top:2px solid rgba(36,56,91,.2)}
+#doa-escolha,#doa-confirma{display:flex;flex-direction:column;gap:8px}
+#doa-escolha[hidden],#doa-confirma[hidden]{display:none}
+#doa-confirma-texto{margin:0;text-align:center;font-size:15px;font-weight:900}
+#doa-confirma .botao{flex:1}
+#doa-saldo{margin:0;font-size:12.5px;font-weight:700;color:#6b5d50}
+#doa-fichas{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+#doa-fichas button{padding:8px 0;border:1.5px solid var(--anil);border-radius:6px;background:#fffaf0;color:var(--anil);font:inherit;font-size:14px;font-weight:900;cursor:pointer}
+#doa-fichas button:hover:not(:disabled){background:var(--anil);color:#fffaf0}
+#doa-fichas button:disabled{opacity:.38;cursor:default}
+.doa-linha{display:flex;gap:6px}
+.doa-linha input{flex:1;min-width:0;padding:8px 10px;border:1.5px solid rgba(43,38,34,.3);border-radius:6px;background:#fffaf0;font:inherit;font-size:14px;font-weight:700;color:inherit}
+.doa-jp .botao.principal{background:var(--verm);border-color:var(--verm)}
+.doa-jp .botao:disabled{opacity:.45;cursor:default}
+#doa-fechar{align-self:center;margin-top:2px}
 </style>
 <script type="importmap">
 {"imports":{
-  "three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+  "three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js",
   "three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
 }}
 </script>
@@ -534,11 +686,12 @@ button.pill:hover{background:#fff}
 <div id="dica-objeto" hidden></div>
 
 <header class="topo">
+  <div class="marca-topo pill vidro" aria-label="Pomotopia"><canvas id="marca-tomate" width="100" height="80" aria-hidden="true"></canvas><b>Pomotopia</b></div>
   <div class="espaco"></div>
   <div class="pill vidro">
     <small>Sala</small><span id="sala-nome">tarelete</span>
     <button class="mini" id="btn-convidar" type="button"><span class="so-largo">Copiar convite</span><span class="so-estreito">Convidar</span></button>
-    <button class="mini" id="btn-pessoas" type="button" aria-haspopup="true" aria-expanded="false" title="Quem está na sala: ver e remover pessoas">Pessoas <b id="pessoas-n">0</b></button>
+    <button class="mini" id="btn-pessoas" type="button" aria-haspopup="true" aria-expanded="false" title="Quem está na sala: ver e remover pessoas" aria-label="Pessoas na sala"><span class="so-largo">Pessoas </span><svg class="so-estreito" viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><circle cx="12" cy="8" r="4" fill="currentColor"/><path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7z" fill="currentColor"/></svg> <b id="pessoas-n">0</b></button>
     <button class="mini" id="btn-nova-sala" type="button">Nova<span class="so-largo">&nbsp;sala</span></button>
   </div>
   <button class="pill vidro" id="btn-livro" type="button" aria-haspopup="true" aria-expanded="false" title="Estatísticas: seu tempo de foco" aria-label="Estatísticas de foco" hidden>
@@ -553,11 +706,30 @@ button.pill:hover{background:#fff}
   <h3>Pessoas na mesa</h3>
   <ul id="pessoas-lista"></ul>
   <p class="vazio" id="pessoas-vazio">Ninguém sentado agora.</p>
+  <div id="rank-caixa" hidden>
+    <div class="rank-topo"><b>Ranking de foco</b><span role="group" aria-label="Período do ranking"><button class="mini" id="rank-hoje" type="button" aria-pressed="true">Hoje</button><button class="mini" id="rank-semana" type="button" aria-pressed="false">Semana</button></span></div>
+    <ol id="pessoas-rank"></ol>
+  </div>
   <p class="vazio">Qualquer pessoa da sala pode tirar alguém da mesa. Quem fica mais de 5 minutos sem conexão sai sozinho.</p>
 </div>
 
 <div class="vidro" id="painel-livro" role="dialog" aria-label="Estatísticas de foco" hidden>
   <h3>Seu foco</h3>
+  <div class="livro-abas" role="group" aria-label="O que ver">
+    <button class="mini" id="aba-foco" type="button" aria-pressed="true">Foco</button>
+    <button class="mini" id="aba-conq" type="button" aria-pressed="false">Conquistas <small id="aba-conq-n"></small></button>
+  </div>
+  <ul id="livro-conq" hidden></ul>
+  <div id="livro-foco">
+  <div class="livro-seq" id="livro-seq" data-estado="apagada">
+    <svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true"><path d="M12.4 2c.6 3.6 5.6 5.7 5.6 11.2A6 6 0 0 1 6 13.2c0-2.3 1.1-4 2.3-5.2.3 1.7 1 2.6 2 2.9C9.900 7.400 10.700 4.300 12.400 2z" fill="currentColor"/></svg>
+    <span><b id="livro-seq-n">0 dias seguidos</b><small id="livro-seq-dica"></small></span>
+  </div>
+  <div class="livro-meta" id="livro-meta" data-batida="false">
+    <div class="topo-meta"><small>Meta de hoje</small><span><button class="mini" id="meta-menos" type="button" aria-label="Diminuir a meta em 15 minutos">−</button><b id="meta-valor">2h 00min</b><button class="mini" id="meta-mais" type="button" aria-label="Aumentar a meta em 15 minutos">+</button></span></div>
+    <div class="trilho"><i id="meta-barra"></i></div>
+    <small id="meta-texto" aria-live="polite"></small>
+  </div>
   <div class="livro-nums">
     <div><small>Hoje</small><b id="livro-hoje">0 min</b></div>
     <div><small id="livro-semana-rotulo">Esta semana</small><b id="livro-semana">0 min</b></div>
@@ -569,12 +741,14 @@ button.pill:hover{background:#fff}
   </div>
   <div id="livro-barras" role="img" aria-label="Tempo de foco em cada dia da semana, de segunda a domingo"></div>
   <p class="vazio" id="livro-vazio">Termine um pomodoro para a primeira barra subir.</p>
+  </div>
 </div>
 
 <div class="vidro" id="painel-conta" role="dialog" aria-label="Sua conta" hidden>
   <div id="conta-nome"></div>
   <dl id="conta-stats"></dl>
   <div class="linha-botoes">
+    <button class="mini" id="btn-instalar" type="button" hidden title="Instalar a Pomotopia como aplicativo neste aparelho">Instalar app</button>
     <button class="mini" id="btn-moedas-teste" type="button" hidden>+100 moedas (teste)</button>
     <button class="mini" id="btn-sair" type="button">Sair</button>
   </div>
@@ -583,6 +757,7 @@ button.pill:hover{background:#fff}
 <div id="lado-esquerdo">
 <section class="vidro" id="painel-timer" data-fase="ocioso" data-status="idle" data-config="aberto" aria-label="Timer">
   <div id="fase" aria-live="polite">Pronto para começar</div>
+  <button id="tarefa-foco" type="button" hidden><i aria-hidden="true">◎</i><span></span></button>
   <div id="tempo" role="timer" aria-label="Tempo restante"></div>
   <div id="horas" aria-label="Horários">
     <span><small>Agora</small><b id="hora-agora">--:--</b></span>
@@ -781,6 +956,61 @@ button.pill:hover{background:#fff}
   </div>
 </div>
 
+<div class="fundo-modal" id="modal-resumo" hidden>
+  <div class="vidro premio resumo" role="dialog" aria-modal="true" aria-labelledby="resumo-titulo">
+    <h2 id="resumo-titulo">Sessão concluída!</h2>
+    <p>Veja o que você fez nesta sessão:</p>
+    <dl id="resumo-dados"></dl>
+    <small id="resumo-extra"></small>
+    <div class="premio-acoes">
+      <button class="botao principal" id="resumo-ok" type="button">Fechar</button>
+      <button class="botao" id="resumo-livro" type="button">Ver estatísticas</button>
+    </div>
+  </div>
+</div>
+<div class="fundo-modal" id="modal-doa" hidden>
+  <div class="doa-jp" role="dialog" aria-modal="true" aria-labelledby="doa-titulo">
+    <header class="doa-topo">
+      <svg class="doa-torii" viewBox="0 0 64 56" aria-hidden="true"><path d="M2 9c10 4 50 4 60 0l-2 8c-9 3-47 3-56 0z" fill="#c8372d"/><rect x="8" y="22" width="48" height="5" rx="1" fill="#c8372d"/><rect x="13" y="15" width="6" height="41" fill="#c8372d"/><rect x="45" y="15" width="6" height="41" fill="#c8372d"/><rect x="29" y="16" width="6" height="8" fill="#a82a22"/><rect x="10" y="52" width="12" height="4" fill="#2b2622"/><rect x="42" y="52" width="12" height="4" fill="#2b2622"/></svg>
+      <div class="doa-nome">
+        <h2 id="doa-titulo">Japão <span lang="ja">日本</span></h2>
+        <p id="doa-estado">Cenário bloqueado · meta de todos</p>
+      </div>
+      <span class="doa-selo" lang="ja" aria-hidden="true">封</span>
+    </header>
+    <div class="doa-corpo">
+      <div class="doa-palco">
+        <img id="doa-gueixa" alt="Gueixa de quimono vermelho segurando um leque" width="460" height="460"/>
+        <div class="doa-grafico">
+          <strong id="doa-falta"></strong>
+          <small id="doa-sub"></small>
+          <svg id="doa-pizza" viewBox="-104 -104 208 208" role="img"></svg>
+        </div>
+      </div>
+      <ul id="doa-legenda"></ul>
+      <form id="doa-doar" autocomplete="off" novalidate>
+        <div id="doa-escolha">
+          <p id="doa-saldo"></p>
+          <div id="doa-fichas" role="group" aria-label="Escolher um valor pronto">
+            <button type="button" data-v="50">50</button><button type="button" data-v="100">100</button><button type="button" data-v="500">500</button><button type="button" data-v="1000">1000</button>
+          </div>
+          <div class="doa-linha">
+            <input id="doa-valor-doar" type="number" inputmode="numeric" min="1" step="1" placeholder="Outro valor" aria-label="Quantas moedas doar"/>
+            <button class="botao principal" id="doa-enviar" type="submit">Doar</button>
+          </div>
+        </div>
+        <div id="doa-confirma" role="alertdialog" aria-labelledby="doa-confirma-texto" hidden>
+          <p id="doa-confirma-texto"></p>
+          <div class="doa-linha">
+            <button class="botao" id="doa-cancelar" type="button">Cancelar</button>
+            <button class="botao principal" id="doa-confirmar" type="button">Confirmar</button>
+          </div>
+        </div>
+      </form>
+      <button class="botao" id="doa-fechar" type="button">Fechar</button>
+    </div>
+  </div>
+</div>
 <div class="fundo-modal" id="modal-premio" hidden>
   <div class="vidro premio" role="dialog" aria-modal="true" aria-labelledby="premio-titulo">
     <div class="premio-foto"><img id="premio-img" alt=""/></div>
@@ -847,6 +1077,6 @@ button.pill:hover{background:#fff}
   </div>
 </div>
 
-<script type="module" src="pomodoro/app.js?v=22"></script>
+<script type="module" src="pomodoro/app.js?v=34"></script>
 </body>
 </html>
