@@ -6,21 +6,21 @@ import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import {
   criarPersonagem, normalizarChar, charAleatorio, PRESETS,
   PELES, CORES_CABELO, CORES_ROUPA, CORES_CALCA, CORES_OLHOS, CABELOS, OLHOS, BARBAS, MAQUIAGENS, MARCAS
-} from './personagem.js?v=39';
-import { criarMesa, CENARIOS, CORES_ASSENTO } from './cenarios.js?v=39';
-import { criarBoneco } from './boneco.js?v=39';
-import { criarEmotes, criarPet, criarItem, miniatura, fotoChar, fotoDe, fotoGueixa, fotoNaFila, descartarObjeto } from './itens3d.js?v=39';
+} from './personagem.js?v=40';
+import { criarMesa, CENARIOS, CORES_ASSENTO } from './cenarios.js?v=40';
+import { criarBoneco } from './boneco.js?v=40';
+import { criarEmotes, criarPet, criarItem, miniatura, fotoChar, fotoDe, fotoGueixa, fotoNaFila, descartarObjeto } from './itens3d.js?v=40';
 import {
   ITENS, ITEM, LIVROS, LIVRO, MS_POR_MOEDA, MS_LIVRO, CATEGORIAS_SNACK, EFEITOS,
   EQ_PADRAO, TOTAL_RECOMPENSAS, doSlot, normalizarEq, possui, precoDe, raridade
-} from './catalogo.js?v=39';
-import { ATRACOES, atracaoDaVez, criarAtracao } from './atracoes.js?v=39';
-import { criarMusica } from './musica.js?v=39';
-import { criarTelao, lerLink } from './telao.js?v=39';
-import { criarLousa } from './lousa.js?v=39';
-import { HUMORES, HUMOR, REACOES, REACAO, criarEmoji, criarReacao, criarHumores, criarReacoes, PREMIO } from './emojis.js?v=39';
-import { criarBackendFirebase, criarBackendLocal } from './sync.js?v=39';
-import { criarVoz } from './voz.js?v=39';
+} from './catalogo.js?v=40';
+import { ATRACOES, atracaoDaVez, criarAtracao } from './atracoes.js?v=40';
+import { criarMusica } from './musica.js?v=40';
+import { criarTelao, lerLink } from './telao.js?v=40';
+import { criarLousa } from './lousa.js?v=40';
+import { HUMORES, HUMOR, REACOES, REACAO, criarEmoji, criarReacao, criarHumores, criarReacoes, PREMIO } from './emojis.js?v=40';
+import { criarBackendFirebase, criarBackendLocal } from './sync.js?v=40';
+import { criarVoz } from './voz.js?v=40';
 
 const $ = s => document.querySelector(s);
 const LS = {
@@ -2834,9 +2834,62 @@ function focarTarefa(id) {
   mutarConta(c => { c.tf = c.tf === id ? '' : id; });
   publicarAssento(true);
 }
+// Ordem das tarefas: arrastar pela alça (mouse ou dedo) ou, com a alça em foco, setas para cima e para baixo.
+let arrastandoTarefa = false;
+function reordenarTarefas(ids, focar) {
+  mutarConta(k => {
+    const pos = new Map(ids.map((id, i) => [id, i]));
+    k.tarefas.sort((a, b) => (pos.has(a.id) ? pos.get(a.id) : 999) - (pos.has(b.id) ? pos.get(b.id) : 999));
+  });
+  if (focar) { const li = [...$('#tarefas-lista').children].find(x => x.dataset.id === focar); if (li) li.querySelector('.pega').focus(); }
+}
+function alcaDeTarefa(li, t) {
+  const pega = el('button', 'pega', '⠿', { type: 'button', 'aria-label': 'Mover a tarefa: ' + t.txt + '. Arraste, ou use as setas para cima e para baixo.', title: 'Arraste para mudar a ordem' });
+  const ul = $('#tarefas-lista'), ordem = () => [...ul.children].map(x => x.dataset.id);
+  pega.onpointerdown = e => {
+    if (e.button > 0) return;
+    e.preventDefault();
+    arrastandoTarefa = true;
+    li.classList.add('arrastando');
+    const antes = ordem().join();
+    // Os eventos são ouvidos na janela: a linha muda de lugar na lista durante o arrasto, e isso soltaria uma captura na alça.
+    const mover = m => {
+      if (m.pointerId !== e.pointerId) return;
+      // Rola a lista quando o dedo chega na borda e troca de lugar com a linha que estiver embaixo do ponteiro.
+      const caixa = ul.getBoundingClientRect();
+      if (m.clientY < caixa.top + 18) ul.scrollTop -= 10; else if (m.clientY > caixa.bottom - 18) ul.scrollTop += 10;
+      for (const outro of ul.children) {
+        if (outro === li) continue;
+        const r = outro.getBoundingClientRect();
+        if (m.clientY < r.top || m.clientY > r.bottom) continue;
+        const depois = !!(li.compareDocumentPosition(outro) & Node.DOCUMENT_POSITION_FOLLOWING);
+        if (depois ? m.clientY > r.top + r.height * 0.35 : m.clientY < r.bottom - r.height * 0.35) ul.insertBefore(li, depois ? outro.nextSibling : outro);
+        break;
+      }
+    };
+    const soltar = m => {
+      if (m.pointerId !== e.pointerId) return;
+      removeEventListener('pointermove', mover); removeEventListener('pointerup', soltar); removeEventListener('pointercancel', soltar);
+      li.classList.remove('arrastando');
+      arrastandoTarefa = false;
+      if (ordem().join() !== antes) reordenarTarefas(ordem()); else renderTarefas();
+    };
+    addEventListener('pointermove', mover); addEventListener('pointerup', soltar); addEventListener('pointercancel', soltar);
+  };
+  pega.onkeydown = e => {
+    const d = e.key === 'ArrowUp' ? -1 : e.key === 'ArrowDown' ? 1 : 0;
+    if (!d) return;
+    e.preventDefault();
+    const ids = ordem(), i = ids.indexOf(t.id), j = i + d;
+    if (j < 0 || j >= ids.length) return;
+    ids.splice(i, 1); ids.splice(j, 0, t.id);
+    reordenarTarefas(ids, t.id);
+  };
+  return pega;
+}
 function renderTarefas() {
   const c = estado.conta;
-  if (!c) return;
+  if (!c || arrastandoTarefa) return;
   const assinatura = JSON.stringify(c.tarefas) + c.tf + (estado.meu >= 0);
   if (assinatura === tarefasVistas) return;
   tarefasVistas = assinatura;
@@ -2874,7 +2927,8 @@ function renderTarefas() {
     alvo.onclick = () => focarTarefa(t.id);
     const x = el('button', 'x', '×', { 'aria-label': 'Remover tarefa: ' + t.txt });
     x.onclick = () => { mutarConta(k => { k.tarefas = k.tarefas.filter(a => a.id !== t.id); if (k.tf === t.id) k.tf = ''; }); publicarAssento(); };
-    li.append(rot, alvo, x);
+    li.dataset.id = t.id;
+    li.append(alcaDeTarefa(li, t), rot, alvo, x);
     ul.appendChild(li);
   }
   $('#tarefas-vazio').hidden = c.tarefas.length > 0;
