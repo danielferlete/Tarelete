@@ -6,21 +6,21 @@ import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import {
   criarPersonagem, normalizarChar, charAleatorio, PRESETS,
   PELES, CORES_CABELO, CORES_ROUPA, CORES_CALCA, CORES_OLHOS, CABELOS, OLHOS, BARBAS, MAQUIAGENS, MARCAS
-} from './personagem.js?v=49';
-import { criarMesa, CENARIOS, CORES_ASSENTO } from './cenarios.js?v=49';
-import { criarBoneco } from './boneco.js?v=49';
-import { criarEmotes, criarPet, criarItem, miniatura, fotoChar, fotoDe, fotoGueixa, fotoNaFila, descartarObjeto } from './itens3d.js?v=49';
+} from './personagem.js?v=50';
+import { criarMesa, CENARIOS, CORES_ASSENTO } from './cenarios.js?v=50';
+import { criarBoneco } from './boneco.js?v=50';
+import { criarEmotes, criarPet, criarItem, miniatura, fotoChar, fotoDe, fotoGueixa, fotoNaFila, descartarObjeto } from './itens3d.js?v=50';
 import {
   ITENS, ITEM, LIVROS, LIVRO, MS_POR_MOEDA, MS_LIVRO, CATEGORIAS_SNACK, EFEITOS,
   EQ_PADRAO, TOTAL_RECOMPENSAS, doSlot, normalizarEq, petsDe, possui, precoDe, raridade
-} from './catalogo.js?v=49';
-import { ATRACOES, atracaoDaVez, criarAtracao } from './atracoes.js?v=49';
-import { criarMusica } from './musica.js?v=49';
-import { criarTelao, lerLink } from './telao.js?v=49';
-import { criarLousa } from './lousa.js?v=49';
-import { HUMORES, HUMOR, REACOES, REACAO, criarEmoji, criarReacao, criarHumores, criarReacoes, PREMIO } from './emojis.js?v=49';
-import { criarBackendFirebase, criarBackendLocal } from './sync.js?v=49';
-import { criarVoz } from './voz.js?v=49';
+} from './catalogo.js?v=50';
+import { ATRACOES, atracaoDaVez, criarAtracao } from './atracoes.js?v=50';
+import { criarMusica } from './musica.js?v=50';
+import { criarTelao, lerLink } from './telao.js?v=50';
+import { criarLousa } from './lousa.js?v=50';
+import { HUMORES, HUMOR, REACOES, REACAO, criarEmoji, criarReacao, criarHumores, criarReacoes, PREMIO } from './emojis.js?v=50';
+import { criarBackendFirebase, criarBackendLocal } from './sync.js?v=50';
+import { criarVoz } from './voz.js?v=50';
 
 const $ = s => document.querySelector(s);
 const LS = {
@@ -1136,6 +1136,7 @@ let cancelarAssinatura = null;
 function entrarSala(id) {
   if (cancelarAssinatura) { sairDoAssento(estado.salaId); cancelarAssinatura(); }
   estado.salaId = id;
+  LS.set('pomo-sala', id);      // na próxima visita sem link, a pessoa volta para cá
   estado.servidor = null;
   pendentes = [];
   estado.sala = salaNova();
@@ -1158,7 +1159,9 @@ function entrarSala(id) {
 // Nomes de sala começados por "u-" são reservados para as contas.
 function idDaHash() {
   const m = /sala=([a-z0-9-]{1,24})/i.exec(location.hash);
-  const id = m ? m[1].toLowerCase() : 'tarelete';
+  // Sem sala no link (o aplicativo instalado abre assim): a última em que a pessoa esteve.
+  const ultima = String(LS.get('pomo-sala', '') || '');
+  const id = m ? m[1].toLowerCase() : /^[a-z0-9-]{1,24}$/.test(ultima) ? ultima : 'tarelete';
   return id.startsWith('u-') ? 'sala-' + id.slice(2) : id;
 }
 
