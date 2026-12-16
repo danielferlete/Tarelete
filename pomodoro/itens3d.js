@@ -1,8 +1,8 @@
 // Modelos 3D dos itens do catálogo (snacks, diversões, plantas, computadores, pets e seus mimos),
 // as miniaturas usadas no guarda-roupa e na geladeira, e os "emotes" que flutuam sobre os personagens.
 import * as THREE from 'three';
-import { ITEM } from './catalogo.js?v=43';
-import { criarPersonagem } from './personagem.js?v=43';
+import { ITEM } from './catalogo.js?v=44';
+import { criarPersonagem } from './personagem.js?v=44';
 
 const TAU = Math.PI * 2;
 const M = (cor, o) => new THREE.MeshStandardMaterial(Object.assign({ color: cor, roughness: 0.7, metalness: 0 }, o));
@@ -1181,6 +1181,115 @@ function galinha() {
 const GATO = { corpo: [0.078, 0.07, 0.13], cabeca: 0.08, pernaH: 0.06, pernaR: 0.022, focinho: [0.5, 0.34, 0.3], nariz: '#ff8fab', orelha: 'gato', rabo: 'gato' };
 const CAO = { corpo: [0.088, 0.082, 0.15], cabeca: 0.09, pernaH: 0.08, pernaR: 0.026, focinho: [0.5, 0.42, 0.52], orelha: 'cao', rabo: 'cao' };
 const bicho = (base, o) => () => quadrupede(Object.assign({}, base, o));
+// ───────── Bichos dos cenários (não se compram) ─────────
+// Coruja da montanha: voa de asas abertas e pousa de asas fechadas.
+function coruja() {
+  const g = new THREE.Group(), tudo = new THREE.Group();
+  g.add(tudo);
+  const pena = { roughness: 0.95 }, marrom = M('#8a6442', pena), claro = M('#e9d6b4', pena), escuro = M('#4f3826', pena), preto = M('#1d1b1f', { roughness: 0.3 }), bico = M('#f2a03d', { roughness: 0.5 });
+  tudo.add(bola(marrom, 0.062, 0.078, 0.058, 0, 0.095, 0), bola(claro, 0.046, 0.058, 0.03, 0, 0.085, 0.034));
+  for (let i = 0; i < 3; i++) tudo.add(bola(escuro, 0.03 - i * 0.004, 0.004, 0.006, 0, 0.11 - i * 0.026, 0.062 - i * 0.003));
+  const cab = new THREE.Group();
+  cab.position.set(0, 0.185, 0.006);
+  cab.add(bola(marrom, 0.06, 0.052, 0.054));
+  const olhos = [1, -1].map(l => {
+    cab.add(bola(claro, 0.03, 0.03, 0.012, l * 0.026, 0.004, 0.044), bola(M('#f2c14e', { roughness: 0.4 }), 0.019, 0.019, 0.008, l * 0.026, 0.004, 0.052));
+    const p = bola(preto, 0.011, 0.011, 0.006, l * 0.026, 0.004, 0.057);
+    cab.add(p, girar(malha(cone(0.014, 0.034, 4), escuro, l * 0.04, 0.052, 0), 0, 0, -l * 0.35));
+    return p;
+  });
+  cab.add(girar(malha(cone(0.01, 0.022, 4), bico, 0, -0.012, 0.056), 2.2));
+  tudo.add(cab);
+  const asas = [1, -1].map(l => {
+    const pv = new THREE.Group();
+    pv.position.set(l * 0.054, 0.135, -0.004);
+    const pena1 = bola(escuro, 0.012, 0.075, 0.046, 0, -0.07, 0), pena2 = bola(marrom, 0.009, 0.05, 0.034, 0, -0.15, -0.004);
+    pv.add(pena1, pena2);
+    tudo.add(pv);
+    return pv;
+  });
+  tudo.add(girar(bola(escuro, 0.03, 0.006, 0.04, 0, 0.03, -0.05), -0.5));
+  for (const l of [1, -1]) tudo.add(malha(cil(0.008, 0.01, 0.02, 5), bico, l * 0.024, 0.01, 0.01));
+  const fase = Math.random() * 10;
+  let abre = 0;
+  return {
+    grupo: g, boca: new THREE.Vector3(0, 0.17, 0.07),
+    atualizar(t, dt, modo) {
+      const voa = modo === 'voando', dorme = modo === 'dormindo', brinca = modo === 'brincando', anda = modo === 'andando';
+      abre += ((voa ? 1 : brinca ? 0.45 : 0) - abre) * Math.min(1, dt * 7);
+      const bate = voa ? Math.sin(t * 13) * 0.55 : brinca ? Math.sin(t * 16) * 0.3 : 0;
+      asas.forEach((pv, i) => { pv.rotation.z = (i ? -1 : 1) * (abre * 1.45 + bate * abre); pv.scale.setScalar(1 + abre * 0.5); });
+      tudo.rotation.x = voa ? 0.75 * abre : 0;
+      cab.rotation.set(dorme ? 0.35 : voa ? -0.6 * abre : modo === 'comendo' ? 0.45 + Math.sin(t * 9) * 0.15 : 0, dorme || voa ? 0 : Math.sin(t * 0.55 + fase) * 1.1, 0);
+      const pisca = dorme || ((t + fase) % 4.2) < 0.14;
+      olhos.forEach(p => { p.scale.y = pisca ? 0.0015 : 0.011; });
+      tudo.position.y = voa ? Math.sin(t * 13) * 0.012 : anda || brinca ? Math.abs(Math.sin(t * (brinca ? 8 : 10) + fase)) * 0.03 : Math.sin(t * 1.6 + fase) * 0.002;
+    }
+  };
+}
+
+// Caranguejo da praia: anda de lado, mexendo as patas, e estala as pinças quando brinca.
+function caranguejo() {
+  const g = new THREE.Group(), tudo = new THREE.Group();
+  g.add(tudo);
+  const casca = M('#e2553b', { roughness: 0.5 }), claro = M('#f39a6b', { roughness: 0.6 }), preto = M('#1d1b1f', { roughness: 0.3 }), branco = M('#ffffff', { roughness: 0.4 });
+  tudo.add(bola(casca, 0.085, 0.038, 0.06, 0, 0.062, 0), bola(claro, 0.07, 0.024, 0.05, 0, 0.05, 0.004));
+  const olhos = [1, -1].map(l => {
+    const o = grupo(malha(cil(0.005, 0.005, 0.034, 5), casca, 0, 0.017, 0), bola(branco, 0.013, 0.013, 0.013, 0, 0.04, 0), bola(preto, 0.007, 0.007, 0.005, 0, 0.041, 0.01));
+    o.position.set(l * 0.028, 0.088, 0.036);
+    tudo.add(o);
+    return o;
+  });
+  const patas = [];
+  for (const l of [1, -1]) for (let i = 0; i < 3; i++) {
+    const pv = new THREE.Group();
+    pv.position.set(l * 0.066, 0.058, 0.022 - i * 0.03);
+    pv.add(girar(malha(cil(0.007, 0.005, 0.06, 5), casca, l * 0.024, -0.008, 0), 0, 0, l * 1.0), girar(malha(cil(0.005, 0.003, 0.05, 5), claro, l * 0.058, -0.036, 0), 0, 0, l * 0.25));
+    tudo.add(pv);
+    patas.push({ pv, l, i });
+  }
+  const pincas = [1, -1].map(l => {
+    const braco = new THREE.Group();
+    braco.position.set(l * 0.066, 0.064, 0.044);
+    braco.add(girar(malha(cil(0.009, 0.008, 0.05, 6), casca, l * 0.014, 0.004, 0.022), 1.1, 0, -l * 0.5));
+    const mao = new THREE.Group();
+    mao.position.set(l * 0.03, 0.012, 0.048);
+    const cima = bola(casca, 0.02, 0.011, 0.03, 0, 0.008, 0.018), baixo = bola(claro, 0.015, 0.007, 0.024, 0, -0.008, 0.016);
+    mao.add(bola(casca, 0.022, 0.02, 0.022), cima, baixo);
+    braco.add(mao);
+    tudo.add(braco);
+    return { braco, cima, l };
+  });
+  const fase = Math.random() * 10;
+  let passo = 0;
+  return {
+    grupo: g, boca: new THREE.Vector3(0, 0.07, 0.08),
+    atualizar(t, dt, modo, vel = 1) {
+      const anda = modo === 'andando', dorme = modo === 'dormindo', brinca = modo === 'brincando';
+      if (anda) passo += dt * 16 * vel;
+      patas.forEach(({ pv, l, i }) => { pv.rotation.z = anda ? Math.sin(passo + i * 2.1 + (l > 0 ? 0 : 1.6)) * 0.4 * l : 0; });
+      const estala = brinca ? Math.abs(Math.sin(t * 9)) : modo === 'comendo' ? Math.abs(Math.sin(t * 5)) * 0.6 : ((t + fase) % 6) < 0.6 ? Math.abs(Math.sin(t * 12)) * 0.7 : 0;
+      pincas.forEach(({ braco, cima, l }) => { braco.rotation.x = brinca ? -0.9 + Math.sin(t * 4 + l) * 0.15 : dorme ? 0.3 : -0.15; cima.rotation.x = -estala * 0.6; });
+      olhos.forEach((o, i) => { o.rotation.z = dorme ? (i ? 1 : -1) * 0.5 : Math.sin(t * 1.3 + fase + i) * 0.12; o.scale.y = dorme ? 0.6 : 1; });
+      tudo.position.y = dorme ? -0.018 : brinca ? Math.abs(Math.sin(t * 7 + fase)) * 0.02 : anda ? Math.abs(Math.sin(passo)) * 0.006 : 0;
+    }
+  };
+}
+
+// Laika, a cadela da lua: branca, de cabeça castanha com uma faixa clara, orelhas escuras e capacete de vidro.
+function laika() {
+  const p = quadrupede(Object.assign({}, CAO, { cor: '#f6f2ea', cor2: '#ffffff', cor3: '#3a2a22', corCabeca: '#9a6a44', testa: '#fbf7f0', mascara: '#fbf7f0', corFocinho: '#fbf7f0', orelha: 'pontuda', rabo: 'enrolado', focinho: [0.46, 0.38, 0.5] }));
+  const tudo = p.grupo.children[0];
+  const vidro = new THREE.Mesh(esf(0.135, 20, 14), new THREE.MeshStandardMaterial({ color: '#cfeaff', transparent: true, opacity: 0.22, roughness: 0.08, metalness: 0.1, depthWrite: false }));
+  vidro.position.set(0, 0.232, 0.132);
+  vidro.renderOrder = 2;
+  const anel = malha(new THREE.TorusGeometry(0.082, 0.014, 8, 20), M('#d9dde3', { roughness: 0.35, metalness: 0.6 }), 0, 0.158, 0.1);
+  anel.rotation.x = 1.05;
+  // Mochila de oxigênio nas costas.
+  tudo.add(vidro, anel, malha(caixa(0.07, 0.045, 0.1), M('#e8ebf0', { roughness: 0.5 }), 0, 0.245, -0.02), malha(caixa(0.074, 0.012, 0.03), M('#e5533d'), 0, 0.27, -0.02));
+  return p;
+}
+
 const PETS = {
   gato: bicho(GATO, { cor: '#e8964a', cor2: '#fff1dc', listras: '#c9742f', corOlho: '#7fae4a' }),
   frajola: bicho(GATO, { cor: '#1d1b1f', cor2: '#ffffff', peito: '#ffffff', testa: '#ffffff', corOlho: '#e8c84a' }),
@@ -1196,6 +1305,7 @@ const PETS = {
   periquito,
   galinha,
   // Gato do cenário do Japão (não se compra): branco de manchas laranja, como os gatos da sorte.
+  coruja, caranguejo, laika,
   neko: bicho(GATO, { cor: '#fbf7f0', cor2: '#ffffff', manchas: '#e8964a', corOlho: '#e8c84a', testa: '#e8964a' })
 };
 

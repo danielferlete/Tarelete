@@ -2,9 +2,9 @@
 // busca o snack na geladeira e come quando clicam nele, marca o quadro de pomodoros, descansa
 // no cantinho, brinca com o pet e participa da atração do intervalo longo.
 import * as THREE from 'three';
-import { criarPersonagem } from './personagem.js?v=43';
-import { criarItem, criarPet, criarLivro, criarProp, criarTarot, descartarObjeto } from './itens3d.js?v=43';
-import { ITEM, LIVRO, normalizarEq } from './catalogo.js?v=43';
+import { criarPersonagem } from './personagem.js?v=44';
+import { criarItem, criarPet, criarLivro, criarProp, criarTarot, descartarObjeto } from './itens3d.js?v=44';
+import { ITEM, LIVRO, normalizarEq } from './catalogo.js?v=44';
 
 const ANEL = 2.05;    // raio do caminho em volta da mesa
 const OBST = 1.9;     // mesa + cadeiras: ninguém atravessa
@@ -132,7 +132,8 @@ export function criarBoneco(o) {
   }
   const petNoChao = () => !!pet && !pet.noOmbro;
   // Bicho à toa ao lado da cadeira (fora do foco, que é hora de dormir): pode ir brincar com outro.
-  const petLivre = () => petNoChao() && estado === 'lugar' && aqui.id === 'assento' && !(fase === 'foco' && !pausado);
+  const livreAgora = () => estado === 'lugar' && aqui.id === 'assento' && !(fase === 'foco' && !pausado);
+  const petLivre = () => petNoChao() && livreAgora();
   // Em qual dos quatro lugares do cantinho sentar: quem escolhe é quem clicou (at.v).
   const vaga = () => { const n = at ? parseInt(at.v, 10) : NaN; return n >= 0 && n < 4 ? n : o.assento; };
 
@@ -321,6 +322,53 @@ export function criarBoneco(o) {
     if (pet.noOmbro) pers.ombroPet.add(pet.grupo);
     else { o.pai.add(pet.grupo); petPos = estado === 'lugar' && aqui.id === 'assento' ? NINHO.slice() : [x, z]; trilha = []; }
   }
+  // Companheiros (segundo e terceiro pets): cada um tem o seu canto ao lado da cadeira, segue o dono
+  // quando ele sai andando, dorme no foco e também vai brincar com outros bichos.
+  const NINHOS_COMP = [doAssento(-0.74, -0.45), doAssento(1.3, -0.3)];
+  let comp = [], chaveComp = '';
+  function trocarCompanheiros(ids) {
+    const chave = ids.join('|');
+    if (chave === chaveComp) return;
+    chaveComp = chave;
+    for (const c of comp) { c.pet.grupo.removeFromParent(); descartarObjeto(c.pet.grupo); }
+    comp = [];
+    ids.forEach((id, i) => {
+      const p = criarPet(id);
+      if (!p) return;
+      p.alvo.userData.pet = o.assento;
+      if (p.noOmbro) pers.ombroPet.add(p.grupo); else o.pai.add(p.grupo);
+      comp.push({ pet: p, k: i + 1, ninho: NINHOS_COMP[i], pos: (estado === 'lugar' && aqui.id === 'assento' ? NINHOS_COMP[i] : [x, z]).slice(), rot: a.rot + Math.PI });
+    });
+  }
+  function atualizarCompanheiros(t, dt, vel) {
+    const noLugar = estado === 'lugar' && aqui.id === 'assento', v = Math.max(1.3, vel * 1.1);
+    for (const c of comp) {
+      if (c.pet.noOmbro) { c.pet.atualizar(t, dt, 'parado', 0); continue; }
+      const enc = livreAgora() && o.encontroPet ? o.encontroPet(c.k) : null;
+      let alvo = null, olhar = null;
+      if (enc) { alvo = enc.alvo; olhar = enc.olhar; }
+      else if (noLugar) alvo = c.ninho;
+      else if (Math.hypot(x - c.pos[0], z - c.pos[1]) > 0.7 + c.k * 0.4) alvo = [x, z];
+      else olhar = [x, z];
+      let andando = false;
+      if (alvo) {
+        const dx = alvo[0] - c.pos[0], dz = alvo[1] - c.pos[1], d = Math.hypot(dx, dz), p = v * dt;
+        if (d <= p || d < 0.02) c.pos = alvo.slice();
+        else {
+          c.pos[0] += dx / d * p; c.pos[1] += dz / d * p; c.rot = aprox(c.rot, Math.atan2(dx, dz), dt * 12); andando = true;
+          if (d > 0.7) { const rr = Math.hypot(c.pos[0], c.pos[1]); if (rr < RAIO_PET) { c.pos[0] *= RAIO_PET / rr; c.pos[1] *= RAIO_PET / rr; } }
+        }
+      }
+      let modo = 'parado';
+      if (andando) modo = 'andando';
+      else if (enc) { modo = enc.brinca ? 'brincando' : 'parado'; c.rot = aprox(c.rot, olharDe(c.pos, enc.olhar), dt * 8); }
+      else if (noLugar) { if (fase === 'foco' && !pausado) modo = 'dormindo'; c.rot = aprox(c.rot, a.rot + Math.PI, dt * 6); }
+      else if (olhar) c.rot = aprox(c.rot, olharDe(c.pos, olhar), dt * 6);
+      c.pet.grupo.position.set(c.pos[0], o.cenario().altura(c.pos[0], c.pos[1]), c.pos[1]);
+      c.pet.grupo.rotation.y = c.rot;
+      c.pet.atualizar(t, dt, modo, andando ? v / 1.45 : 1);
+    }
+  }
   // Brinquedo e comida do pet: os escolhidos ou, na hora da brincadeira, a bolinha e a ração de sempre.
   function mimos() {
     const acao = estado === 'lugar' && aqui.pet ? aqui.pet : '';
@@ -333,6 +381,7 @@ export function criarBoneco(o) {
     trocar(mesa, 'planta', eq.planta, a.ancoraPlanta);
     trocar(mesa, 'snack', eq.snack, a.ancoraSnack);
     trocarPet(eq.pet);
+    trocarCompanheiros([eq.pet2, eq.pet3].filter(Boolean));
     mimos();
   }
   equipar(o.eq);
@@ -409,7 +458,7 @@ export function criarBoneco(o) {
     const acao = estado === 'lugar' && aqui.pet ? aqui.pet : '';
     const parado = estado === 'lugar' && acao !== 'correr';
     const visita = !acao && o.visitaPet ? o.visitaPet() : null;   // alguém da mesa veio fazer carinho
-    const enc = !acao && !visita && petLivre() && o.encontroPet ? o.encontroPet() : null;   // outro bicho para brincar
+    const enc = !acao && !visita && petLivre() && o.encontroPet ? o.encontroPet(0) : null;   // outro bicho para brincar
     if (Math.hypot(x - ultimaMigalha[0], z - ultimaMigalha[1]) > 0.12) { ultimaMigalha = [x, z]; trilha.push(ultimaMigalha); }
     let alvo = null, olhar = null, modoParado = 'parado', velPet = Math.max(1.3, vel * 1.1);
     if (acao === 'carinho') { alvo = P_BICHO; olhar = [x, z]; }
@@ -626,6 +675,7 @@ export function criarBoneco(o) {
       chao.brinquedo.rotation.x = 0;
     }
     atualizarPet(t, dt, velAgora);
+    atualizarCompanheiros(t, dt, velAgora);
 
     // Emotes
     tEmote += dt;
@@ -685,8 +735,11 @@ export function criarBoneco(o) {
     // Para onde está indo (ou onde está): usado pela câmera
     get alvo() { const l = estado === 'lugar' ? aqui : destino; return l && !l.volta ? l.pos : [x, z]; },
     // Áreas de clique: o pet e o lanche que está na mesa.
-    get petLivre() { return petLivre(); },
-    get ninho() { return NINHO; },
+    // Pets no chão e à toa (0 = o principal, 1 e 2 = companheiros), com o canto e a posição de cada um.
+    get petsLivres() { const l = petLivre() ? [0] : []; if (livreAgora()) for (const c of comp) if (!c.pet.noOmbro) l.push(c.k); return l; },
+    ninhoDe(k) { return k ? NINHOS_COMP[k - 1] : NINHO; },
+    posPetDe(k) { const c = k ? comp.find(q => q.k === k) : null; return k ? (c ? c.pos : NINHOS_COMP[k - 1]) : petPos; },
+    get alvosPets() { const l = pet ? [pet.alvo] : []; for (const c of comp) l.push(c.pet.alvo); return l; },
     ganharMoedas(n) { o.emotes.moedas(cabecaNoMundo(V, 0.3), '+' + n); },
     get alvoPet() { return pet ? pet.alvo : null; },
     // Onde o pet está, para quem vem fazer carinho nele (o de ombro fica com o dono).
@@ -700,6 +753,7 @@ export function criarBoneco(o) {
       segurar('');
       for (const g of [mesa, chao]) for (const k in g) if (g[k]) { g[k].removeFromParent(); descartarObjeto(g[k]); g[k] = null; }
       if (pet) { pet.grupo.removeFromParent(); descartarObjeto(pet.grupo); pet = null; }
+      trocarCompanheiros([]);
       if (tarot) { tarot.removeFromParent(); descartarObjeto(tarot); tarot = null; }
       alvoSnack.removeFromParent();
       alvoSnack.geometry.dispose();

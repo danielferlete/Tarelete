@@ -215,8 +215,9 @@ export function raridade(preco) {
 }
 
 // Slots equipados além do personagem em si ('' = nada).
-export const EQ_PADRAO = { pet: '', brinquedo: '', petisco: '', diversao: 'celular', planta: 'suculenta', computador: 'notebook', snack: '' };
-const OPCIONAL = { pet: true, brinquedo: true, petisco: true, planta: true, snack: true };
+// pet é o principal (o das brincadeiras); pet2 e pet3 são os companheiros que andam junto.
+export const EQ_PADRAO = { pet: '', pet2: '', pet3: '', brinquedo: '', petisco: '', diversao: 'celular', planta: 'suculenta', computador: 'notebook', snack: '' };
+const OPCIONAL = { pet: true, pet2: true, pet3: true, brinquedo: true, petisco: true, planta: true, snack: true };
 
 // Os equipamentos chegam de outras pessoas pela sala: sempre validar.
 export function normalizarEq(e) {
@@ -225,10 +226,15 @@ export function normalizarEq(e) {
   for (const slot of Object.keys(EQ_PADRAO)) {
     const v = e[slot];
     if (v === '' && OPCIONAL[slot]) r[slot] = '';
-    else r[slot] = typeof v === 'string' && ITEM[v] && ITEM[v].slot === slot ? v : EQ_PADRAO[slot];
+    else r[slot] = typeof v === 'string' && ITEM[v] && ITEM[v].slot === slot.replace(/\d$/, '') ? v : EQ_PADRAO[slot];
   }
+  // Pets sem repetição e sem buraco: o primeiro da lista é sempre o principal.
+  const pets = [...new Set([r.pet, r.pet2, r.pet3].filter(Boolean))];
+  r.pet = pets[0] || ''; r.pet2 = pets[1] || ''; r.pet3 = pets[2] || '';
   return r;
 }
+
+export const petsDe = eq => [eq.pet, eq.pet2, eq.pet3].filter(Boolean);
 
 // Tem o item? (grátis ou comprado)
 export function possui(inv, id) {

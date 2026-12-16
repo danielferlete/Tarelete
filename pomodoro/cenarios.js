@@ -3,10 +3,80 @@
 // Tudo é gerado por código: nenhuma imagem ou modelo externo.
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
-import { criarPet } from './itens3d.js?v=43';
+import { criarPet } from './itens3d.js?v=44';
 
 // Gira um ângulo até outro pelo lado mais curto.
 const giraPara = (a, b, k) => { let d = (b - a) % (Math.PI * 2); if (d > Math.PI) d -= Math.PI * 2; if (d < -Math.PI) d += Math.PI * 2; return a + d * Math.min(1, k); };
+
+// Bicho do cenário: segue uma rota pelo relógio (igual para todo mundo na sala), para aqui e ali,
+// vem quando alguém clica nele e vai brincar com os pets da mesa quando é chamado.
+// rota: [x, z, pausa em s, modo parado, altura acima do chão]. Um ponto só = fica sempre nele.
+// o: { vel, desvios [[x, z, raio]], lateral (anda de lado), voa, brinca: { pos, pet, y } }
+function bichoCenario(g, altura, id, rota, o) {
+  const pet = criarPet(id), G = new THREE.Group();
+  G.add(pet.grupo);
+  if (o.escala) pet.grupo.scale.multiplyScalar(o.escala);
+  g.add(G);
+  const vel = o.vel || 0.75, desvios = o.desvios || [], trechos = [];
+  let volta = 0;
+  rota.forEach((p, i) => {
+    const q = rota[(i + 1) % rota.length], anda = Math.hypot(q[0] - p[0], q[1] - p[1], (q[4] || 0) - (p[4] || 0)) / vel;
+    trechos.push({ t0: volta, para: p[2], anda });
+    volta += p[2] + anda;
+  });
+  const fantasma = seg => {
+    if (rota.length < 2) return { pos: rota[0], y: rota[0][4] || 0, modo: rota[0][3] || 'parado' };
+    const f = seg % volta;
+    let i = trechos.length - 1;
+    while (trechos[i].t0 > f) i--;
+    const tr = trechos[i], p = rota[i], q = rota[(i + 1) % rota.length], k = Math.max(0, f - tr.t0 - tr.para) / tr.anda;
+    return { pos: [p[0] + (q[0] - p[0]) * k, p[1] + (q[1] - p[1]) * k], y: k > 0 ? (q[4] || 0) : p[4] || 0, modo: k > 0 ? 'parado' : p[3] || 'parado' };
+  };
+  const ini = fantasma(Date.now() / 1000), pos = ini.pos.slice(0, 2);
+  let y = ini.y, rot = o.rot || 0, chamado = null, tZ = 0, parado = false;
+  return {
+    pet, grupo: G, pos,
+    get parado() { return parado; },
+    chamar(c) { chamado = c; },
+    animar(t, dt, brincam, emotes) {
+      let alvo, alvoY = 0, olhar = null, modoParado = 'parado', v = vel * 1.15;
+      if (brincam) { alvo = o.brinca.pet; alvoY = o.brinca.y || 0; olhar = o.brinca.pos; modoParado = 'brincando'; v = Math.max(2.4, vel * 2); }
+      else if (chamado) { alvo = chamado.alvo; olhar = chamado.olhar; modoParado = 'brincando'; v = Math.max(2.0, vel * 2); }
+      else {
+        const f = fantasma(Date.now() / 1000);
+        alvo = f.pos; alvoY = f.y; modoParado = f.modo;
+        if (rota.length < 2) olhar = null;
+        if (Math.hypot(alvo[0] - pos[0], alvo[1] - pos[1]) > 1.2) v = Math.max(1.8, vel * 2);
+      }
+      const dx = alvo[0] - pos[0], dz = alvo[1] - pos[1], d = Math.hypot(dx, dz);
+      // Quem voa sobe antes de atravessar e só desce perto do pouso.
+      const yQuer = o.voa && d > 0.35 ? Math.max(alvoY, y, Math.min(1.5, 0.5 + d * 0.4)) : alvoY;
+      const vy = (o.voa ? 1.6 : o.vy || 0.5) * dt;
+      y += Math.max(-vy, Math.min(vy, yQuer - y));
+      let anda = false;
+      if (d > 0.03) {
+        const k = Math.min(1, v * dt / d), x0 = pos[0], z0 = pos[1];
+        pos[0] += dx * k; pos[1] += dz * k;
+        if (y < 0.5) for (const [ox, oz, raio] of desvios) {
+          const ex = pos[0] - ox, ez = pos[1] - oz, e = Math.hypot(ex, ez);
+          if (e < raio && Math.hypot(alvo[0] - ox, alvo[1] - oz) > raio) { pos[0] = ox + ex / (e || 1) * raio; pos[1] = oz + ez / (e || 1) * raio; }
+        }
+        const mx = pos[0] - x0, mz = pos[1] - z0;
+        if (Math.hypot(mx, mz) > 1e-5) { rot = giraPara(rot, Math.atan2(mx, mz) + (o.lateral ? Math.PI / 2 : 0), dt * 10); anda = true; }
+      } else if (olhar) rot = giraPara(rot, Math.atan2(olhar[0] - pos[0], olhar[1] - pos[1]), dt * 8);
+      else if (rota.length < 2 && !brincam && !chamado) rot = giraPara(rot, o.rot || 0, dt * 6);
+      const noAr = Math.abs(alvoY - y) > 0.03 || (anda && y > 0.06);
+      parado = !anda && !noAr;
+      G.position.set(pos[0], altura(pos[0], pos[1]) + y + (o.flutua && y > 0.3 ? Math.sin(t * 1.3) * 0.08 : 0), pos[1]);
+      pet.grupo.rotation.set(o.flutua && y > 0.3 ? Math.sin(t * 0.7) * 0.25 : 0, rot, o.flutua && y > 0.3 ? Math.sin(t * 0.5) * 0.2 : 0);
+      const modo = o.voa ? (anda || noAr ? 'voando' : modoParado) : anda || (noAr && o.flutua) || (o.flutua && y > 0.3) ? 'andando' : modoParado;
+      pet.atualizar(t, dt, modo, anda ? v / 1.1 : 0.5);
+      // Dormindo: um "z" sobe da cabeça de vez em quando.
+      tZ += dt;
+      if (modo === 'dormindo' && emotes && tZ > 1.5) { tZ = 0; emotes.soltar('z', { x: pos[0], y: G.position.y + 0.42, z: pos[1] }, '#ffffff', 0.13); }
+    }
+  };
+}
 
 const TAU = Math.PI * 2;
 const M = (cor, o) => new THREE.MeshStandardMaterial(Object.assign({ color: cor, roughness: 0.85, metalness: 0 }, o));
@@ -1033,23 +1103,8 @@ function casa() {
   g.add(malha(new THREE.CylinderGeometry(0.16, 0.46, 0.34, 28, 1, true), M('#f0c46b', { side: THREE.DoubleSide, emissive: '#b97820', emissiveIntensity: 0.55 }), 0, 2.7, 0, false));
   g.add(malha(esf(0.075), B('#fff1cf'), 0, 2.6, 0, false));
 
-  // Gato dormindo no tapete
-  const gato = new THREE.Group();
-  const mGato = M('#e8964a');
-  const corpoGato = malha(esf(0.2, 14, 10), mGato, 0, 0.12, 0);
-  corpoGato.scale.set(1.35, 0.62, 1);
-  gato.add(corpoGato);
-  gato.add(malha(esf(0.115, 12, 10), mGato, 0.22, 0.12, 0.1));
-  for (const dz of [0.04, 0.16]) {
-    const o = malha(cone(0.04, 0.07, 4), mGato, 0.24, 0.225, dz);
-    gato.add(o);
-  }
-  const rabo = malha(new THREE.TorusGeometry(0.17, 0.03, 6, 14, Math.PI * 1.1), mGato, -0.12, 0.05, 0.08);
-  rabo.rotation.x = -Math.PI / 2;
-  gato.add(rabo);
-  gato.position.set(-3.2, 0.012, 1.75);
-  gato.rotation.y = 2.2;
-  g.add(gato);
+  // Gato da casa: dorme no tapete, e só acorda para brincar com alguém ou com outro pet.
+  const gato = bichoCenario(g, () => 0.012, 'gato', [[-3.2, 1.75, 1, 'dormindo']], { rot: 2.2, brinca: { pos: [-2.75, 1.42], pet: [-3.2, 1.75] }, desvios: [[0, 0, 2.8]] });
 
   // ── Parede norte: janela, cortinas, sofá, plantas
   const jan = new THREE.Group();
@@ -1200,7 +1255,7 @@ function casa() {
   reg.add({ id: 'geladeira', nome: 'Geladeira', pos: [3.55, -3.55], olhar: [3.55, -5], gesto: 'pegar', caixa: [1.0, 1.9, 0.95, 3.55, 0.95, -4.5], pai: pN });
   reg.add({ id: 'guarda', nome: 'Guarda-roupa', pos: [-3.7, -3.0], olhar: [-5, -3.0], gesto: 'vestir', caixa: [0.8, 2.1, 1.5, -4.6, 1.05, -3.0], pai: pO });
   reg.add({ id: 'lareira', nome: 'Aquecer as mãos na lareira', pos: [-3.85, 0.2], olhar: [-5, 0.2], gesto: 'aquecer', caixa: [0.8, 1.5, 1.9, -4.6, 0.75, 0.2], marca: [-4.15, 1.95, 0.2], pai: pO });
-  reg.add({ id: 'gato', nome: 'Fazer carinho no gato', pos: [-2.75, 1.42], olhar: [-3.2, 1.75], base: 'joelhos', gesto: 'carinho', emote: ['♥', '#ff8fab', 1.1], caixa: [0.75, 0.5, 0.75, -3.2, 0.25, 1.75] });
+  reg.add({ id: 'gato', nome: 'Fazer carinho no gato', pos: [-2.75, 1.42], olhar: [-3.2, 1.75], base: 'joelhos', gesto: 'carinho', emote: ['♥', '#ff8fab', 1.1], pai: gato.grupo, caixa: [0.6, 0.45, 0.6, 0, 0.22, 0], marca: [0, 0.62, 0] });
   reg.add({ id: 'planta', nome: 'Regar a planta', pos: [-2.5, -3.72], olhar: [-2.5, -4.4], gesto: 'regar', prop: 'regador', redor: [[0, 0], [0.82, 0.16], [0.45, 0.9], [-0.4, 0.9]], caixa: [0.8, 1.4, 0.8, -2.5, 0.7, -4.4], pai: pN });
   reg.add({ id: 'vitrola', nome: 'Colocar um disco e dançar', pos: [3.65, 2.2], olhar: [5, 2.2], gesto: 'dancar', emote: ['♪', '#ffd166', 0.7], redor: [[0, 0], [0.82, 0.4], [-0.82, 0.16], [0, 0.86]], caixa: [0.8, 1.3, 0.8, 4.5, 0.65, 2.2], pai: pL });
   reg.add({ id: 'estante', nome: 'Folhear um livro da estante', pos: [4.02, -0.4], olhar: [5, -0.4], gesto: 'folhear', prop: 'livro', caixa: [0.5, 2.6, 2.2, 4.75, 1.3, -0.4], marca: [4.5, 2.85, -0.4], pai: pL });
@@ -1235,6 +1290,7 @@ function casa() {
     neblina: null,
     altura: () => 0,
     grav: 1,
+    pet: gato,
     objetos: reg.objetos, alvos: reg.alvos, quadro: qd, descanso: dc, telao: tl, lousa: ls, palco: { pos: [-3.3, 3.5] },
     atualizar(t, dt, cam, ctx) {
       tl.animar(t);
@@ -1249,7 +1305,8 @@ function casa() {
       pO.visible = p.x > -3.3;
       fg.animar(t);
       luzFogo.intensity = 9 * fg.tremor(t);
-      corpoGato.scale.y = 0.62 + Math.sin(t * (em.has('gato') ? 6 : 1.4)) * (em.has('gato') ? 0.04 : 0.025);
+      gato.livre = !em.has('gato');
+      gato.animar(t, dt, em.has('gato'), ctx.emotes);
     }
   };
 }
@@ -1497,8 +1554,15 @@ function praia() {
   g.add(new THREE.HemisphereLight('#cfeaff', '#f3dfae', 1.55));
   g.add(sol('#fff1d6', 3.0, 5, 9, 6));
 
+  // Caranguejo: anda de lado pela areia molhada, para lá e para cá, sem pressa.
+  const siri = bichoCenario(g, altura, 'caranguejo', [[-5.0, -7.3, 5, 'parado'], [-2.2, -7.5, 3, 'comendo'], [1.5, -7.3, 0], [4.2, -7.4, 6, 'parado'], [1.5, -7.3, 3, 'parado'], [-2.2, -7.5, 0]],
+    { vel: 0.32, lateral: true, escala: 1.5, brinca: { pos: [3.65, -6.8], pet: [3.0, -6.95] }, desvios: [[0, 0, 2.8]] });
+  reg.add({ id: 'caranguejo', nome: 'Brincar com o caranguejo', pos: [3.65, -6.8], olhar: [3.0, -6.95], base: 'joelhos', gesto: 'carinho', emote: ['♥', '#ff8fab', 1.1],
+    redor: [[0, 0], [0.75, -0.55], [-0.75, -0.55], [0, -1.3]], pai: siri.grupo, caixa: [0.5, 0.4, 0.5, 0, 0.2, 0], marca: [0, 0.55, 0] });
+
   return {
     grupo: g,
+    pet: siri,
     neblina: new THREE.Fog('#c5ecff', 60, 190),
     altura,
     grav: 1,
@@ -1509,6 +1573,8 @@ function praia() {
       gel.animar(em.has('geladeira'), dt, t);
       gr.animar(em.has('guarda'), dt, t);
       reg.animar(t, ctx.marcas, em);
+      siri.livre = !em.has('caranguejo');
+      siri.animar(t, dt, em.has('caranguejo'), ctx.emotes);
       if (em.has('bola')) { bola.position.set(-3.03, 0.42 + Math.abs(Math.sin(t * 2.6)) * 0.5, 1.82); bola.rotation.x += dt * 4; }
       else bola.position.set(-2.9, 0.26, 2.0);
       prancha.rotation.z = em.has('prancha') ? Math.sin(t * 1.7) * 0.08 : 0;
@@ -1777,8 +1843,18 @@ function montanha() {
   g.add(new THREE.HemisphereLight('#cfdcff', '#8aa868', 1.9));
   g.add(sol('#ffe0b8', 3.2, -9, 7, 5.5));
 
+  // Coruja: voa de pouso em pouso (o poleiro, o quadro, a barraca) e de vez em quando desce na mesa de trabalho.
+  const POLEIRO = [-1.2, 4.6];
+  g.add(malha(cil(0.035, 0.045, 1.0, 8), M('#6b4a30', { roughness: 0.9 }), POLEIRO[0], altura(POLEIRO[0], POLEIRO[1]) + 0.5, POLEIRO[1]));
+  { const tr = malha(cil(0.025, 0.025, 0.5, 8), M('#7a5533', { roughness: 0.9 }), POLEIRO[0], altura(POLEIRO[0], POLEIRO[1]) + 1.0, POLEIRO[1]); tr.rotation.z = Math.PI / 2; g.add(tr); }
+  const coruja = bichoCenario(g, altura, 'coruja', [[POLEIRO[0], POLEIRO[1], 12, 'parado', 1.03], [0.7, 0, 7, 'parado', 0.75], [-4.0, -1.9, 9, 'parado', 2.12], [-4.6, -3.5, 14, 'dormindo', 1.56], [-5.8, 2.5, 5, 'comendo', 0]],
+    { vel: 2.0, voa: true, escala: 1.35, rot: Math.PI, brinca: { pos: [-0.5, 4.4], pet: POLEIRO, y: 1.03 }, desvios: [[0, 0, 2.8]] });
+  reg.add({ id: 'coruja', nome: 'Brincar com a coruja', pos: [-0.5, 4.4], olhar: POLEIRO, gesto: 'aquecer', emote: ['♥', '#ff8fab', 1.1],
+    redor: [[0, 0], [0.75, 0.2], [-0.75, -0.9], [0.2, -1.5]], pai: coruja.grupo, caixa: [0.45, 0.5, 0.45, 0, 0.22, 0], marca: [0, 0.62, 0] });
+
   return {
     grupo: g,
+    pet: coruja,
     neblina: new THREE.Fog('#ffd2a6', 50, 190),
     altura,
     grav: 1,
@@ -1789,6 +1865,8 @@ function montanha() {
       gel.animar(em.has('geladeira'), dt, t);
       gr.animar(em.has('guarda'), dt, t);
       reg.animar(t, ctx.marcas, em);
+      coruja.livre = !em.has('coruja');
+      coruja.animar(t, dt, em.has('coruja'), ctx.emotes);
       fg.animar(t);
       luzFogo.intensity = 10 * fg.tremor(t);
       fumacas.forEach((f, i) => {
@@ -2059,8 +2137,15 @@ function lua() {
   luzModulo.position.set(-5.6, 1.5, -4.9);
   g.add(luzModulo);
 
+  // Laika: passeia de capacete pela superfície e, de vez em quando, sai flutuando para o espaço.
+  const laika = bichoCenario(g, altura, 'laika', [[-1.2, 4.6, 6, 'parado'], [1.5, 4.8, 0], [5.8, 2.8, 5, 'comendo'], [2.5, 6.5, 0], [0, 6.2, 10, 'parado', 3.2], [-2.0, 6.5, 0], [-3.4, 4.2, 6, 'parado']],
+    { vel: 0.8, vy: 0.7, flutua: true, escala: 1.15, brinca: { pos: [0.3, 4.3], pet: [-0.6, 4.5] }, desvios: [[0, 0, 2.8]] });
+  reg.add({ id: 'laika', nome: 'Brincar com a Laika', pos: [0.3, 4.3], olhar: [-0.6, 4.5], base: 'joelhos', gesto: 'carinho', emote: ['♥', '#ff8fab', 1.1],
+    redor: [[0, 0], [0.75, -0.55], [-0.75, -0.55], [0, -1.3]], pai: laika.grupo, caixa: [0.5, 0.5, 0.5, 0, 0.25, 0], marca: [0, 0.7, 0] });
+
   return {
     grupo: g,
+    pet: laika,
     neblina: null,
     altura,
     grav: 0.4,
@@ -2071,6 +2156,8 @@ function lua() {
       gel.animar(em.has('geladeira'), dt, t);
       gr.animar(em.has('guarda'), dt, t);
       reg.animar(t, ctx.marcas, em);
+      laika.livre = !em.has('laika');
+      laika.animar(t, dt, em.has('laika'), ctx.emotes);
       estrelas[1].material.opacity = 0.55 + Math.sin(t * 1.7) * 0.4;
       terra.rotation.y = t * 0.02;
       const a = t * 0.05;
@@ -2515,65 +2602,21 @@ function japao() {
   }
 
   // Gato do jardim: dá a volta pelo cenário, para aqui e ali, e vem brincar com quem chama.
-  // O passeio segue o relógio (igual para todo mundo na sala); o gato corre atrás desse ponto.
-  const neko = criarPet('neko'), nekoG = new THREE.Group();
+  const P_BRINCA = [4.0, -2.1], P_NEKO = [4.22, -1.6];
+  const neko = bichoCenario(g, altura, 'neko', [[4.22, -1.6, 9, 'parado'], [6.3, -5.3, 7, 'parado'], [7.4, -1.6, 0], [6.0, 2.8, 14, 'dormindo'], [3.0, 6.0, 0], [1.7, 5.6, 6, 'brincando'],
+    [-1.3, 5.0, 0], [-3.2, 4.4, 8, 'comendo'], [-5.6, 3.0, 0], [-6.3, -0.6, 14, 'dormindo'], [-5.7, -3.6, 5, 'parado'], [-4.0, -6.6, 0], [-1.0, -7.7, 6, 'parado'], [-0.4, -9.4, 0], [1.4, -9.8, 0], [2.9, -9.3, 0], [5.2, -8.5, 6, 'parado'], [5.7, -6.4, 0]], {
+    brinca: { pos: P_BRINCA, pet: P_NEKO },
+    // Móveis que o gato contorna quando corta caminho: [x, z, raio].
+    desvios: [[0, 0, 2.8], [-1.75, 2.8, 0.95], [1.11, 4.15, 1.05], [-3.26, -3.38, 0.75], [1.11, -4.15, 0.6], [-4.45, 0.1, 0.95], [4.5, 1.3, 0.9], [-4.0, -1.85, 0.8],
+      [-1.0, -5.3, 1.9], [-3.3, 2.75, 0.6], [-4.55, 1.75, 0.6], [TELAO[0], TELAO[1], 1.7], [6.2, -1.2, 0.45], [-6.4, 3.6, 0.45], [-2.9, -8.0, 0.45], [2.6, 6.6, 0.45]]
+  });
   {
     const coleira = malha(new THREE.TorusGeometry(0.047, 0.011, 6, 14), M('#d83a3a', { roughness: 0.6 }), 0, 0.153, 0.083, false);
     coleira.rotation.x = 1.15;
-    neko.grupo.children[0].add(coleira, malha(esf(0.016, 8, 6), M('#ffd166', { roughness: 0.3, metalness: 0.5 }), 0, 0.118, 0.118, false));
+    neko.pet.grupo.children[0].add(coleira, malha(esf(0.016, 8, 6), M('#ffd166', { roughness: 0.3, metalness: 0.5 }), 0, 0.118, 0.118, false));
   }
-  nekoG.add(neko.grupo);
-  g.add(nekoG);
-  const P_BRINCA = [4.0, -2.1], P_NEKO = [4.22, -1.6];
-  const ROTA = [[4.22, -1.6, 9, 'parado'], [6.3, -5.3, 7, 'parado'], [7.4, -1.6, 0], [6.0, 2.8, 14, 'dormindo'], [3.0, 6.0, 0], [1.7, 5.6, 6, 'brincando'],
-    [-1.3, 5.0, 0], [-3.2, 4.4, 8, 'comendo'], [-5.6, 3.0, 0], [-6.3, -0.6, 14, 'dormindo'], [-5.7, -3.6, 5, 'parado'], [-4.0, -6.6, 0], [-1.0, -7.7, 6, 'parado'], [-0.4, -9.4, 0], [1.4, -9.8, 0], [2.9, -9.3, 0], [5.2, -8.5, 6, 'parado'], [5.7, -6.4, 0]];
-  const V_NEKO = 0.75, trechos = [];
-  let voltaNeko = 0;
-  ROTA.forEach((p, i) => {
-    const q = ROTA[(i + 1) % ROTA.length], anda = Math.hypot(q[0] - p[0], q[1] - p[1]) / V_NEKO;
-    trechos.push({ t0: voltaNeko, para: p[2], anda });
-    voltaNeko += p[2] + anda;
-  });
-  const fantasma = seg => {
-    const f = seg % voltaNeko;
-    let i = trechos.length - 1;
-    while (trechos[i].t0 > f) i--;
-    const tr = trechos[i], p = ROTA[i], q = ROTA[(i + 1) % ROTA.length], k = Math.max(0, f - tr.t0 - tr.para) / tr.anda;
-    return { pos: [p[0] + (q[0] - p[0]) * k, p[1] + (q[1] - p[1]) * k], modo: k > 0 ? 'parado' : p[3] || 'parado' };
-  };
-  // Móveis que o gato contorna quando corta caminho: [x, z, raio].
-  const DESVIOS = [[0, 0, 2.8], [-1.75, 2.8, 0.95], [1.11, 4.15, 1.05], [-3.26, -3.38, 0.75], [1.11, -4.15, 0.6], [-4.45, 0.1, 0.95], [4.5, 1.3, 0.9], [-4.0, -1.85, 0.8],
-    [-1.0, -5.3, 1.9], [-3.3, 2.75, 0.6], [-4.55, 1.75, 0.6], [TELAO[0], TELAO[1], 1.7], [6.2, -1.2, 0.45], [-6.4, 3.6, 0.45], [-2.9, -8.0, 0.45], [2.6, 6.6, 0.45]];
-  const nekoPos = fantasma(Date.now() / 1000).pos.slice();
-  let nekoRot = 0, nekoChamado = null;
   reg.add({ id: 'neko', nome: 'Brincar com o gato', pos: P_BRINCA, olhar: P_NEKO, base: 'joelhos', gesto: 'carinho', emote: ['♥', '#ff8fab', 1.1],
-    redor: [[0, 0], [0.75, -0.5], [-0.75, -0.5], [0, -1.15]], pai: nekoG, caixa: [0.5, 0.45, 0.5, 0, 0.22, 0], marca: [0, 0.62, 0] });
-  const animarNeko = (t, dt, brincam) => {
-    let alvo, olhar = null, modoParado = 'parado', vel = V_NEKO * 1.15;
-    if (brincam) { alvo = P_NEKO; olhar = P_BRINCA; modoParado = 'brincando'; vel = 2.6; }
-    else if (nekoChamado) { alvo = nekoChamado.alvo; olhar = nekoChamado.olhar; modoParado = 'brincando'; vel = 2.2; }
-    else {
-      const f = fantasma(Date.now() / 1000);
-      alvo = f.pos; modoParado = f.modo;
-      if (Math.hypot(alvo[0] - nekoPos[0], alvo[1] - nekoPos[1]) > 1.2) vel = 2.0;
-    }
-    const dx = alvo[0] - nekoPos[0], dz = alvo[1] - nekoPos[1], d = Math.hypot(dx, dz), p = vel * dt;
-    let anda = false;
-    if (d > 0.03) {
-      const k = Math.min(1, p / d), x0 = nekoPos[0], z0 = nekoPos[1];
-      nekoPos[0] += dx * k; nekoPos[1] += dz * k;
-      for (const [ox, oz, raio] of DESVIOS) {
-        const ex = nekoPos[0] - ox, ez = nekoPos[1] - oz, e = Math.hypot(ex, ez);
-        if (e < raio && Math.hypot(alvo[0] - ox, alvo[1] - oz) > raio) { nekoPos[0] = ox + ex / (e || 1) * raio; nekoPos[1] = oz + ez / (e || 1) * raio; }
-      }
-      const mx = nekoPos[0] - x0, mz = nekoPos[1] - z0;
-      if (Math.hypot(mx, mz) > 1e-5) { nekoRot = giraPara(nekoRot, Math.atan2(mx, mz), dt * 10); anda = true; }
-    } else if (olhar) nekoRot = giraPara(nekoRot, Math.atan2(olhar[0] - nekoPos[0], olhar[1] - nekoPos[1]), dt * 8);
-    nekoG.position.set(nekoPos[0], altura(nekoPos[0], nekoPos[1]), nekoPos[1]);
-    neko.grupo.rotation.y = nekoRot;
-    neko.atualizar(t, dt, anda ? 'andando' : modoParado, anda ? vel / 1.1 : 1);
-    return !anda;
-  };
+    redor: [[0, 0], [0.75, -0.5], [-0.75, -0.5], [0, -1.15]], pai: neko.grupo, caixa: [0.5, 0.45, 0.5, 0, 0.22, 0], marca: [0, 0.62, 0] });
   const voar = bando(g, r, 3, '#ffffff', 11);
 
   g.add(new THREE.HemisphereLight('#ffe4ec', '#8aa868', 1.9));
@@ -2586,12 +2629,12 @@ function japao() {
     grav: 1,
     objetos: reg.objetos, alvos: reg.alvos, quadro: qd, descanso: dc, telao: tl, lousa: ls, palco: { pos: [3.7, 3.8] },
     // Bicho do cenário, para os pets da mesa brincarem com ele: onde está e para onde foi chamado.
-    pet: { pos: nekoPos, livre: true, parado: false, chamar(c) { nekoChamado = c; }, nome: 'gato' },
+    pet: neko,
     atualizar(t, dt, cam, ctx) {
       tl.animar(t);
       const em = ctx.ativos;
-      this.pet.livre = !em.has('neko');
-      this.pet.parado = animarNeko(t, dt, em.has('neko'));
+      neko.livre = !em.has('neko');
+      neko.animar(t, dt, em.has('neko'), ctx.emotes);
       gel.animar(em.has('geladeira'), dt, t);
       gr.animar(em.has('guarda'), dt, t);
       reg.animar(t, ctx.marcas, em);

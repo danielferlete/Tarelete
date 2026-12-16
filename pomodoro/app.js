@@ -6,21 +6,21 @@ import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import {
   criarPersonagem, normalizarChar, charAleatorio, PRESETS,
   PELES, CORES_CABELO, CORES_ROUPA, CORES_CALCA, CORES_OLHOS, CABELOS, OLHOS, BARBAS, MAQUIAGENS, MARCAS
-} from './personagem.js?v=43';
-import { criarMesa, CENARIOS, CORES_ASSENTO } from './cenarios.js?v=43';
-import { criarBoneco } from './boneco.js?v=43';
-import { criarEmotes, criarPet, criarItem, miniatura, fotoChar, fotoDe, fotoGueixa, fotoNaFila, descartarObjeto } from './itens3d.js?v=43';
+} from './personagem.js?v=44';
+import { criarMesa, CENARIOS, CORES_ASSENTO } from './cenarios.js?v=44';
+import { criarBoneco } from './boneco.js?v=44';
+import { criarEmotes, criarPet, criarItem, miniatura, fotoChar, fotoDe, fotoGueixa, fotoNaFila, descartarObjeto } from './itens3d.js?v=44';
 import {
   ITENS, ITEM, LIVROS, LIVRO, MS_POR_MOEDA, MS_LIVRO, CATEGORIAS_SNACK, EFEITOS,
-  EQ_PADRAO, TOTAL_RECOMPENSAS, doSlot, normalizarEq, possui, precoDe, raridade
-} from './catalogo.js?v=43';
-import { ATRACOES, atracaoDaVez, criarAtracao } from './atracoes.js?v=43';
-import { criarMusica } from './musica.js?v=43';
-import { criarTelao, lerLink } from './telao.js?v=43';
-import { criarLousa } from './lousa.js?v=43';
-import { HUMORES, HUMOR, REACOES, REACAO, criarEmoji, criarReacao, criarHumores, criarReacoes, PREMIO } from './emojis.js?v=43';
-import { criarBackendFirebase, criarBackendLocal } from './sync.js?v=43';
-import { criarVoz } from './voz.js?v=43';
+  EQ_PADRAO, TOTAL_RECOMPENSAS, doSlot, normalizarEq, petsDe, possui, precoDe, raridade
+} from './catalogo.js?v=44';
+import { ATRACOES, atracaoDaVez, criarAtracao } from './atracoes.js?v=44';
+import { criarMusica } from './musica.js?v=44';
+import { criarTelao, lerLink } from './telao.js?v=44';
+import { criarLousa } from './lousa.js?v=44';
+import { HUMORES, HUMOR, REACOES, REACAO, criarEmoji, criarReacao, criarHumores, criarReacoes, PREMIO } from './emojis.js?v=44';
+import { criarBackendFirebase, criarBackendLocal } from './sync.js?v=44';
+import { criarVoz } from './voz.js?v=44';
 
 const $ = s => document.querySelector(s);
 const LS = {
@@ -118,6 +118,7 @@ function normalizarConta(b) {
   if (char) limparChar(char, inv);
   const eq = normalizarEq(b.eq);
   for (const s of Object.keys(eq)) if (eq[s] && !possui(inv, eq[s])) eq[s] = EQ_PADRAO[s];
+  Object.assign(eq, normalizarEq(eq));   // pets sem buraco na lista
   const h = b.hoje && typeof b.hoje === 'object' ? b.hoje : {};
   // Foco de cada dia (ms), para o gráfico da semana: guardam-se os 182 dias mais recentes (26 semanas).
   const dias = {};
@@ -703,7 +704,7 @@ function sincronizarBoneco(i, o) {
   }
   if (!atual) {
     const b = criarBoneco({
-      pai: cena, mesa, assento: i, emotes, agora, modelo: () => modeloDe(i), petDe: j => (bonecos[j] ? bonecos[j].b.petInfo : null), visitaPet: () => visitaAoPet(i), encontroPet: () => encontroDe(i), vez: () => vezNoObjeto(i), cenario: () => cenario, atracao: () => (atracaoAtiva() ? atracao : null), char: o.char, eq: o.eq,
+      pai: cena, mesa, assento: i, emotes, agora, modelo: () => modeloDe(i), petDe: j => (bonecos[j] ? bonecos[j].b.petInfo : null), visitaPet: () => visitaAoPet(i), encontroPet: k => encontroDe(i, k), vez: () => vezNoObjeto(i), cenario: () => cenario, atracao: () => (atracaoAtiva() ? atracao : null), char: o.char, eq: o.eq,
       aoChegar: onde => { if (o.uid === uid()) aoChegar(onde); },
       aoComer: id => { if (o.uid === uid()) aoComer(id); }
     });
@@ -2422,7 +2423,12 @@ function mudarChar(parcial) {
   renderGuarda();
 }
 function mudarEq(slot, id) {
-  mutarConta(c => { c.eq[slot] = id; });
+  if (slot === 'pet') {
+    // Até três pets: tocar num já escolhido tira; o primeiro da lista é o principal (o das brincadeiras).
+    const atual = petsDe(estado.conta.eq), lista = !id ? [] : atual.includes(id) ? atual.filter(p => p !== id) : atual.concat(id);
+    if (lista.length > 3) { toast('Dá para levar até três pets. Toque em um dos escolhidos para tirar.'); return; }
+    mutarConta(c => { c.eq.pet = lista[0] || ''; c.eq.pet2 = lista[1] || ''; c.eq.pet3 = lista[2] || ''; });
+  } else mutarConta(c => { c.eq[slot] = id; });
   publicarAssento();
   renderDoca();
 }
@@ -2440,7 +2446,7 @@ function campo(titulo) {
 }
 function gradeItens(corpo, titulo, slot, opcional) {
   const itens = doSlot(slot), ch = charAtual(), eq = estado.conta.eq, doChar = SLOTS_CHAR.includes(slot);
-  const usado = doChar ? ch[slot] : eq[slot], base = manequim();
+  const usado = doChar ? ch[slot] : eq[slot], base = manequim(), varios = slot === 'pet' ? petsDe(eq) : null;
   if (titulo) corpo.appendChild(el('div', 'linha-titulo')).appendChild(el('span', '', titulo));
   const g = el('div', 'itens');
   g.style.marginTop = titulo ? '6px' : '';
@@ -2450,7 +2456,7 @@ function gradeItens(corpo, titulo, slot, opcional) {
     g.appendChild(v);
   }
   for (const it of itens) {
-    const b = cartaoItem(it, usado === it.id, itemGuarda, base);
+    const b = cartaoItem(it, varios ? varios.includes(it.id) : usado === it.id, itemGuarda, base);
     b.onclick = () => {
       itemGuarda = it.id;
       if (tem(it.id)) usarItem(it);
@@ -2551,7 +2557,7 @@ function renderGuarda() {
     gradeItens(corpo, 'Tatuagens', 'tatuagem', 'Sem tatuagem');
   } else if (abaGuarda === 'pets') {
     corpo.appendChild(el('p', 'vazio', 'Na mesa, clique no pet para fazer carinho, correr com ele, jogar o brinquedo ou dar comida.')).style.marginBottom = '10px';
-    gradeItens(corpo, 'Companhia', 'pet', 'Sem pet');
+    gradeItens(corpo, 'Companhia (até 3 pets)', 'pet', 'Sem pet');
     gradeItens(corpo, 'Brinquedos', 'brinquedo', 'Nenhum');
     gradeItens(corpo, 'Comidinhas', 'petisco', 'Nenhuma');
   } else if (abaGuarda === 'diversao') {
@@ -3683,7 +3689,7 @@ function alvoEm(e) {
   const sentado = estado.meu >= 0, b = meuBoneco();
   const alvos = (sentado ? [] : mesa.alvos).concat(cenario ? cenario.alvos : []);
   if (sentado && b) {
-    for (const o of bonecos) if (o && o.b.alvoPet) alvos.push(o.b.alvoPet);   // o meu pet e os dos outros
+    for (const o of bonecos) if (o) alvos.push(...o.b.alvosPets);   // o meu pet e os dos outros
     if (b.alvoSnack) alvos.push(b.alvoSnack);
   }
   if (sentado && atracaoAtiva()) alvos.push(atracao.alvo);
@@ -3944,35 +3950,35 @@ let tCena = 0;
 // então todo mundo na sala vê o mesmo par.
 const ENC_JANELA = 40, ENC_DURA = 18, ENC_RAIO = 2.55;
 let encontro = null, tEncEmote = 0;
-const encontroDe = i => (encontro ? encontro[i] || null : null);
+const encontroDe = (i, k) => (encontro ? encontro[i + ':' + (k || 0)] || null : null);
 function planejarEncontros(dt) {
   const seg = Date.now() / 1000, n = Math.floor(seg / ENC_JANELA), bicho = cenario && cenario.pet;
   let chamado = null;
   encontro = null;
   if (seg - n * ENC_JANELA < ENC_DURA) {
     const livres = [];
-    bonecos.forEach((o, i) => { if (o && o.b.petLivre) livres.push(i); });
+    bonecos.forEach((o, i) => { if (o) for (const k of o.b.petsLivres) livres.push([i, k]); });
     const total = livres.length + (bicho && bicho.livre ? 1 : 0);
     if (total >= 2) {
       const ia = n % total, ib = (ia + 1 + (n * 7) % (total - 1)) % total;
-      const a = livres[Math.min(ia, ib)], b = Math.max(ia, ib) < livres.length ? livres[Math.max(ia, ib)] : -1;
-      const pa = bonecos[a].b.petInfo.pos, na = bonecos[a].b.ninho;
+      const a = livres[Math.min(ia, ib)], b = Math.max(ia, ib) < livres.length ? livres[Math.max(ia, ib)] : null;
+      const pa = bonecos[a[0]].b.posPetDe(a[1]), na = bonecos[a[0]].b.ninhoDe(a[1]), ca = a.join(':');
       let juntos = false, meio;
-      if (b >= 0) {
-        const pb = bonecos[b].b.petInfo.pos, nb = bonecos[b].b.ninho;
+      if (b) {
+        const pb = bonecos[b[0]].b.posPetDe(b[1]), nb = bonecos[b[0]].b.ninhoDe(b[1]);
         const aa = Math.atan2(na[1], na[0]);
         let d = Math.atan2(nb[1], nb[0]) - aa;
         if (d > Math.PI) d -= Math.PI * 2; else if (d <= -Math.PI) d += Math.PI * 2;
         const m = aa + d / 2, s = Math.sign(d) * 0.09;
         const ta = [Math.cos(m - s) * ENC_RAIO, Math.sin(m - s) * ENC_RAIO], tb = [Math.cos(m + s) * ENC_RAIO, Math.sin(m + s) * ENC_RAIO];
         juntos = Math.hypot(pa[0] - pb[0], pa[1] - pb[1]) < 0.7;
-        encontro = { [a]: { alvo: ta, olhar: tb, brinca: juntos }, [b]: { alvo: tb, olhar: ta, brinca: juntos } };
+        encontro = { [ca]: { alvo: ta, olhar: tb, brinca: juntos }, [b.join(':')]: { alvo: tb, olhar: ta, brinca: juntos } };
         meio = [(pa[0] + pb[0]) / 2, (pa[1] + pb[1]) / 2];
       } else {
         const r = Math.hypot(na[0], na[1]) || 1, perto = [na[0] + na[0] / r * 0.55, na[1] + na[1] / r * 0.55];
         juntos = Math.hypot(pa[0] - bicho.pos[0], pa[1] - bicho.pos[1]) < 0.8;
         chamado = { alvo: perto, olhar: na };
-        encontro = { [a]: { alvo: null, olhar: bicho.pos, brinca: juntos } };
+        encontro = { [ca]: { alvo: null, olhar: bicho.pos, brinca: juntos } };
         meio = [(pa[0] + bicho.pos[0]) / 2, (pa[1] + bicho.pos[1]) / 2];
       }
       tEncEmote += dt;
@@ -3992,7 +3998,7 @@ function simular(dt) {
   const pronto = !!estado.usuario && !!estado.conta && !!estado.conta.char;
   ativos.clear();
   for (const o of bonecos) if (o && o.b.onde && o.b.onde !== 'assento') ativos.add(o.b.onde);
-  if (cenario) cenario.atualizar(t, dt, camera, { ativos, marcas: pronto && estado.meu >= 0 && podeBrincar() });
+  if (cenario) cenario.atualizar(t, dt, camera, { ativos, emotes, marcas: pronto && estado.meu >= 0 && podeBrincar() });
   mesa.atualizar(t, dt, camera, { fase: pausadoAtual ? 'espera' : faseAtual, marcadores: pronto && estado.meu < 0, sobre });
   planejarEncontros(dt);
   for (const o of bonecos) if (o) o.b.atualizar(t, dt);
