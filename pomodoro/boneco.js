@@ -2,14 +2,14 @@
 // busca o snack na geladeira e come quando clicam nele, marca o quadro de pomodoros, descansa
 // no cantinho, brinca com o pet e participa da atração do intervalo longo.
 import * as THREE from 'three';
-import { criarPersonagem } from './personagem.js?v=34';
-import { criarItem, criarPet, criarLivro, criarProp, criarTarot, descartarObjeto } from './itens3d.js?v=34';
-import { ITEM, LIVRO, normalizarEq } from './catalogo.js?v=34';
+import { criarPersonagem } from './personagem.js?v=39';
+import { criarItem, criarPet, criarLivro, criarProp, criarTarot, descartarObjeto } from './itens3d.js?v=39';
+import { ITEM, LIVRO, normalizarEq } from './catalogo.js?v=39';
 
 const ANEL = 2.05;    // raio do caminho em volta da mesa
 const OBST = 1.9;     // mesa + cadeiras: ninguém atravessa
 const VOLTA = 2.45;   // raio da corrida com o pet
-const MORDIDA = 2.3, MORDIDAS = 3;   // comer o lanche: três mordidas (ou goles)
+const MORDIDA = 2.3, MORDIDAS = 1;   // comer o lanche: uma mordida (ou gole) por clique; ele não acaba
 const V = new THREE.Vector3(), V2 = new THREE.Vector3(), Q = new THREE.Quaternion(), Q2 = new THREE.Quaternion(), E = new THREE.Euler();
 
 const difAng = (a, b) => Math.atan2(Math.sin(b - a), Math.cos(b - a));
@@ -568,7 +568,7 @@ export function criarBoneco(o) {
     }
 
     // Snack: escondido até ser buscado, na mão durante o caminho e nas mordidas, na mesa no resto do tempo.
-    // Só é comido quando clicam nele; a cada mordida fica menor.
+    // A cada clique nele a pessoa dá uma mordida (ou gole); ele não diminui nem some: fica na mesa até trocarem na geladeira.
     const sn = mesa.snack;
     if (sn) {
       const mordendo = estado === 'lugar' && st.gesto === 'comer' && sentadoAqui();
@@ -576,10 +576,8 @@ export function criarBoneco(o) {
       const mordida = mordendo && (pers.gole > 0.3 || aqui.id !== 'assento');
       const u = sn.userData;
       if (u.escala0 === undefined) u.escala0 = sn.scale.x;
-      const dadas = at && at.k === 'comer' ? Math.min(MORDIDAS, Math.floor((tComer + 0.9) / MORDIDA)) : 0;
-      const bebida = ITEM[eq.snack] && ITEM[eq.snack].cat === 'bebida';
-      sn.scale.setScalar(u.escala0 * (bebida ? 1 : 1 - dadas * 0.24));
-      sn.visible = (carregando || !snackPendente()) && !(at && comido === chaveAt());
+      sn.scale.setScalar(u.escala0);
+      sn.visible = carregando || !snackPendente();
       const pai = carregando || mordida ? pers.maoD : a.ancoraSnack;
       if (sn.parent !== pai) {
         pai.add(sn);

@@ -6,21 +6,21 @@ import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import {
   criarPersonagem, normalizarChar, charAleatorio, PRESETS,
   PELES, CORES_CABELO, CORES_ROUPA, CORES_CALCA, CORES_OLHOS, CABELOS, OLHOS, BARBAS, MAQUIAGENS, MARCAS
-} from './personagem.js?v=34';
-import { criarMesa, CENARIOS, CORES_ASSENTO } from './cenarios.js?v=34';
-import { criarBoneco } from './boneco.js?v=34';
-import { criarEmotes, criarPet, criarItem, miniatura, fotoChar, fotoDe, fotoGueixa, fotoNaFila, descartarObjeto } from './itens3d.js?v=34';
+} from './personagem.js?v=39';
+import { criarMesa, CENARIOS, CORES_ASSENTO } from './cenarios.js?v=39';
+import { criarBoneco } from './boneco.js?v=39';
+import { criarEmotes, criarPet, criarItem, miniatura, fotoChar, fotoDe, fotoGueixa, fotoNaFila, descartarObjeto } from './itens3d.js?v=39';
 import {
   ITENS, ITEM, LIVROS, LIVRO, MS_POR_MOEDA, MS_LIVRO, CATEGORIAS_SNACK, EFEITOS,
   EQ_PADRAO, TOTAL_RECOMPENSAS, doSlot, normalizarEq, possui, precoDe, raridade
-} from './catalogo.js?v=34';
-import { ATRACOES, atracaoDaVez, criarAtracao } from './atracoes.js?v=34';
-import { criarMusica } from './musica.js?v=34';
-import { criarTelao, lerLink } from './telao.js?v=34';
-import { criarLousa } from './lousa.js?v=34';
-import { HUMORES, HUMOR, REACOES, REACAO, criarEmoji, criarReacao, criarHumores, criarReacoes, PREMIO } from './emojis.js?v=34';
-import { criarBackendFirebase, criarBackendLocal } from './sync.js?v=34';
-import { criarVoz } from './voz.js?v=34';
+} from './catalogo.js?v=39';
+import { ATRACOES, atracaoDaVez, criarAtracao } from './atracoes.js?v=39';
+import { criarMusica } from './musica.js?v=39';
+import { criarTelao, lerLink } from './telao.js?v=39';
+import { criarLousa } from './lousa.js?v=39';
+import { HUMORES, HUMOR, REACOES, REACAO, criarEmoji, criarReacao, criarHumores, criarReacoes, PREMIO } from './emojis.js?v=39';
+import { criarBackendFirebase, criarBackendLocal } from './sync.js?v=39';
+import { criarVoz } from './voz.js?v=39';
 
 const $ = s => document.querySelector(s);
 const LS = {
@@ -67,6 +67,7 @@ const estado = {
   ef: null,     // efeito de bebida: { t: 'acelerado' | 'zen', a: já valeu num pomodoro? }
   re: null,     // minha última reação: { k, t }
   som: LS.get('pomo-som', true) !== false,
+  somChat: LS.get('pomo-som-chat', true) !== false,
   avisos: LS.get('pomo-avisos', false) === true
 };
 const agora = () => (estado.backend ? estado.backend.agora() : Date.now());
@@ -1310,8 +1311,8 @@ function tique() {
     }
     document.querySelectorAll('.passo button').forEach(b => { b.disabled = travado; });
     const total = Math.round(etapas(s.cfg).total / 60000);
-    $('#resumo').textContent = s.timer.status === 'idle' ? `Sessão de ${duracaoTexto(total)} · ajustar` : 'Zere para mudar os tempos';
-    $('#resumo').disabled = s.timer.status !== 'idle';
+    $('#resumo').textContent = s.timer.status === 'idle' ? `Sessão de ${duracaoTexto(total)}` : 'Zere para mudar os tempos';
+    $('#btn-ajustar').disabled = !estado.usuario;
     const emAndamento = c.fase === 'foco' || c.fase === 'pausa';
     document.title = emAndamento ? `${cent}${texto.slice(0, 2)}:${texto.slice(2)} · ${c.fase === 'foco' ? 'Foco' : c.longa ? 'Pausa longa' : 'Pausa'} — Pomotopia`
       : c.fase === 'fim' ? 'Concluído — Pomotopia' : 'Pomotopia';
@@ -1348,8 +1349,9 @@ function volumesMusica() {
   }
   return volumes;
 }
-function tocar(tipo) {
-  if (!estado.som || !audio || !SONS[tipo]) return;
+// O som do chat tem botão próprio, então não depende do botão Som (independente = true).
+function tocar(tipo, independente) {
+  if ((!estado.som && !independente) || !audio || !SONS[tipo]) return;
   const [notas, passo, dur, vol, onda] = SONS[tipo];
   notas.forEach((f, i) => {
     const o = audio.createOscillator(), g = audio.createGain();
@@ -1416,16 +1418,26 @@ $('#chip-longa').onclick = () => { if ($('#chip-longa').dataset.estado === 'agor
 // Os ajustes de tempo recolhem para sobrar mais cena (e somem enquanto o timer roda).
 const painelTimer = $('#painel-timer');
 painelTimer.dataset.config = innerWidth <= 1140 || innerHeight <= 700 ? 'fechado' : 'aberto';
-$('#resumo').onclick = () => {
+$('#btn-ajustar').setAttribute('aria-expanded', String(painelTimer.dataset.config === 'aberto'));
+$('#btn-ajustar').onclick = $('#btn-recolher').onclick = () => {
   const abrir = painelTimer.dataset.config !== 'aberto';
   painelTimer.dataset.config = abrir ? 'aberto' : 'fechado';
-  $('#resumo').setAttribute('aria-expanded', String(abrir));
+  $('#btn-ajustar').setAttribute('aria-expanded', String(abrir));
 };
 
 function renderLigas() {
   $('#btn-som').setAttribute('aria-pressed', String(estado.som));
   $('#btn-avisos').setAttribute('aria-pressed', String(estado.avisos));
+  $('#btn-som-chat').setAttribute('aria-checked', String(estado.somChat));
+  $('#btn-som-chat .chave-estado').textContent = estado.somChat ? 'Ligado' : 'Desligado';
 }
+// O som de mensagem nova tem liga-desliga próprio; ligado por padrão.
+$('#btn-som-chat').onclick = () => {
+  estado.somChat = !estado.somChat;
+  LS.set('pomo-som-chat', estado.somChat);
+  renderLigas();
+  if (estado.somChat) tocar('msg', true);
+};
 $('#btn-som').onclick = () => {
   estado.som = !estado.som;
   LS.set('pomo-som', estado.som);
@@ -2023,7 +2035,8 @@ function abrirMenuPet() {
   botoesDoca.pet.setAttribute('aria-expanded', 'true');
 }
 
-// ── Lanche: fica na mesa até clicarem nele. Aí o personagem come (ou bebe) e o efeito da bebida passa a valer.
+// ── Lanche: fica na mesa o tempo todo, como a planta. Ao clicar nele o personagem dá uma mordida (ou gole) e o
+// efeito da bebida passa a valer; ele só sai da mesa quando a pessoa escolhe outro na geladeira.
 function comerSnack() {
   if (!permitido()) return;
   const id = estado.conta.eq.snack;
@@ -2038,7 +2051,6 @@ function aoComer(id) {
     estado.ef = { t: it.efeito, a: false };
     toast(`${it.nome}: ${EFEITOS[it.efeito].toLowerCase()} no próximo pomodoro.`);
   }
-  mutarConta(c => { if (c.eq.snack === id) c.eq.snack = ''; });
   fimDaAtividade();
 }
 
@@ -2901,7 +2913,7 @@ function novaMensagem(m) {
     if (o && o.uid === m.u && bonecos[i]) mostrarBalao(i, m.x);
   }
   if (m.u === uid()) return;
-  tocar('msg');
+  if (estado.somChat) tocar('msg', true);
   if (painelChat.dataset.aberto !== 'true') { chatNovas++; renderSelo(); }
 }
 // Cada mensagem expira 30 minutos depois de enviada.

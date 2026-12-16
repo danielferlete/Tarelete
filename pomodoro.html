@@ -121,8 +121,31 @@ a.pill:hover{background:#fff}
 .liga{border:0;background:transparent;font-size:12px;font-weight:800;color:var(--suave);padding:3px 6px;border-radius:8px}
 .liga:hover{background:rgba(0,0,0,.06)}
 .liga[aria-pressed=true]{color:var(--tinta)}
-.liga.resumo::before{display:none}
-.liga.resumo:disabled{opacity:1;cursor:default;background:transparent}
+.rodape-timer .resumo{font-weight:800;padding:3px 6px}
+.rodape-timer .ligas{display:flex;flex-wrap:wrap;justify-content:center}
+/* Antes de começar: só Iniciar e Ajustar. Pular e Zerar aparecem quando a sessão está rodando ou pausada. */
+#painel-timer[data-status=idle] #btn-pular,#painel-timer[data-status=idle] #btn-reiniciar,#painel-timer:not([data-status=idle]) #btn-ajustar{display:none}
+#painel-timer[data-status=idle] .acoes .principal{grid-column:auto}
+#btn-ajustar[aria-expanded=true]{background:#fff;border-color:var(--tinta)}
+#btn-recolher{grid-column:1/-1;border:0;background:transparent;border-radius:9px;padding:2px 0;margin-top:2px;font-size:12px;line-height:1.4;color:var(--suave)}
+#btn-recolher:hover{background:rgba(0,0,0,.06);color:var(--tinta)}
+#btn-som-chat{display:flex;align-items:center;gap:5px;margin:6px 0 0 auto;padding:3px 6px;border:0;border-radius:8px;background:transparent;font-size:12px;font-weight:800;color:var(--suave)}
+#btn-som-chat:hover{background:rgba(0,0,0,.06)}
+#btn-som-chat[aria-checked=true]{color:var(--tinta)}
+#btn-som-chat .chave{order:-1}
+#btn-som-chat .chave-estado{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.chave{position:relative;flex:none;width:22px;height:12px;border-radius:6px;background:#c9beb4;transition:background .18s}
+.chave::after{content:"";position:absolute;top:1.5px;left:1.5px;width:9px;height:9px;border-radius:50%;background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.3);transition:transform .18s}
+[aria-checked=true]>.chave{background:var(--folha)}
+[aria-checked=true]>.chave::after{transform:translateX(10px)}
+@media (prefers-reduced-motion:reduce){.chave,.chave::after{transition:none}}
+/* Som e Avisos do pomodoro: a mesma chave, em tamanho pequeno. */
+.rodape-timer .liga{position:relative;padding-left:6px}
+.rodape-timer .liga::before{width:22px;height:12px;border-radius:6px;margin-right:5px;vertical-align:-2px;background:#c9beb4;transition:background .18s}
+.rodape-timer .liga::after{content:"";position:absolute;left:7.5px;top:50%;width:9px;height:9px;margin-top:-4.5px;border-radius:50%;background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.3);transition:transform .18s}
+.rodape-timer .liga[aria-pressed=true]::before{background:var(--folha)}
+.rodape-timer .liga[aria-pressed=true]::after{transform:translateX(10px)}
+@media (prefers-reduced-motion:reduce){.rodape-timer .liga::before,.rodape-timer .liga::after{transition:none}}
 #painel-timer[data-config=fechado] .config,#painel-timer:not([data-status=idle]) .config{display:none}
 .liga::before{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:6px;background:#c9beb4}
 .liga[aria-pressed=true]::before{background:var(--folha)}
@@ -268,8 +291,12 @@ button.pill:hover{background:#fff}
 #painel-conta{position:fixed;top:60px;right:12px;width:272px;padding:16px;border-radius:20px;z-index:30}
 #painel-pessoas{position:fixed;top:60px;right:12px;width:min(300px,calc(100vw - 24px));padding:16px;border-radius:20px;z-index:30}
 #painel-pessoas h3,#painel-livro h3{margin:0 0 10px;font-size:15px;font-weight:900}
-#btn-livro{padding:7px 10px;display:flex;align-items:center}
-#painel-livro{position:fixed;top:60px;right:12px;width:min(300px,calc(100vw - 24px));padding:16px;border-radius:20px;z-index:30}
+#btn-livro{padding:7px 14px 7px 11px;display:flex;align-items:center;gap:7px;min-height:40px}
+#btn-livro b{font-size:13.5px;font-weight:900}
+/* Em tela média a barra da sala encurta os textos para caber o nome Estatísticas. */
+@media (max-width:900px){.topo .pill small,.topo .so-largo{display:none}.topo .so-estreito{display:inline}.topo svg.so-estreito{vertical-align:-2px}}
+@media (max-width:640px){#btn-livro{padding:7px 10px}#btn-livro b{display:none}}
+#painel-livro{position:fixed;top:60px;left:12px;width:min(300px,calc(100vw - 24px));padding:16px;border-radius:20px;z-index:30}
 .livro-nums{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:14px}
 .livro-nums div{background:rgba(255,255,255,.7);border:1px solid var(--borda);border-radius:14px;padding:9px 11px}
 .livro-nums small{display:block;font-size:10.5px;font-weight:900;letter-spacing:.06em;text-transform:uppercase;color:var(--suave)}
@@ -687,6 +714,9 @@ button.pill:hover{background:#fff}
 
 <header class="topo">
   <div class="marca-topo pill vidro" aria-label="Pomotopia"><canvas id="marca-tomate" width="100" height="80" aria-hidden="true"></canvas><b>Pomotopia</b></div>
+  <button class="pill vidro" id="btn-livro" type="button" aria-haspopup="true" aria-expanded="false" title="Estatísticas: seu tempo de foco" aria-label="Estatísticas de foco" hidden>
+    <svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true"><path d="M12 6.5C10 5 7 4.6 4 5v13c3-.4 6 0 8 1.5 2-1.5 5-1.9 8-1.5V5c-3-.4-6 0-8 1.5z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M12 6.5v13" stroke="currentColor" stroke-width="1.8"/></svg><b>Estatísticas</b>
+  </button>
   <div class="espaco"></div>
   <div class="pill vidro">
     <small>Sala</small><span id="sala-nome">tarelete</span>
@@ -694,9 +724,6 @@ button.pill:hover{background:#fff}
     <button class="mini" id="btn-pessoas" type="button" aria-haspopup="true" aria-expanded="false" title="Quem está na sala: ver e remover pessoas" aria-label="Pessoas na sala"><span class="so-largo">Pessoas </span><svg class="so-estreito" viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><circle cx="12" cy="8" r="4" fill="currentColor"/><path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7z" fill="currentColor"/></svg> <b id="pessoas-n">0</b></button>
     <button class="mini" id="btn-nova-sala" type="button">Nova<span class="so-largo">&nbsp;sala</span></button>
   </div>
-  <button class="pill vidro" id="btn-livro" type="button" aria-haspopup="true" aria-expanded="false" title="Estatísticas: seu tempo de foco" aria-label="Estatísticas de foco" hidden>
-    <svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true"><path d="M12 6.5C10 5 7 4.6 4 5v13c3-.4 6 0 8 1.5 2-1.5 5-1.9 8-1.5V5c-3-.4-6 0-8 1.5z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M12 6.5v13" stroke="currentColor" stroke-width="1.8"/></svg>
-  </button>
   <button class="pill vidro" id="btn-conta" type="button" aria-haspopup="true" aria-expanded="false" title="Sua conta, moedas e estatísticas" hidden>
     <i class="moeda" aria-hidden="true"></i><b id="moedas">0</b><span id="usuario-nome"></span>
   </button>
@@ -768,6 +795,7 @@ button.pill:hover{background:#fff}
   <button class="chip-longa" id="chip-longa" type="button" hidden></button>
   <div class="acoes">
     <button class="botao principal" id="btn-principal" type="button">Iniciar</button>
+    <button class="botao" id="btn-ajustar" type="button" aria-controls="config" title="Mudar a quantidade de pomodoros e os tempos">Ajustar</button>
     <button class="botao" id="btn-pular" type="button" title="Pular para a próxima etapa">Pular</button>
     <button class="botao" id="btn-reiniciar" type="button" title="Zerar a sessão">Zerar</button>
   </div>
@@ -795,11 +823,12 @@ button.pill:hover{background:#fff}
         <div class="linha"><button type="button" data-d="-1" aria-label="Pausa longa depois de menos pomodoros">−</button><input id="cfg-cada" type="number" inputmode="numeric" min="1" max="12" value="4"/><button type="button" data-d="1" aria-label="Pausa longa depois de mais pomodoros">+</button></div>
       </div>
     </div>
+    <button id="btn-recolher" type="button" aria-controls="config" aria-label="Recolher os ajustes" title="Recolher os ajustes">▲</button>
   </div>
   <div class="rodape-timer">
-    <button class="liga resumo" id="resumo" type="button" aria-controls="config"></button>
-    <span>
-      <button class="liga" id="btn-som" type="button" aria-pressed="true">Som</button>
+    <span class="resumo" id="resumo"></span>
+    <span class="ligas">
+      <button class="liga" id="btn-som" type="button" aria-pressed="true" title="Sons do pomodoro: começo e fim do foco e das pausas">Som</button>
       <button class="liga" id="btn-avisos" type="button" aria-pressed="false">Avisos</button>
     </span>
   </div>
@@ -838,6 +867,7 @@ button.pill:hover{background:#fff}
         <input id="chat-texto" type="text" maxlength="140" placeholder="Mensagem…" autocomplete="off" aria-label="Mensagem"/>
         <button class="mini" type="submit">Enviar</button>
       </form>
+      <button id="btn-som-chat" type="button" role="switch" aria-checked="true" title="Liga ou desliga o som de quando alguém manda mensagem"><span>Som das mensagens</span><i class="chave" aria-hidden="true"></i><b class="chave-estado">Ligado</b></button>
     </div>
   </aside>
 </div>
@@ -1077,6 +1107,6 @@ button.pill:hover{background:#fff}
   </div>
 </div>
 
-<script type="module" src="pomodoro/app.js?v=34"></script>
+<script type="module" src="pomodoro/app.js?v=39"></script>
 </body>
 </html>
