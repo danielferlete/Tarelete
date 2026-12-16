@@ -6,21 +6,21 @@ import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import {
   criarPersonagem, normalizarChar, charAleatorio, PRESETS,
   PELES, CORES_CABELO, CORES_ROUPA, CORES_CALCA, CORES_OLHOS, CABELOS, OLHOS, BARBAS, MAQUIAGENS, MARCAS
-} from './personagem.js?v=47';
-import { criarMesa, CENARIOS, CORES_ASSENTO } from './cenarios.js?v=47';
-import { criarBoneco } from './boneco.js?v=47';
-import { criarEmotes, criarPet, criarItem, miniatura, fotoChar, fotoDe, fotoGueixa, fotoNaFila, descartarObjeto } from './itens3d.js?v=47';
+} from './personagem.js?v=48';
+import { criarMesa, CENARIOS, CORES_ASSENTO } from './cenarios.js?v=48';
+import { criarBoneco } from './boneco.js?v=48';
+import { criarEmotes, criarPet, criarItem, miniatura, fotoChar, fotoDe, fotoGueixa, fotoNaFila, descartarObjeto } from './itens3d.js?v=48';
 import {
   ITENS, ITEM, LIVROS, LIVRO, MS_POR_MOEDA, MS_LIVRO, CATEGORIAS_SNACK, EFEITOS,
   EQ_PADRAO, TOTAL_RECOMPENSAS, doSlot, normalizarEq, petsDe, possui, precoDe, raridade
-} from './catalogo.js?v=47';
-import { ATRACOES, atracaoDaVez, criarAtracao } from './atracoes.js?v=47';
-import { criarMusica } from './musica.js?v=47';
-import { criarTelao, lerLink } from './telao.js?v=47';
-import { criarLousa } from './lousa.js?v=47';
-import { HUMORES, HUMOR, REACOES, REACAO, criarEmoji, criarReacao, criarHumores, criarReacoes, PREMIO } from './emojis.js?v=47';
-import { criarBackendFirebase, criarBackendLocal } from './sync.js?v=47';
-import { criarVoz } from './voz.js?v=47';
+} from './catalogo.js?v=48';
+import { ATRACOES, atracaoDaVez, criarAtracao } from './atracoes.js?v=48';
+import { criarMusica } from './musica.js?v=48';
+import { criarTelao, lerLink } from './telao.js?v=48';
+import { criarLousa } from './lousa.js?v=48';
+import { HUMORES, HUMOR, REACOES, REACAO, criarEmoji, criarReacao, criarHumores, criarReacoes, PREMIO } from './emojis.js?v=48';
+import { criarBackendFirebase, criarBackendLocal } from './sync.js?v=48';
+import { criarVoz } from './voz.js?v=48';
 
 const $ = s => document.querySelector(s);
 const LS = {
@@ -205,10 +205,12 @@ function descarregar() {
   });
 }
 
-// ── Promoções do dia: oito itens da loja, dois em cada desconto (20, 30, 40 e 50%).
+// ── Promoções do dia: oito coisas do guarda-roupa, da geladeira e da estante, duas em cada desconto (20, 30, 40 e 50%).
 // O sorteio segue o calendário (igual para todo mundo) e só repete um item depois de passar por todos.
 const PROMO_DESCONTOS = [20, 20, 30, 30, 40, 40, 50, 50], PROMO_N = PROMO_DESCONTOS.length;
-const COMPRAVEIS = ITENS.filter(i => !i.gratis).map(i => i.id);
+const COMPRAVEIS = ITENS.filter(i => !i.gratis).map(i => i.id).concat(LIVROS.filter(l => !l.gratis).map(l => l.id));
+// Desconto de hoje (em %) para um item ou livro, ou 0.
+const descontoHoje = id => promosDeHoje()[id] || 0;
 let promoDia = '', promoMapa = {};
 function promosDeHoje() {
   const hoje = hojeTexto();
@@ -232,23 +234,23 @@ function renderPromos() {
   grade.textContent = '';
   if (!c) return;
   for (const [id, desc] of Object.entries(promosDeHoje()).sort((a, b) => a[1] - b[1])) {
-    const it = ITEM[id], meu = possui(c.inv, id), preco = precoHoje(id);
+    const it = ITEM[id] || LIVRO[id], nome = it.nome || it.titulo, meu = possui(c.inv, id), preco = precoHoje(id);
     const b = el('button', 'item promo-item');
     b.type = 'button';
     b.dataset.estado = meu ? 'tenho' : 'bloqueado';
-    const img = new Image();
-    img.alt = '';
-    porFoto(img, so => miniatura(id, c.char, so));
+    let img;
+    if (LIVRO[id]) { img = el('span', 'capa'); img.style.setProperty('--cor', it.cor); }
+    else { img = new Image(); img.alt = ''; porFoto(img, so => miniatura(id, c.char, so)); }
     const linha = el('small');
     if (meu) linha.textContent = 'Já é seu';
     else linha.append(el('s', '', String(precoDe(id))), el('i', 'moeda'), String(preco));
-    b.append(el('span', 'promo-selo', `-${desc}%`), img, el('b', '', it.nome), linha);
+    b.append(el('span', 'promo-selo', `-${desc}%`), img, el('b', '', nome), linha);
     b.disabled = meu;
-    b.setAttribute('aria-label', `${it.nome}, ${desc}% de desconto` + (meu ? ', já é seu' : `, por ${preco} moedas`));
+    b.setAttribute('aria-label', `${nome}, ${desc}% de desconto` + (meu ? ', já é seu' : `, por ${preco} moedas`));
     b.onclick = async () => {
-      if (moedas() < preco) { toast(`Faltam ${preco - moedas()} moedas para ${it.nome}.`); return; }
+      if (moedas() < preco) { toast(`Faltam ${preco - moedas()} moedas para ${nome}.`); return; }
       if (b.dataset.certeza !== '1') { b.dataset.certeza = '1'; linha.textContent = 'Toque de novo para comprar'; return; }
-      if (await comprar(id, it.nome)) renderPromos();
+      if (await comprar(id, nome)) renderPromos();
     };
     grade.appendChild(b);
   }
@@ -2285,8 +2287,9 @@ function cartaoItem(it, equipado, atual, base) {
   porFoto(img, so => miniatura(it.id, base, so));
   b.append(img, el('b', '', it.nome));
   if (!meuItem) {
-    const p = el('small');
+    const p = el('small'), desc = descontoHoje(it.id);
     p.dataset.r = String(RARIDADES.indexOf(raridade(precoCheio)));
+    if (desc) { p.appendChild(el('s', '', String(precoCheio))); b.appendChild(el('span', 'promo-selo', `-${desc}%`)); }
     p.append(el('i', 'moeda'), String(preco));
     b.appendChild(p);
   }
@@ -2312,6 +2315,7 @@ function mostrarDetalhe(caixa, it, opc) {
   const txt = el('div');
   txt.append(el('b', '', it.nome || it.titulo), el('p', '', it.desc || (it.autor ? 'de ' + it.autor : '')));
   if (it.efeito) txt.appendChild(el('span', 'efeito', 'Efeito no próximo pomodoro: ' + EFEITOS[it.efeito].toLowerCase()));
+  if (!meuItem && descontoHoje(it.id)) txt.appendChild(el('span', 'promo-linha', `Promoção de hoje: ${descontoHoje(it.id)}% de desconto (de ${precoCheio} por ${preco})`));
   if (!meuItem && preco) { const r = el('span', 'rar', raridade(precoCheio)); r.dataset.r = String(RARIDADES.indexOf(raridade(precoCheio))); txt.appendChild(r); }
   caixa.appendChild(txt);
   if (meuItem) {
@@ -2702,7 +2706,11 @@ function renderLeitor() {
     if (meuLivro) txt.appendChild(barra);
     const fim = el('span', 'pct');
     if (meuLivro) fim.textContent = pct >= 100 ? 'Lido' : lendo === l.id ? `Lendo · ${pct}%` : pct + '%';
-    else fim.append(el('i', 'moeda'), String(precoHoje(l.id)));
+    else {
+      const desc = descontoHoje(l.id);
+      if (desc) fim.append(el('em', 'promo-tag', `-${desc}%`), el('s', '', String(precoDe(l.id))));
+      fim.append(el('i', 'moeda'), String(precoHoje(l.id)));
+    }
     b.append(capa, txt, fim);
     b.onclick = () => { if (meuLivro) lerLivro(lendo === l.id ? '' : l.id); else { livroVisto = l.id; renderLeitor(); } };
     lista.appendChild(b);

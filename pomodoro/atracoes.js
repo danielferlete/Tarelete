@@ -2,8 +2,8 @@
 // Mágico e palhaço são para assistir; com as professoras de ginástica, yoga e meditação a
 // gente faz junto; com o pintor a gente pinta o mural; e o chef serve cachorro-quente.
 import * as THREE from 'three';
-import { criarPersonagem } from './personagem.js?v=47';
-import { criarItem, criarPet, descartarObjeto } from './itens3d.js?v=47';
+import { criarPersonagem } from './personagem.js?v=48';
+import { criarItem, criarPet, descartarObjeto } from './itens3d.js?v=48';
 
 const TAU = Math.PI * 2;
 const M = (cor, o) => new THREE.MeshStandardMaterial(Object.assign({ color: cor, roughness: 0.8 }, o));
