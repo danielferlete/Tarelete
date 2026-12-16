@@ -295,7 +295,16 @@ button.pill:hover{background:#fff}
 #usuario-nome{color:var(--suave);max-width:120px;overflow:hidden;text-overflow:ellipsis}
 #painel-conta{position:fixed;top:60px;right:12px;width:272px;padding:16px;border-radius:20px;z-index:30}
 #painel-pessoas{position:fixed;top:60px;right:12px;width:min(300px,calc(100vw - 24px));padding:16px;border-radius:20px;z-index:30}
-#painel-pessoas h3,#painel-livro h3{margin:0 0 10px;font-size:15px;font-weight:900}
+#painel-salas{position:fixed;top:60px;right:12px;width:min(300px,calc(100vw - 24px));padding:16px;border-radius:20px;z-index:30}
+#painel-salas label{display:block;margin:10px 0 4px;font-size:12px;font-weight:800;color:var(--suave)}
+.sala-linha{display:flex;gap:6px}
+.sala-linha input{flex:1;min-width:0;padding:9px 11px;border-radius:13px;border:1px solid var(--borda);background:#fff;font:inherit;font-weight:700;font-size:16px}
+.sala-linha .botao{flex:none}
+#sala-erro{display:block;margin-top:5px;color:var(--tomate);font-weight:800;font-size:12px}
+#sala-erro[hidden]{display:none}
+#painel-salas .vazio{margin:8px 0 0;font-size:12px}
+#painel-salas #btn-nova-sala{width:100%;margin-top:10px}
+#painel-pessoas h3,#painel-salas h3,#painel-livro h3{margin:0 0 10px;font-size:15px;font-weight:900}
 #btn-livro{padding:7px 14px 7px 11px;display:flex;align-items:center;gap:7px;min-height:40px}
 #btn-livro b{font-size:13.5px;font-weight:900}
 /* Em tela média a barra da sala encurta os textos para caber o nome Estatísticas. */
@@ -656,7 +665,7 @@ button.pill:hover{background:#fff}
   .marca-topo b{display:inline;font-size:14px}
   .topo{top:32px}
   #painel-timer{top:80px}
-  #painel-conta,#painel-pessoas,#painel-livro{top:80px}
+  #painel-conta,#painel-pessoas,#painel-salas,#painel-livro{top:80px}
   #cenarios{bottom:170px}
   .acoes .botao{padding:8px 8px;font-size:12.5px}
   .config{grid-template-columns:repeat(2,1fr)}
@@ -751,13 +760,27 @@ button.pill:hover{background:#fff}
     <small>Sala</small><span id="sala-nome">tarelete</span>
     <button class="mini" id="btn-convidar" type="button"><span class="so-largo">Copiar convite</span><span class="so-estreito">Convidar</span></button>
     <button class="mini" id="btn-pessoas" type="button" aria-haspopup="true" aria-expanded="false" title="Quem está na sala: ver e remover pessoas" aria-label="Pessoas na sala"><span class="so-largo">Pessoas </span><svg class="so-estreito" viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><circle cx="12" cy="8" r="4" fill="currentColor"/><path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7z" fill="currentColor"/></svg> <b id="pessoas-n">0</b></button>
-    <button class="mini" id="btn-nova-sala" type="button">Nova<span class="so-largo">&nbsp;sala</span></button>
+    <button class="mini" id="btn-salas" type="button" aria-haspopup="true" aria-expanded="false" title="Entrar em outra sala pelo código ou criar uma nova">Trocar<span class="so-largo">&nbsp;de sala</span></button>
   </div>
   <button class="pill vidro" id="btn-conta" type="button" aria-haspopup="true" aria-expanded="false" title="Sua conta, moedas e estatísticas" hidden>
     <i class="moeda" aria-hidden="true"></i><b id="moedas">0</b><span id="usuario-nome"></span>
   </button>
 </header>
 
+<div class="vidro" id="painel-salas" role="dialog" aria-label="Trocar de sala" hidden>
+  <h3>Trocar de sala</h3>
+  <p class="vazio">Você está na sala <b id="salas-atual"></b>.</p>
+  <form id="form-sala" autocomplete="off">
+    <label for="sala-codigo">Código da sala</label>
+    <div class="sala-linha">
+      <input id="sala-codigo" type="text" inputmode="text" autocapitalize="none" autocorrect="off" spellcheck="false" maxlength="120" placeholder="ex.: tarelete">
+      <button class="botao principal" type="submit">Entrar</button>
+    </div>
+    <small id="sala-erro" role="alert" hidden></small>
+  </form>
+  <p class="vazio">O código é o fim do link de convite, depois de <b>sala=</b>. Também dá para colar o link inteiro.</p>
+  <button class="botao" id="btn-nova-sala" type="button">Criar uma sala nova</button>
+</div>
 <div class="vidro" id="painel-pessoas" role="dialog" aria-label="Pessoas da sala" hidden>
   <h3>Pessoas na mesa</h3>
   <ul id="pessoas-lista"></ul>
@@ -1157,6 +1180,6 @@ button.pill:hover{background:#fff}
   </div>
 </div>
 
-<script type="module" src="pomodoro/app.js?v=44"></script>
+<script type="module" src="pomodoro/app.js?v=46"></script>
 </body>
 </html>

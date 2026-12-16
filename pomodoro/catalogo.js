@@ -62,6 +62,7 @@ export const ITENS = [
   { id: 'top_tiedye', slot: 'top', nome: 'Tie-dye', preco: 220, desc: 'Paz, amor e produtividade.' },
   { id: 'top_havaiana', slot: 'top', nome: 'Camisa florida', preco: 240, desc: 'Férias em forma de camisa.' },
   { id: 'top_time', slot: 'top', nome: 'Camisa de time', preco: 250, desc: 'Camisa 10 do Foco Futebol Clube.' },
+  { id: 'top_galo', slot: 'top', nome: 'Galo Doido', preco: 250, desc: 'Preta e branca, com o galo de olho arregalado no peito.' },
   { id: 'top_caveira', slot: 'top', nome: 'Camiseta de caveira', preco: 260, desc: 'Da turnê "Prazo Final".' },
   { id: 'top_paleto', slot: 'top', nome: 'Paletó com gravata', preco: 320, desc: 'Reunião importante da cintura para cima.' },
   { id: 'top_couro', slot: 'top', nome: 'Jaqueta de couro', preco: 350, desc: 'Rebelde, mas entrega no prazo.' },

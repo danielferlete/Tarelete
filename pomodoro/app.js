@@ -6,21 +6,21 @@ import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import {
   criarPersonagem, normalizarChar, charAleatorio, PRESETS,
   PELES, CORES_CABELO, CORES_ROUPA, CORES_CALCA, CORES_OLHOS, CABELOS, OLHOS, BARBAS, MAQUIAGENS, MARCAS
-} from './personagem.js?v=44';
-import { criarMesa, CENARIOS, CORES_ASSENTO } from './cenarios.js?v=44';
-import { criarBoneco } from './boneco.js?v=44';
-import { criarEmotes, criarPet, criarItem, miniatura, fotoChar, fotoDe, fotoGueixa, fotoNaFila, descartarObjeto } from './itens3d.js?v=44';
+} from './personagem.js?v=46';
+import { criarMesa, CENARIOS, CORES_ASSENTO } from './cenarios.js?v=46';
+import { criarBoneco } from './boneco.js?v=46';
+import { criarEmotes, criarPet, criarItem, miniatura, fotoChar, fotoDe, fotoGueixa, fotoNaFila, descartarObjeto } from './itens3d.js?v=46';
 import {
   ITENS, ITEM, LIVROS, LIVRO, MS_POR_MOEDA, MS_LIVRO, CATEGORIAS_SNACK, EFEITOS,
   EQ_PADRAO, TOTAL_RECOMPENSAS, doSlot, normalizarEq, petsDe, possui, precoDe, raridade
-} from './catalogo.js?v=44';
-import { ATRACOES, atracaoDaVez, criarAtracao } from './atracoes.js?v=44';
-import { criarMusica } from './musica.js?v=44';
-import { criarTelao, lerLink } from './telao.js?v=44';
-import { criarLousa } from './lousa.js?v=44';
-import { HUMORES, HUMOR, REACOES, REACAO, criarEmoji, criarReacao, criarHumores, criarReacoes, PREMIO } from './emojis.js?v=44';
-import { criarBackendFirebase, criarBackendLocal } from './sync.js?v=44';
-import { criarVoz } from './voz.js?v=44';
+} from './catalogo.js?v=46';
+import { ATRACOES, atracaoDaVez, criarAtracao } from './atracoes.js?v=46';
+import { criarMusica } from './musica.js?v=46';
+import { criarTelao, lerLink } from './telao.js?v=46';
+import { criarLousa } from './lousa.js?v=46';
+import { HUMORES, HUMOR, REACOES, REACAO, criarEmoji, criarReacao, criarHumores, criarReacoes, PREMIO } from './emojis.js?v=46';
+import { criarBackendFirebase, criarBackendLocal } from './sync.js?v=46';
+import { criarVoz } from './voz.js?v=46';
 
 const $ = s => document.querySelector(s);
 const LS = {
@@ -3293,10 +3293,38 @@ $('#btn-convidar').onclick = async () => {
     prompt('Copie o link da sala:', link);
   }
 };
+// Trocar de sala: digitando o código (ou colando o link de convite) ou criando uma nova.
+const painelSalas = $('#painel-salas'), btnSalas = $('#btn-salas');
+function abrirSalas(abre) {
+  painelSalas.hidden = !abre;
+  btnSalas.setAttribute('aria-expanded', String(abre));
+  if (!abre) return;
+  $('#salas-atual').textContent = estado.salaId;
+  $('#sala-codigo').value = '';
+  $('#sala-erro').hidden = true;
+  $('#sala-codigo').focus();
+}
+btnSalas.onclick = () => abrirSalas(painelSalas.hidden);
+document.addEventListener('pointerdown', e => { if (!painelSalas.hidden && !e.target.closest('#painel-salas,#btn-salas')) abrirSalas(false); });
+$('#form-sala').onsubmit = e => {
+  e.preventDefault();
+  const txt = $('#sala-codigo').value.trim(), noLink = /sala=([a-z0-9-]+)/i.exec(txt);
+  const id = (noLink ? noLink[1] : txt).toLowerCase(), erro = $('#sala-erro');
+  if (!/^[a-z0-9-]{1,24}$/.test(id)) {
+    erro.textContent = txt ? 'Código inválido: use só letras, números e hífen (até 24).' : 'Escreva o código da sala.';
+    erro.hidden = false;
+    return;
+  }
+  abrirSalas(false);
+  if (id === estado.salaId) { toast('Você já está nessa sala.'); return; }
+  location.hash = 'sala=' + id;
+  toast('Entrando na sala ' + id + '…');
+};
 $('#btn-nova-sala').onclick = () => {
   const letras = 'abcdefghjkmnpqrstuvwxyz23456789';
   let id = '';
   for (let i = 0; i < 5; i++) id += letras[Math.floor(Math.random() * letras.length)];
+  abrirSalas(false);
   location.hash = 'sala=' + id;
 };
 addEventListener('hashchange', () => {

@@ -193,6 +193,42 @@ const P = {
     g.strokeText('10', CX, PEITO + 12); g.fillText('10', CX, PEITO + 12);
     g.fillStyle = c.sombra; g.fillRect(0, BARRA - 6, W, 70);
   },
+  // Galo Doido: listras pretas e brancas e, no peito, um galo de crista vermelha e olhos arregalados.
+  galo(g, c, W, H) {
+    g.fillStyle = '#f7f7f4';
+    for (let i = 0; i < 8; i++) g.fillRect(i * 64 + 16, 0, 32, H);
+    decote(g, '#f7f7f4', 30, 30); decote(g, c.pele, 22, 20);
+    const y = PEITO + 8;
+    g.fillStyle = '#f7f7f4'; circ(g, CX, y, 47);
+    g.fillStyle = '#17171b'; circ(g, CX, y, 42);
+    // Crista
+    g.fillStyle = '#e23b2e';
+    circ(g, CX - 12, y - 30, 9); circ(g, CX + 1, y - 35, 10.5); circ(g, CX + 14, y - 29, 8.5);
+    // Penas do pescoço, eriçadas
+    g.fillStyle = '#f7f7f4';
+    g.beginPath();
+    g.moveTo(CX - 26, y - 4);
+    for (const [dx, dy] of [[-33, 14], [-22, 12], [-27, 28], [-14, 22], [-15, 36], [-2, 28], [4, 37], [10, 26], [18, 30], [16, 8]]) g.lineTo(CX + dx, y + dy);
+    g.closePath(); g.fill();
+    // Cabeça
+    elipse(g, CX - 3, y - 6, 23, 22);
+    // Barbela
+    g.fillStyle = '#e23b2e';
+    elipse(g, CX + 13, y + 17, 6, 10);
+    // Bico aberto
+    g.fillStyle = '#f2a03d';
+    g.beginPath(); g.moveTo(CX + 14, y - 8); g.lineTo(CX + 38, y - 3); g.lineTo(CX + 15, y + 2); g.closePath(); g.fill();
+    g.fillStyle = '#d9822b';
+    g.beginPath(); g.moveTo(CX + 14, y + 3); g.lineTo(CX + 33, y + 9); g.lineTo(CX + 13, y + 11); g.closePath(); g.fill();
+    // Olhos arregalados, cada um olhando para um lado
+    g.fillStyle = '#17171b'; circ(g, CX - 11, y - 10, 10.5); circ(g, CX + 7, y - 13, 9);
+    g.fillStyle = '#ffffff'; circ(g, CX - 11, y - 10, 8.5); circ(g, CX + 7, y - 13, 7);
+    g.fillStyle = '#17171b'; circ(g, CX - 14, y - 7, 3.2); circ(g, CX + 9.5, y - 15.5, 2.6);
+    // Sobrancelhas bravas
+    g.strokeStyle = '#17171b'; g.lineWidth = 3.5; g.lineCap = 'round';
+    g.beginPath(); g.moveTo(CX - 22, y - 24); g.lineTo(CX - 5, y - 19); g.moveTo(CX + 1, y - 21); g.lineTo(CX + 14, y - 25); g.stroke();
+    g.fillStyle = '#0c0c0f'; g.fillRect(0, BARRA - 6, W, 70);
+  },
   sueter(g, c, W, H) {
     g.strokeStyle = c.tinta; g.lineWidth = 5; g.lineJoin = 'miter';
     for (const y of [PEITO - 22, PEITO + 26]) {
@@ -397,6 +433,7 @@ const TOPS = {
   top_tiedye: { pintar: P.tiedye },
   top_havaiana: { gola: 'polo', pintar: P.havaiana },
   top_time: { pintar: P.time },
+  top_galo: { base: '#17171b', pintar: P.galo },
   top_caveira: { pintar: P.caveira },
   top_paleto: { manga: 'longa', gola: 'polo', pintar: P.paleto },
   top_couro: { manga: 'longa', gola: 'polo', pintar: P.couro, liso: true }
