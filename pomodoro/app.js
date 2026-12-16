@@ -6,21 +6,21 @@ import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import {
   criarPersonagem, normalizarChar, charAleatorio, PRESETS,
   PELES, CORES_CABELO, CORES_ROUPA, CORES_CALCA, CORES_OLHOS, CABELOS, OLHOS, BARBAS, MAQUIAGENS, MARCAS
-} from './personagem.js?v=46';
-import { criarMesa, CENARIOS, CORES_ASSENTO } from './cenarios.js?v=46';
-import { criarBoneco } from './boneco.js?v=46';
-import { criarEmotes, criarPet, criarItem, miniatura, fotoChar, fotoDe, fotoGueixa, fotoNaFila, descartarObjeto } from './itens3d.js?v=46';
+} from './personagem.js?v=47';
+import { criarMesa, CENARIOS, CORES_ASSENTO } from './cenarios.js?v=47';
+import { criarBoneco } from './boneco.js?v=47';
+import { criarEmotes, criarPet, criarItem, miniatura, fotoChar, fotoDe, fotoGueixa, fotoNaFila, descartarObjeto } from './itens3d.js?v=47';
 import {
   ITENS, ITEM, LIVROS, LIVRO, MS_POR_MOEDA, MS_LIVRO, CATEGORIAS_SNACK, EFEITOS,
   EQ_PADRAO, TOTAL_RECOMPENSAS, doSlot, normalizarEq, petsDe, possui, precoDe, raridade
-} from './catalogo.js?v=46';
-import { ATRACOES, atracaoDaVez, criarAtracao } from './atracoes.js?v=46';
-import { criarMusica } from './musica.js?v=46';
-import { criarTelao, lerLink } from './telao.js?v=46';
-import { criarLousa } from './lousa.js?v=46';
-import { HUMORES, HUMOR, REACOES, REACAO, criarEmoji, criarReacao, criarHumores, criarReacoes, PREMIO } from './emojis.js?v=46';
-import { criarBackendFirebase, criarBackendLocal } from './sync.js?v=46';
-import { criarVoz } from './voz.js?v=46';
+} from './catalogo.js?v=47';
+import { ATRACOES, atracaoDaVez, criarAtracao } from './atracoes.js?v=47';
+import { criarMusica } from './musica.js?v=47';
+import { criarTelao, lerLink } from './telao.js?v=47';
+import { criarLousa } from './lousa.js?v=47';
+import { HUMORES, HUMOR, REACOES, REACAO, criarEmoji, criarReacao, criarHumores, criarReacoes, PREMIO } from './emojis.js?v=47';
+import { criarBackendFirebase, criarBackendLocal } from './sync.js?v=47';
+import { criarVoz } from './voz.js?v=47';
 
 const $ = s => document.querySelector(s);
 const LS = {
@@ -205,22 +205,22 @@ function descarregar() {
   });
 }
 
-// ── Promoções do dia: quatro itens da loja com 20, 30, 40 e 50% de desconto.
+// ── Promoções do dia: oito itens da loja, dois em cada desconto (20, 30, 40 e 50%).
 // O sorteio segue o calendário (igual para todo mundo) e só repete um item depois de passar por todos.
-const PROMO_DESCONTOS = [20, 30, 40, 50];
+const PROMO_DESCONTOS = [20, 20, 30, 30, 40, 40, 50, 50], PROMO_N = PROMO_DESCONTOS.length;
 const COMPRAVEIS = ITENS.filter(i => !i.gratis).map(i => i.id);
 let promoDia = '', promoMapa = {};
 function promosDeHoje() {
   const hoje = hojeTexto();
   if (promoDia === hoje) return promoMapa;
   const d = new Date(), dia = Math.floor(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 86400000);
-  const porRodada = Math.floor(COMPRAVEIS.length / 4), rodada = Math.floor(dia / porRodada), vez = dia % porRodada;
+  const porRodada = Math.floor(COMPRAVEIS.length / PROMO_N), rodada = Math.floor(dia / porRodada), vez = dia % porRodada;
   let s = (rodada * 2654435761 + 12345) >>> 0;
   const sorte = () => { s = (s + 0x6d2b79f5) >>> 0; let x = Math.imul(s ^ (s >>> 15), 1 | s); x = (x + Math.imul(x ^ (x >>> 7), 61 | x)) ^ x; return ((x ^ (x >>> 14)) >>> 0) / 4294967296; };
   const ids = COMPRAVEIS.slice();
   for (let i = ids.length - 1; i > 0; i--) { const j = Math.floor(sorte() * (i + 1)); [ids[i], ids[j]] = [ids[j], ids[i]]; }
   promoDia = hoje;
-  promoMapa = Object.fromEntries(ids.slice(vez * 4, vez * 4 + 4).map((id, i) => [id, PROMO_DESCONTOS[i]]));
+  promoMapa = Object.fromEntries(ids.slice(vez * PROMO_N, vez * PROMO_N + PROMO_N).map((id, i) => [id, PROMO_DESCONTOS[i]]));
   return promoMapa;
 }
 function precoHoje(id) {

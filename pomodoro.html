@@ -359,8 +359,10 @@ button.pill:hover{background:#fff}
 #presente-barra small{font-size:11px;font-weight:800;color:var(--suave)}
 #presente-barra .feito i{background:#3fa66b;border-color:#3fa66b;color:#fff}
 #presente-barra .hoje i{border-color:var(--tomate);color:var(--tomate);box-shadow:0 0 0 4px rgba(232,80,58,.18)}
-.promo{width:min(380px,100%)}
-#promo-grade{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:4px 0 12px}
+.premio.promo{width:min(580px,100%)}
+#promo-grade{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:4px 0 12px}
+.promo-item img{width:60px;height:60px}
+@media (max-width:560px){#promo-grade{grid-template-columns:repeat(2,minmax(0,1fr));max-height:56vh;overflow-y:auto;padding:2px}}
 .promo-item small{display:flex;align-items:center;gap:4px;font-size:12px;font-weight:800}
 .promo-item s{opacity:.55;font-weight:700}
 .promo-item:disabled{opacity:.6}
@@ -1052,7 +1054,7 @@ button.pill:hover{background:#fff}
 <div class="fundo-modal" id="modal-promo" hidden>
   <div class="vidro premio promo" role="dialog" aria-modal="true" aria-labelledby="promo-titulo">
     <h2 id="promo-titulo">Promoções de hoje</h2>
-    <p>Quatro itens com desconto. Amanhã tem outros.</p>
+    <p>Oito itens com desconto. Amanhã tem outros.</p>
     <div id="promo-grade"></div>
     <div class="premio-acoes">
       <button class="botao principal" id="promo-ok" type="button">Fechar</button>
@@ -1180,6 +1182,6 @@ button.pill:hover{background:#fff}
   </div>
 </div>
 
-<script type="module" src="pomodoro/app.js?v=46"></script>
+<script type="module" src="pomodoro/app.js?v=47"></script>
 </body>
 </html>
