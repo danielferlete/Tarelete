@@ -1,8 +1,12 @@
-// Mesa com 4 assentos e os cenários (casa, praia, montanha e lua), cada um com geladeira,
+// Mesa com 4 assentos e os cenários (casa, praia, montanha, lua e Japão), cada um com geladeira,
 // guarda-roupa, quadro de pomodoros, cantinho de descanso e objetos para interagir no intervalo.
 // Tudo é gerado por código: nenhuma imagem ou modelo externo.
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+import { criarPet } from './itens3d.js?v=43';
+
+// Gira um ângulo até outro pelo lado mais curto.
+const giraPara = (a, b, k) => { let d = (b - a) % (Math.PI * 2); if (d > Math.PI) d -= Math.PI * 2; if (d < -Math.PI) d += Math.PI * 2; return a + d * Math.min(1, k); };
 
 const TAU = Math.PI * 2;
 const M = (cor, o) => new THREE.MeshStandardMaterial(Object.assign({ color: cor, roughness: 0.85, metalness: 0 }, o));
@@ -430,6 +434,7 @@ function quadroDePe(estilo, tipo) {
     g.add(gira(malha(new THREE.TorusGeometry(0.3, 0.015, 6, 28), B('#7ef0ff'), 0, 0.07, -0.02, false), Math.PI / 2));
   } else {
     for (const x of [-0.58, 0.58]) g.add(malha(cil(0.05, 0.06, 1.9, 7), m, x, 0.95, -0.05));
+    if (tipo === 'torii') g.add(malha(caixa(1.62, 0.08, 0.14), M('#26211f'), 0, 1.94, -0.05), malha(caixa(1.36, 0.06, 0.1), m, 0, 1.8, -0.05));
     if (tipo === 'troncos') for (const l of [1, -1]) g.add(gira(malha(caixa(0.86, 0.05, 0.36), M('#7a5533', { flatShading: true }), l * 0.37, 1.98, -0.02), 0, 0, -l * 0.3));
   }
   return { grupo: g, definir: p.definir };
@@ -741,7 +746,8 @@ const ESTILOS_CANTINHO = {
   casa: { forma: 'tecido', sofa: '#4f8f86', almofadas: ['#e9b44c', '#f3e6d0', '#d9765c'], poltrona: '#d9903d', pufe: '#c8553d', base: '#4a3526', tapete: '#e8d9bf', tapete2: '#c97b5a' },
   praia: { forma: 'vime', sofa: '#d9b57c', almofadas: ['#2a9d8f', '#fbf7ef', '#ff8fab'], poltrona: '#d9b57c', pufe: '#ff7b54', base: '#b98f58', tapete: '#5fc3d6', tapete2: '#fbf7ef' },
   montanha: { forma: 'tronco', sofa: '#7a5533', almofadas: ['#c8372d', '#3a5a40', '#e9c46a'], poltrona: '#3f6b4f', pufe: '#8a5a3b', base: '#5c3f27', tapete: '#8a3b3b', tapete2: '#e9c46a' },
-  lua: { forma: 'modulo', sofa: '#eef1f5', almofadas: ['#4a90d9', '#5ff0e6', '#7b6cf0'], poltrona: '#dfe3ea', pufe: '#aab2bd', base: '#8d95a3', tapete: '#3a4a6b', tapete2: '#5ff0e6' }
+  lua: { forma: 'modulo', sofa: '#eef1f5', almofadas: ['#4a90d9', '#5ff0e6', '#7b6cf0'], poltrona: '#dfe3ea', pufe: '#aab2bd', base: '#8d95a3', tapete: '#3a4a6b', tapete2: '#5ff0e6' },
+  japao: { forma: 'tecido', sofa: '#e8dcc3', almofadas: ['#c8372d', '#2f3e5c', '#f2b5c4'], poltrona: '#2f3e5c', pufe: '#c8372d', base: '#3a2a22', tapete: '#c9b98a', tapete2: '#3a5a40' }
 };
 
 function cantinho(e, espelho) {
@@ -2082,9 +2088,555 @@ function lua() {
   };
 }
 
+// ───────────────────────── Japão ─────────────────────────
+
+function cerejeira(r, casca, rosas) {
+  const g = new THREE.Group();
+  g.add(gira(malha(cil(0.09, 0.15, 1.3, 7), casca, 0, 0.65, 0), 0, 0, 0.08));
+  for (const p of [[-0.55, 1.75, 0.1], [0.5, 1.9, -0.2], [0.05, 2.0, 0.45]]) g.add(haste([0.08, 1.2, 0], p, 0.045, casca));
+  const k = Math.floor(r() * 3);
+  [[0, 2.45, 0, 0.95], [-0.75, 2.0, 0.15, 0.7], [0.7, 2.15, -0.25, 0.75], [0.1, 2.1, 0.65, 0.62], [-0.15, 2.05, -0.6, 0.6]].forEach(([x, y, z, s], i) => {
+    const m = malha(new THREE.IcosahedronGeometry(s, 1), rosas[(i + k) % 3], x, y, z);
+    m.scale.y = 0.72;
+    g.add(m);
+  });
+  return g;
+}
+
+// Portal vermelho de santuário. Origem no chão, vão de 2,3 m e 3,2 m de altura.
+function torii() {
+  const g = new THREE.Group();
+  const verm = M('#d2372b', { roughness: 0.6 }), preto = M('#26211f', { roughness: 0.7 });
+  for (const s of [-1, 1]) {
+    g.add(gira(malha(cil(0.11, 0.13, 3.0, 14), verm, s * 1.15, 1.5, 0), 0, 0, s * 0.035));
+    g.add(malha(cil(0.17, 0.19, 0.3, 14), preto, s * 1.2, 0.15, 0));
+  }
+  g.add(malha(caixa(2.9, 0.16, 0.2), verm, 0, 2.3, 0), malha(caixa(0.22, 0.42, 0.14), verm, 0, 2.6, 0), malha(caixa(3.3, 0.2, 0.26), verm, 0, 2.92, 0));
+  g.add(malha(caixa(2.2, 0.14, 0.34), preto, 0, 3.09, 0));
+  for (const s of [-1, 1]) g.add(gira(malha(caixa(0.95, 0.14, 0.34), preto, s * 1.5, 3.14, 0), 0, 0, s * 0.13));
+  return g;
+}
+
+function pagode() {
+  const g = new THREE.Group();
+  const parede = M('#f1e6d2'), verm = M('#b8342a'), telha = M('#3a4a4f', { flatShading: true });
+  g.add(malha(caixa(3.4, 0.4, 3.4), M('#9a948a'), 0, 0.2, 0));
+  let y = 0.4;
+  for (let i = 0; i < 5; i++) {
+    const w = 2.4 - i * 0.34, h = 1.0 - i * 0.06;
+    g.add(malha(caixa(w, h, w), i % 2 ? parede : verm, 0, y + h / 2, 0));
+    g.add(gira(malha(new THREE.ConeGeometry(w * 1.15, 0.55, 4), telha, 0, y + h + 0.27, 0), 0, Math.PI / 4));
+    y += h + 0.38;
+  }
+  g.add(malha(cil(0.04, 0.07, 1.4, 8), M('#e8c35a', { metalness: 0.6, roughness: 0.3 }), 0, y + 0.6, 0));
+  return g;
+}
+
+function lanternaPedra(luz) {
+  const g = new THREE.Group();
+  const pedra = M('#a7a59c', { flatShading: true, roughness: 1 });
+  g.add(malha(cil(0.24, 0.3, 0.14, 6), pedra, 0, 0.07, 0), malha(cil(0.09, 0.11, 0.62, 6), pedra, 0, 0.45, 0), malha(cil(0.24, 0.14, 0.1, 6), pedra, 0, 0.81, 0));
+  g.add(malha(caixa(0.26, 0.24, 0.26), luz, 0, 0.98, 0, false));
+  for (const [x, z] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) g.add(malha(caixa(0.05, 0.26, 0.05), pedra, x * 0.13, 0.98, z * 0.13));
+  g.add(malha(cone(0.36, 0.22, 6), pedra, 0, 1.21, 0), malha(esf(0.06, 8, 6), pedra, 0, 1.35, 0));
+  return g;
+}
+
+// Ponte em arco, ao longo de Z, com o meio mais alto.
+function ponteArco(comp) {
+  const g = new THREE.Group();
+  const verm = M('#c8372d', { roughness: 0.6 }), mad = M('#7a4e31');
+  const n = 11, alt = 0.9, y = k => Math.sin(k * Math.PI) * alt;
+  for (let i = 0; i < n; i++) {
+    const k = (i + 0.5) / n;
+    const p = malha(caixa(1.3, 0.07, comp / n + 0.03), mad, 0, y(k) + 0.1, (k - 0.5) * comp);
+    p.rotation.x = -Math.atan(Math.cos(k * Math.PI) * Math.PI * alt / comp);
+    g.add(p);
+  }
+  for (const s of [-1, 1]) {
+    for (let i = 0; i <= 4; i++) g.add(malha(cil(0.045, 0.045, 0.75, 8), verm, s * 0.62, y(i / 4) + 0.45, (i / 4 - 0.5) * comp));
+    for (let i = 0; i < 8; i++) { const a = i / 8, b = (i + 1) / 8; g.add(haste([s * 0.62, y(a) + 0.78, (a - 0.5) * comp], [s * 0.62, y(b) + 0.78, (b - 0.5) * comp], 0.035, verm)); }
+  }
+  return g;
+}
+
+function carpa(cor, cor2) {
+  const g = new THREE.Group(), m = M(cor, { roughness: 0.4 });
+  const c = malha(esf(0.1, 10, 8), m, 0, 0, 0, false);
+  c.scale.set(0.55, 0.45, 1.6);
+  const mancha = malha(esf(0.06, 8, 6), M(cor2, { roughness: 0.4 }), 0, 0.022, 0.03, false);
+  mancha.scale.set(0.75, 0.5, 1.2);
+  const cauda = malha(cone(0.06, 0.14, 6), m, 0, 0, -0.2, false);
+  cauda.rotation.x = Math.PI / 2;
+  cauda.scale.x = 0.3;
+  g.add(c, mancha, cauda);
+  g.userData.cauda = cauda;
+  return g;
+}
+
+// Máquina de bebidas de rua (a geladeira do Japão), com lanterna de papel. Frente para +Z.
+function maquinaBebidas() {
+  const g = new THREE.Group();
+  const verm = M('#d2372b', { roughness: 0.4 }), branco = M('#f5f1e8', { roughness: 0.4 }), preto = M('#26211f');
+  g.add(malha(caixa(0.95, 1.85, 0.7), verm, 0, 0.925, 0), malha(caixa(0.99, 0.06, 0.74), preto, 0, 0.03, 0));
+  const vitrine = B('#fff6dc');
+  g.add(malha(caixa(0.78, 0.82, 0.02), vitrine, 0, 1.3, 0.352, false));
+  const latas = ['#e5533d', '#f4d35e', '#2a9d8f', '#4a90d9', '#ffffff', '#ff8fab'].map(c => M(c, { roughness: 0.35 }));
+  for (let l = 0; l < 3; l++) {
+    g.add(malha(caixa(0.78, 0.02, 0.05), branco, 0, 1.0 + l * 0.27, 0.37, false));
+    for (let i = 0; i < 5; i++) g.add(malha(cil(0.045, 0.045, 0.16, 10), latas[(i + l * 2) % 6], -0.3 + i * 0.15, 1.09 + l * 0.27, 0.375, false));
+  }
+  g.add(malha(caixa(0.3, 0.1, 0.02), preto, 0.2, 0.74, 0.352, false), malha(caixa(0.6, 0.2, 0.03), preto, 0, 0.3, 0.345, false));
+  const aba = new THREE.Group();
+  aba.position.set(0, 0.4, 0.365);
+  aba.add(malha(caixa(0.62, 0.2, 0.025), branco, 0, -0.1, 0));
+  g.add(aba);
+  g.add(gira(malha(caixa(1.15, 0.05, 0.95), M('#3a4a4f'), 0, 1.93, 0.08), 0.12));
+  g.add(gira(malha(cil(0.015, 0.015, 0.3, 5), preto, -0.55, 1.86, 0.3), 0, 0, Math.PI / 2), malha(cil(0.012, 0.012, 0.1, 5), preto, -0.66, 1.81, 0.3, false));
+  const lan = new THREE.Group();
+  lan.position.set(-0.66, 1.76, 0.3);
+  const papel = malha(esf(0.13, 12, 10), M('#ff6b4a', { emissive: '#ff5a36', emissiveIntensity: 1.1 }), 0, -0.19, 0, false);
+  papel.scale.y = 1.25;
+  lan.add(papel, malha(cil(0.07, 0.07, 0.03, 10), preto, 0, -0.03, 0, false), malha(cil(0.07, 0.07, 0.03, 10), preto, 0, -0.35, 0, false));
+  g.add(lan);
+  let ab = 0;
+  return {
+    grupo: g,
+    animar(aberto, dt, t) {
+      ab = mover(ab, aberto ? 1 : 0, dt);
+      aba.rotation.x = -ab * 1.3;
+      vitrine.color.setHSL(0.12, 0.9, 0.9 + ab * 0.04 + Math.sin(t * 3) * 0.015);
+      lan.rotation.z = Math.sin(t * 1.3) * 0.07;
+    }
+  };
+}
+
+// Cômoda de gavetas (tansu) e cabide com um quimono (o guarda-roupa do Japão). Frente para +Z.
+function tansuQuimonos() {
+  const g = new THREE.Group();
+  const mad = M('#5a3a28', { roughness: 0.6 }), frente = M('#6e4a34', { roughness: 0.6 }), ferro = M('#26211f', { metalness: 0.5, roughness: 0.5 });
+  g.add(malha(caixa(1.0, 0.95, 0.5), mad, -0.42, 0.475, -0.05));
+  const gavetas = [];
+  for (let i = 0; i < 3; i++) {
+    const d = new THREE.Group();
+    d.position.set(-0.42, 0.18 + i * 0.29, 0.2);
+    d.add(malha(caixa(0.9, 0.24, 0.04), frente, 0, 0, 0), malha(caixa(0.2, 0.03, 0.03), ferro, 0, 0, 0.03, false));
+    if (i === 2) d.add(malha(caixa(0.84, 0.18, 0.4), mad, 0, -0.01, -0.21, false), malha(caixa(0.7, 0.04, 0.3), M('#f2b5c4', { roughness: 1 }), 0, 0.09, -0.2, false));
+    g.add(d);
+    gavetas.push(d);
+  }
+  for (const x of [0.2, 1.02]) g.add(malha(cil(0.028, 0.035, 1.75, 8), ferro, x, 0.875, -0.2), malha(caixa(0.07, 0.05, 0.5), ferro, x, 0.025, -0.2));
+  g.add(gira(malha(cil(0.026, 0.026, 1.0, 8), ferro, 0.61, 1.7, -0.2), 0, 0, Math.PI / 2));
+  const seda = M('#c8372d', { roughness: 1 });
+  g.add(malha(caixa(0.5, 0.95, 0.05), seda, 0.61, 1.12, -0.2), malha(caixa(0.78, 0.36, 0.05), seda, 0.61, 1.5, -0.2));
+  g.add(malha(caixa(0.52, 0.14, 0.07), M('#e8c35a', { roughness: 0.6 }), 0.61, 1.2, -0.2), malha(caixa(0.08, 0.5, 0.06), M('#fbf7ef', { roughness: 1 }), 0.61, 1.45, -0.19, false));
+  let ab = 0;
+  return { grupo: g, animar(aberto, dt) { ab = mover(ab, aberto ? 1 : 0, dt); gavetas[2].position.z = 0.2 + ab * 0.3; } };
+}
+
+function japao() {
+  const g = new THREE.Group();
+  const r = rng(88);
+  g.add(ceu('#6fa8dc', '#ffd6de', '#9cc47a', 190));
+
+  const LAGO = { x: 11, z: -13, rx: 9, rz: 5.5 };
+  const TELAO = [2.4, -7.4, -0.3];
+  // Onde a pessoa fica à beira do lago. O caminho da mesa até lá precisa ficar livre de árvores e pedras.
+  const BEIRA = [7.6, -7.6];
+  const noCaminho = (x, z) => {
+    const k = Math.min(1, Math.max(0, (x * BEIRA[0] + z * BEIRA[1]) / (BEIRA[0] * BEIRA[0] + BEIRA[1] * BEIRA[1])));
+    return Math.hypot(x - BEIRA[0] * k, z - BEIRA[1] * k) < 2.2;
+  };
+  const noLago = (x, z) => Math.hypot((x - LAGO.x) / LAGO.rx, (z - LAGO.z) / LAGO.rz);
+  const altura = (x, z) => {
+    const d = Math.hypot(x, z);
+    let h = suave(5.5, 16, d) * (Math.sin(x * 0.13) * Math.cos(z * 0.11) * 1.2 + Math.sin(x * 0.31 + 1.3) * 0.35 + Math.cos(z * 0.27) * 0.35);
+    h += suave(34, 80, d) * 6;
+    const l = noLago(x, z);
+    if (l < 1.25) h = THREE.MathUtils.lerp(-0.6, h, suave(0.85, 1.25, l));
+    return h;
+  };
+  const geoChao = new THREE.PlaneGeometry(220, 220, 110, 110);
+  geoChao.rotateX(-Math.PI / 2);
+  const pc = geoChao.attributes.position;
+  for (let i = 0; i < pc.count; i++) pc.setY(i, altura(pc.getX(i), pc.getZ(i)));
+  geoChao.computeVertexNormals();
+  g.add(malha(geoChao, M('#9cc47a', { roughness: 1, flatShading: true }), 0, 0, 0, false));
+
+  // Jardim zen em volta da mesa: cascalho claro com os riscos do ancinho, e um caminho de pedras.
+  [['#ddd4bd', 2.75], ['#ece5d3', 2.6]].forEach(([cor, raio], i) => g.add(gira(malha(new THREE.CircleGeometry(raio, 48), M(cor, { roughness: 1 }), 0, 0.012 + i * 0.002, 0, false), -Math.PI / 2)));
+  const risco = M('#d3c9ae', { roughness: 1 });
+  for (const raio of [1.9, 2.15, 2.4]) g.add(gira(malha(new THREE.RingGeometry(raio, raio + 0.035, 56), risco, 0, 0.017, 0, false), -Math.PI / 2));
+  const mPedra = M('#a7a59c', { flatShading: true, roughness: 1 });
+  for (let i = 0; i < 7; i++) {
+    const z = 3.3 + i * 0.85, x = Math.sin(i * 1.7) * 0.28;
+    const p = malha(cil(0.3 + r() * 0.08, 0.33, 0.06, 9), mPedra, x, altura(x, z) + 0.03, z, false);
+    p.rotation.y = r() * TAU;
+    g.add(p);
+  }
+
+  const lago = malha(new THREE.CircleGeometry(1, 40), M('#6fb7d6', { roughness: 0.12, metalness: 0.25 }), LAGO.x, -0.12, LAGO.z, false);
+  lago.rotation.x = -Math.PI / 2;
+  lago.scale.set(LAGO.rx * 1.15, LAGO.rz * 1.15, 1);
+  g.add(lago);
+  // Vitórias-régias
+  const mFolha = M('#4f9a55', { roughness: 0.8 }), mLotus = M('#f7b7c8', { roughness: 0.7 });
+  for (let i = 0; i < 9; i++) {
+    const a = r() * TAU, d = 0.25 + r() * 0.5;
+    const x = LAGO.x + Math.cos(a) * d * LAGO.rx, z = LAGO.z + Math.sin(a) * d * LAGO.rz;
+    g.add(gira(malha(new THREE.CircleGeometry(0.22 + r() * 0.12, 10, 0.4, TAU - 0.8), mFolha, x, -0.1, z, false), -Math.PI / 2, 0, r() * TAU));
+    if (i % 3 === 0) g.add(malha(esf(0.07, 8, 6), mLotus, x, -0.06, z, false));
+  }
+  // Torii dentro d'água e ponte em arco
+  const portal = torii();
+  portal.position.set(12, -0.45, -11.5);
+  portal.rotation.y = -0.8;
+  portal.scale.setScalar(1.7);
+  g.add(portal);
+  const ponte = ponteArco(6.6);
+  ponte.position.set(3.2, -0.2, -13);
+  g.add(ponte);
+  // Carpas
+  const carpas = [['#f28b30', '#ffffff'], ['#ffffff', '#e5533d'], ['#e5533d', '#ffffff'], ['#f4d35e', '#f28b30'], ['#ffffff', '#26211f']].map(([a, b], i) => {
+    const c = carpa(a, b);
+    g.add(c);
+    return { c, cx: 7.6 + (i % 2) * 1.3, cz: -9.9 - (i % 3) * 0.7, rx: 0.9 + i * 0.22, rz: 0.5 + i * 0.12, vel: (0.5 + i * 0.09) * (i % 2 ? 1 : -1), fase: i * 1.7 };
+  });
+
+  // Monte Fuji, morros e pagode
+  const perfil = [[0, 40], [4, 39.6], [7, 36], [13, 26], [22, 14], [34, 5], [50, 0]].map(([x, y]) => new THREE.Vector2(x, y));
+  const geoFuji = new THREE.LatheGeometry(perfil, 30);
+  const pf = geoFuji.attributes.position, coresFuji = new Float32Array(pf.count * 3);
+  const neve = new THREE.Color('#ffffff'), rocha = new THREE.Color('#7d8fb8'), pe = new THREE.Color('#9fb3c9'), cf = new THREE.Color();
+  for (let i = 0; i < pf.count; i++) {
+    const y = pf.getY(i), a = Math.atan2(pf.getZ(i), pf.getX(i));
+    if (y > 27 + Math.sin(a * 7) * 2.5) cf.copy(neve); else cf.copy(pe).lerp(rocha, Math.min(1, y / 22));
+    coresFuji[i * 3] = cf.r; coresFuji[i * 3 + 1] = cf.g; coresFuji[i * 3 + 2] = cf.b;
+  }
+  geoFuji.setAttribute('color', new THREE.BufferAttribute(coresFuji, 3));
+  const fuji = new THREE.Mesh(geoFuji, M('#ffffff', { vertexColors: true, roughness: 1, fog: false, side: THREE.DoubleSide }));
+  fuji.position.set(-14, 2, -128);
+  g.add(fuji);
+  const mMorro = M('#7fae7a', { flatShading: true, roughness: 1 });
+  for (let i = 0; i < 9; i++) {
+    const a = (i / 9) * TAU + r() * 0.3, d = 58 + r() * 18;
+    const m = malha(esf(1, 12, 8), mMorro, Math.cos(a) * d, 3, Math.sin(a) * d, false);
+    m.scale.set(16 + r() * 10, 6 + r() * 6, 16 + r() * 10);
+    // Na direção do Fuji os morros ficam baixos, para não esconder a montanha.
+    if (Math.abs(Math.atan2(Math.sin(a - 4.6), Math.cos(a - 4.6))) < 0.75) m.scale.y = 2.2;
+    g.add(m);
+  }
+  const pag = pagode();
+  pag.position.set(-13, altura(-13, -19) - 0.1, -19);
+  pag.rotation.y = 0.5;
+  pag.scale.setScalar(1.5);
+  g.add(pag);
+
+  // Cerejeiras
+  const casca = M('#4a332a', { flatShading: true }), rosas = ['#f7b7c8', '#f4a3ba', '#fbd0dc'].map(c => M(c, { flatShading: true, roughness: 1 }));
+  for (let i = 0; i < 26; i++) {
+    const a = r() * TAU, d = 7.8 + r() * 22;
+    const x = Math.cos(a) * d, z = Math.sin(a) * d;
+    const esc = 1.1 + r() * 0.9, ry = r() * TAU;
+    if (noLago(x, z) < 1.35) continue;
+    if (noCaminho(x, z) || Math.hypot(x - 3.2, z + 9.8) < 2 || Math.hypot(x + 13, z + 19) < 6 || Math.hypot(x - TELAO[0], z - TELAO[1]) < 3.6) continue;
+    const c = cerejeira(r, casca, rosas);
+    c.position.set(x, altura(x, z) - 0.1, z);
+    c.scale.setScalar(esc);
+    c.rotation.y = ry;
+    g.add(c);
+  }
+  // Bambuzal
+  const nBambu = 44, dummy = new THREE.Object3D();
+  const bambus = new THREE.InstancedMesh(cil(0.05, 0.06, 1, 6), M('#6fa35a', { roughness: 0.6 }), nBambu);
+  const folhagem = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(0.5, 0), M('#86b96a', { flatShading: true, roughness: 1 }), nBambu);
+  bambus.castShadow = folhagem.castShadow = true;
+  for (let i = 0; i < nBambu; i++) {
+    const x = -15 + r() * 7.5, z = 2.5 + r() * 9, h = 4 + r() * 3, y0 = altura(x, z);
+    dummy.position.set(x, y0 + h / 2, z); dummy.rotation.set((r() - 0.5) * 0.08, 0, (r() - 0.5) * 0.08); dummy.scale.set(1, h, 1); dummy.updateMatrix();
+    bambus.setMatrixAt(i, dummy.matrix);
+    dummy.position.set(x, y0 + h - 0.2, z); dummy.rotation.set(0, r() * TAU, 0); dummy.scale.set(1.3, 2.2, 1.3); dummy.updateMatrix();
+    folhagem.setMatrixAt(i, dummy.matrix);
+  }
+  g.add(bambus, folhagem);
+  // Pedras com musgo e lanternas de pedra
+  for (let i = 0; i < 12; i++) {
+    const a = r() * TAU, d = 5.9 + r() * 8;
+    const x = Math.cos(a) * d, z = Math.sin(a) * d;
+    const p = malha(new THREE.DodecahedronGeometry(0.18 + r() * 0.3, 0), i % 3 ? mPedra : M('#7f9a6a', { flatShading: true, roughness: 1 }), x, altura(x, z) + 0.08, z);
+    p.scale.y = 0.6 + r() * 0.3;
+    p.rotation.set(r(), r() * TAU, r());
+    p.visible = noLago(x, z) > 1.1 && !noCaminho(x, z) && Math.hypot(x - TELAO[0], z - TELAO[1]) > 2.6;
+    g.add(p);
+  }
+  const mLuz = M('#ffe2a8', { emissive: '#ffb347', emissiveIntensity: 1.2 });
+  for (const [x, z] of [[6.2, -1.2], [-6.4, 3.6], [-2.9, -8.0], [2.6, 6.6]]) {
+    const l = lanternaPedra(mLuz);
+    l.position.set(x, altura(x, z), z);
+    g.add(l);
+  }
+  // Flores no gramado
+  const nFlores = 90;
+  const flores = new THREE.InstancedMesh(esf(0.055, 6, 5), M('#ffffff', { roughness: 0.8 }), nFlores);
+  const mtx = new THREE.Matrix4(), corFlor = new THREE.Color();
+  const coresFlor = ['#f7b7c8', '#ffffff', '#f4a3ba', '#ffe08a'];
+  for (let i = 0; i < nFlores; i++) {
+    const a = r() * TAU, d = 3.0 + r() * 11;
+    const x = Math.cos(a) * d, z = Math.sin(a) * d;
+    mtx.makeTranslation(x, altura(x, z) + 0.07, z);
+    flores.setMatrixAt(i, mtx);
+    flores.setColorAt(i, corFlor.set(coresFlor[i % 4]));
+  }
+  g.add(flores);
+  // Pétalas caindo
+  const nPetalas = 70;
+  const petalas = new THREE.InstancedMesh(new THREE.PlaneGeometry(0.075, 0.05), M('#fbc4d4', { side: THREE.DoubleSide, roughness: 1 }), nPetalas);
+  petalas.frustumCulled = false;
+  const dadosPetala = [];
+  for (let i = 0; i < nPetalas; i++) dadosPetala.push({ x: (r() - 0.5) * 24, z: (r() - 0.5) * 24, vel: 0.05 + r() * 0.05, fase: r(), gira: 1 + r() * 2 });
+  g.add(petalas);
+
+  // ── Chá: braseiro com chaleira de ferro e mesinha com as xícaras
+  const cha = new THREE.Group();
+  cha.position.set(-1.75, 0, 2.8);
+  const ferro = M('#2b2622', { roughness: 0.5, metalness: 0.4 });
+  cha.add(malha(cil(0.27, 0.22, 0.3, 16), M('#2f3e5c', { roughness: 0.5 }), 0, 0.15, 0), malha(cil(0.23, 0.23, 0.02, 16), M('#cfc8bd', { roughness: 1 }), 0, 0.3, 0, false));
+  const brasa = M('#ff7a3d', { emissive: '#ff5a1f', emissiveIntensity: 1.6 });
+  for (let i = 0; i < 5; i++) cha.add(malha(new THREE.DodecahedronGeometry(0.04, 0), brasa, Math.cos(i * 1.26) * 0.11, 0.32, Math.sin(i * 1.26) * 0.11, false));
+  const chaleira = malha(esf(0.14, 14, 10), ferro, 0, 0.47, 0);
+  chaleira.scale.y = 0.8;
+  cha.add(chaleira, malha(cil(0.05, 0.06, 0.03, 10), ferro, 0, 0.585, 0, false), malha(new THREE.TorusGeometry(0.11, 0.012, 6, 16, Math.PI), ferro, 0, 0.55, 0, false));
+  cha.add(gira(malha(cil(0.018, 0.028, 0.14, 8), ferro, 0.15, 0.5, 0), 0, 0, -1.0));
+  cha.add(malha(cil(0.34, 0.34, 0.04, 20), M('#5a3a28', { roughness: 0.6 }), -0.5, 0.24, 0.45));
+  for (let i = 0; i < 3; i++) cha.add(malha(cil(0.03, 0.03, 0.22, 8), M('#3a2a22'), -0.5 + Math.cos(i * 2.1) * 0.24, 0.11, 0.45 + Math.sin(i * 2.1) * 0.24));
+  const louca = M('#f5f1e8', { roughness: 0.35 });
+  cha.add(malha(cil(0.045, 0.035, 0.06, 12), louca, -0.6, 0.29, 0.52, false), malha(cil(0.045, 0.035, 0.06, 12), louca, -0.38, 0.29, 0.5, false), malha(esf(0.075, 12, 8), M('#7d9a6a', { roughness: 0.4 }), -0.5, 0.32, 0.34, false));
+  const vapores = [];
+  for (let i = 0; i < 4; i++) {
+    const f = new THREE.Mesh(esf(0.08, 8, 6), B('#ffffff', { transparent: true, opacity: 0.3, depthWrite: false }));
+    cha.add(f);
+    vapores.push(f);
+  }
+  g.add(cha);
+  const luzBrasa = new THREE.PointLight('#ff9a4d', 5, 8, 1.8);
+  luzBrasa.position.set(-1.75, 0.7, 2.8);
+  g.add(luzBrasa);
+  // Banco de pedra
+  const banco = new THREE.Group();
+  banco.position.set(1.11, 0, 4.15);
+  banco.rotation.y = 0.265;
+  banco.add(malha(caixa(1.7, 0.12, 0.46), mPedra, 0, 0.4, 0));
+  for (const x of [-0.58, 0.58]) banco.add(malha(caixa(0.3, 0.34, 0.4), mPedra, x, 0.17, 0));
+  g.add(banco);
+  // Taiko
+  const taiko = new THREE.Group();
+  taiko.position.set(-3.26, 0, -3.38);
+  taiko.rotation.y = 0.77;
+  const tambor = new THREE.Group();
+  tambor.position.y = 0.92;
+  tambor.rotation.x = 0.5;
+  const mPele = M('#f3e6d0', { roughness: 0.9 });
+  tambor.add(malha(cil(0.46, 0.46, 0.5, 22), M('#8a3b2a', { roughness: 0.5 }), 0, 0, 0), malha(cil(0.48, 0.48, 0.05, 22), mPele, 0, 0.26, 0), malha(cil(0.48, 0.48, 0.05, 22), mPele, 0, -0.26, 0));
+  for (let i = 0; i < 10; i++) tambor.add(malha(esf(0.022, 6, 5), ferro, Math.cos(i * 0.628) * 0.47, 0.2, Math.sin(i * 0.628) * 0.47, false));
+  taiko.add(tambor);
+  const mSup = M('#3a2a22');
+  for (const s of [-1, 1]) taiko.add(haste([s * 0.42, 0, 0.42], [s * 0.3, 0.86, -0.2], 0.035, mSup), haste([s * 0.42, 0, -0.42], [s * 0.3, 0.62, 0.22], 0.035, mSup));
+  taiko.add(gira(malha(cil(0.03, 0.03, 0.9, 8), mSup, 0, 0.3, 0), 0, 0, Math.PI / 2));
+  g.add(taiko);
+  // Bonsai numa bancada
+  const bonsai = new THREE.Group();
+  bonsai.position.set(1.11, 0, -4.15);
+  bonsai.rotation.y = 0.26;
+  bonsai.add(malha(caixa(0.6, 0.06, 0.42), M('#5a3a28', { roughness: 0.6 }), 0, 0.6, 0));
+  for (const [x, z] of [[-0.25, -0.16], [0.25, -0.16], [-0.25, 0.16], [0.25, 0.16]]) bonsai.add(malha(caixa(0.05, 0.58, 0.05), mSup, x, 0.29, z));
+  bonsai.add(malha(caixa(0.36, 0.09, 0.24), M('#2f3e5c', { roughness: 0.5 }), 0, 0.675, 0), malha(caixa(0.32, 0.02, 0.2), M('#4a3526'), 0, 0.725, 0, false));
+  bonsai.add(haste([0, 0.72, 0], [0.08, 0.92, 0.02], 0.03, casca), haste([0.08, 0.92, 0.02], [-0.1, 1.06, 0], 0.022, casca), haste([0.08, 0.92, 0.02], [0.2, 1.0, 0.03], 0.018, casca));
+  const mCopa = M('#3f8f55', { flatShading: true, roughness: 1 });
+  [[-0.12, 1.1, 0, 0.14], [0.22, 1.03, 0.03, 0.1], [0.02, 1.17, -0.02, 0.09]].forEach(([x, y, z, s]) => { const m = malha(new THREE.IcosahedronGeometry(s, 1), mCopa, x, y, z); m.scale.y = 0.6; bonsai.add(m); });
+  g.add(bonsai);
+  // Canteiro
+  const canteiro = new THREE.Group();
+  canteiro.position.set(-3.3, 0, 2.75);
+  const mCaule = M('#4f9a55'), mFlor = coresFlor.map(c => M(c));
+  for (let i = 0; i < 9; i++) {
+    const a = i * 2.4, d = 0.12 + (i % 3) * 0.16, h = 0.16 + (i % 4) * 0.04;
+    canteiro.add(malha(cil(0.008, 0.01, h, 5), mCaule, Math.cos(a) * d, h / 2, Math.sin(a) * d, false));
+    canteiro.add(malha(esf(0.05, 8, 6), mFlor[i % 4], Math.cos(a) * d, h + 0.02, Math.sin(a) * d));
+  }
+  g.add(canteiro);
+
+  const reg = registro(g);
+  const gel = maquinaBebidas();
+  gel.grupo.position.set(-4.45, 0, 0.1);
+  gel.grupo.rotation.y = Math.PI / 2;
+  g.add(gel.grupo);
+  const gr = tansuQuimonos();
+  gr.grupo.position.set(4.5, 0, 1.3);
+  gr.grupo.rotation.y = -Math.PI / 2;
+  g.add(gr.grupo);
+  const qd = quadroDePe({ moldura: '#3a2a22', suporte: '#d2372b', fundo: '#f6ecd6', tinta: '#3a2a22', feito: '#d2372b' }, 'torii');
+  qd.grupo.position.set(-4.0, altura(-4.0, -1.85), -1.85);
+  qd.grupo.rotation.y = 1.15;
+  g.add(qd.grupo);
+
+  reg.add({ id: 'geladeira', nome: 'Máquina de bebidas', pos: [-3.55, 0.1], olhar: [-5, 0.1], gesto: 'pegar', redor: [[0, 0], [-0.6, 0.7], [0.1, 1.4], [0.75, 0.75]], caixa: [0.9, 2.0, 1.3, -4.45, 1.0, 0.1] });
+  reg.add({ id: 'guarda', nome: 'Cômoda e cabide de quimonos', pos: [3.6, 1.3], olhar: [5, 1.3], gesto: 'vestir', caixa: [1.0, 1.9, 2.1, 4.55, 0.95, 1.35] });
+  reg.add({ id: 'cha', nome: 'Preparar o chá', pos: [-1.38, 2.2], olhar: [-1.75, 2.8], base: 'joelhos', gesto: 'aquecer', redor: [[0, 0], [0.85, -0.3], [0.9, 0.6], [1.5, 0.1]], caixa: [1.3, 0.9, 1.1, -1.95, 0.45, 2.95] });
+  reg.add({ id: 'banco', nome: 'Sentar no banco de pedra', pos: [1.11, 4.15], rot: -2.88, base: 'sentado', hip: 0.47, gesto: 'relaxar', caixa: [1.8, 0.6, 0.7, 1.11, 0.3, 4.15], marca: [1.11, 1.0, 4.15] });
+  reg.add({ id: 'taiko', nome: 'Tocar o taiko e dançar', pos: [-2.5, -2.59], olhar: [-3.26, -3.38], gesto: 'dancar', emote: ['♪', '#ffd166', 0.7], redor: [[0, 0], [-0.82, 0.3], [0, 0.9], [-0.8, 1.1]], caixa: [1.2, 1.5, 1.2, -3.26, 0.75, -3.38] });
+  reg.add({ id: 'carpas', nome: 'Alimentar as carpas', pos: BEIRA, olhar: [11, -13], base: 'joelhos', gesto: 'coletar', redor: [[0, 0], [-0.82, 0.1], [-1.64, 0.2], [-2.46, 0.3]], caixa: [9, 0.8, 6, 10.6, 0, -11.4], marca: [7.9, 1.2, -8.0] });
+  reg.add({ id: 'flores', nome: 'Colher flores', pos: [-2.85, 2.4], olhar: [-3.3, 2.75], base: 'joelhos', gesto: 'coletar', redor: [[0, 0], [-0.8, 0.2], [0.2, 1.0], [-0.5, 0.95]], caixa: [0.9, 0.5, 0.9, -3.3, 0.25, 2.75] });
+  reg.add({ id: 'bonsai', nome: 'Regar o bonsai', pos: [0.92, -3.43], olhar: [1.11, -4.15], gesto: 'regar', prop: 'regador', redor: [[0, 0], [-0.82, 0.16], [-0.5, 0.95], [-1.4, 0.8]], caixa: [0.9, 1.4, 0.9, 1.11, 0.7, -4.15] });
+  const dc = instalarCantinho(g, reg, altura, 'japao', -1.0, -5.4, 0.08, false);
+  const yTelao = altura(TELAO[0], TELAO[1]);
+  const tl = telao('acampamento', 3.0, altura(TELAO[0] + Math.sin(TELAO[2]) * 2.4, TELAO[1] + Math.cos(TELAO[2]) * 2.4) - yTelao);
+  tl.grupo.position.set(TELAO[0], yTelao, TELAO[1]);
+  tl.grupo.rotation.y = TELAO[2];
+  g.add(tl.grupo);
+  reg.alvos.push(tl.tela);
+  const ls = lousaDePe('#3a2a22');
+  ls.grupo.position.set(-4.55, altura(-4.55, 1.75), 1.75);
+  ls.grupo.rotation.y = 1.5;
+  g.add(ls.grupo);
+  reg.alvos.push(ls.tela);
+
+  // Sol vermelho baixo, nuvens e garças
+  const disco = new THREE.Mesh(esf(10, 24, 16), B('#ff7d6b', { fog: false }));
+  disco.position.set(34, 30, -150);
+  g.add(disco);
+  const nuvens = [];
+  for (let i = 0; i < 7; i++) {
+    const nv = nuvem(r);
+    const a = r() * TAU;
+    nv.position.set(Math.cos(a) * 60, 27 + r() * 12, Math.sin(a) * 60);
+    nv.scale.setScalar(1.4 + r() * 1.2);
+    g.add(nv);
+    nuvens.push(nv);
+  }
+
+  // Gato do jardim: dá a volta pelo cenário, para aqui e ali, e vem brincar com quem chama.
+  // O passeio segue o relógio (igual para todo mundo na sala); o gato corre atrás desse ponto.
+  const neko = criarPet('neko'), nekoG = new THREE.Group();
+  {
+    const coleira = malha(new THREE.TorusGeometry(0.047, 0.011, 6, 14), M('#d83a3a', { roughness: 0.6 }), 0, 0.153, 0.083, false);
+    coleira.rotation.x = 1.15;
+    neko.grupo.children[0].add(coleira, malha(esf(0.016, 8, 6), M('#ffd166', { roughness: 0.3, metalness: 0.5 }), 0, 0.118, 0.118, false));
+  }
+  nekoG.add(neko.grupo);
+  g.add(nekoG);
+  const P_BRINCA = [4.0, -2.1], P_NEKO = [4.22, -1.6];
+  const ROTA = [[4.22, -1.6, 9, 'parado'], [6.3, -5.3, 7, 'parado'], [7.4, -1.6, 0], [6.0, 2.8, 14, 'dormindo'], [3.0, 6.0, 0], [1.7, 5.6, 6, 'brincando'],
+    [-1.3, 5.0, 0], [-3.2, 4.4, 8, 'comendo'], [-5.6, 3.0, 0], [-6.3, -0.6, 14, 'dormindo'], [-5.7, -3.6, 5, 'parado'], [-4.0, -6.6, 0], [-1.0, -7.7, 6, 'parado'], [-0.4, -9.4, 0], [1.4, -9.8, 0], [2.9, -9.3, 0], [5.2, -8.5, 6, 'parado'], [5.7, -6.4, 0]];
+  const V_NEKO = 0.75, trechos = [];
+  let voltaNeko = 0;
+  ROTA.forEach((p, i) => {
+    const q = ROTA[(i + 1) % ROTA.length], anda = Math.hypot(q[0] - p[0], q[1] - p[1]) / V_NEKO;
+    trechos.push({ t0: voltaNeko, para: p[2], anda });
+    voltaNeko += p[2] + anda;
+  });
+  const fantasma = seg => {
+    const f = seg % voltaNeko;
+    let i = trechos.length - 1;
+    while (trechos[i].t0 > f) i--;
+    const tr = trechos[i], p = ROTA[i], q = ROTA[(i + 1) % ROTA.length], k = Math.max(0, f - tr.t0 - tr.para) / tr.anda;
+    return { pos: [p[0] + (q[0] - p[0]) * k, p[1] + (q[1] - p[1]) * k], modo: k > 0 ? 'parado' : p[3] || 'parado' };
+  };
+  // Móveis que o gato contorna quando corta caminho: [x, z, raio].
+  const DESVIOS = [[0, 0, 2.8], [-1.75, 2.8, 0.95], [1.11, 4.15, 1.05], [-3.26, -3.38, 0.75], [1.11, -4.15, 0.6], [-4.45, 0.1, 0.95], [4.5, 1.3, 0.9], [-4.0, -1.85, 0.8],
+    [-1.0, -5.3, 1.9], [-3.3, 2.75, 0.6], [-4.55, 1.75, 0.6], [TELAO[0], TELAO[1], 1.7], [6.2, -1.2, 0.45], [-6.4, 3.6, 0.45], [-2.9, -8.0, 0.45], [2.6, 6.6, 0.45]];
+  const nekoPos = fantasma(Date.now() / 1000).pos.slice();
+  let nekoRot = 0, nekoChamado = null;
+  reg.add({ id: 'neko', nome: 'Brincar com o gato', pos: P_BRINCA, olhar: P_NEKO, base: 'joelhos', gesto: 'carinho', emote: ['♥', '#ff8fab', 1.1],
+    redor: [[0, 0], [0.75, -0.5], [-0.75, -0.5], [0, -1.15]], pai: nekoG, caixa: [0.5, 0.45, 0.5, 0, 0.22, 0], marca: [0, 0.62, 0] });
+  const animarNeko = (t, dt, brincam) => {
+    let alvo, olhar = null, modoParado = 'parado', vel = V_NEKO * 1.15;
+    if (brincam) { alvo = P_NEKO; olhar = P_BRINCA; modoParado = 'brincando'; vel = 2.6; }
+    else if (nekoChamado) { alvo = nekoChamado.alvo; olhar = nekoChamado.olhar; modoParado = 'brincando'; vel = 2.2; }
+    else {
+      const f = fantasma(Date.now() / 1000);
+      alvo = f.pos; modoParado = f.modo;
+      if (Math.hypot(alvo[0] - nekoPos[0], alvo[1] - nekoPos[1]) > 1.2) vel = 2.0;
+    }
+    const dx = alvo[0] - nekoPos[0], dz = alvo[1] - nekoPos[1], d = Math.hypot(dx, dz), p = vel * dt;
+    let anda = false;
+    if (d > 0.03) {
+      const k = Math.min(1, p / d), x0 = nekoPos[0], z0 = nekoPos[1];
+      nekoPos[0] += dx * k; nekoPos[1] += dz * k;
+      for (const [ox, oz, raio] of DESVIOS) {
+        const ex = nekoPos[0] - ox, ez = nekoPos[1] - oz, e = Math.hypot(ex, ez);
+        if (e < raio && Math.hypot(alvo[0] - ox, alvo[1] - oz) > raio) { nekoPos[0] = ox + ex / (e || 1) * raio; nekoPos[1] = oz + ez / (e || 1) * raio; }
+      }
+      const mx = nekoPos[0] - x0, mz = nekoPos[1] - z0;
+      if (Math.hypot(mx, mz) > 1e-5) { nekoRot = giraPara(nekoRot, Math.atan2(mx, mz), dt * 10); anda = true; }
+    } else if (olhar) nekoRot = giraPara(nekoRot, Math.atan2(olhar[0] - nekoPos[0], olhar[1] - nekoPos[1]), dt * 8);
+    nekoG.position.set(nekoPos[0], altura(nekoPos[0], nekoPos[1]), nekoPos[1]);
+    neko.grupo.rotation.y = nekoRot;
+    neko.atualizar(t, dt, anda ? 'andando' : modoParado, anda ? vel / 1.1 : 1);
+    return !anda;
+  };
+  const voar = bando(g, r, 3, '#ffffff', 11);
+
+  g.add(new THREE.HemisphereLight('#ffe4ec', '#8aa868', 1.9));
+  g.add(sol('#ffe6d2', 3.0, -8, 8, 6));
+
+  return {
+    grupo: g,
+    neblina: new THREE.Fog('#ffd6de', 55, 190),
+    altura,
+    grav: 1,
+    objetos: reg.objetos, alvos: reg.alvos, quadro: qd, descanso: dc, telao: tl, lousa: ls, palco: { pos: [3.7, 3.8] },
+    // Bicho do cenário, para os pets da mesa brincarem com ele: onde está e para onde foi chamado.
+    pet: { pos: nekoPos, livre: true, parado: false, chamar(c) { nekoChamado = c; }, nome: 'gato' },
+    atualizar(t, dt, cam, ctx) {
+      tl.animar(t);
+      const em = ctx.ativos;
+      this.pet.livre = !em.has('neko');
+      this.pet.parado = animarNeko(t, dt, em.has('neko'));
+      gel.animar(em.has('geladeira'), dt, t);
+      gr.animar(em.has('guarda'), dt, t);
+      reg.animar(t, ctx.marcas, em);
+      const pulso = 0.85 + Math.sin(t * 5.3) * 0.08 + Math.sin(t * 11.7) * 0.07;
+      brasa.emissiveIntensity = 1.6 * pulso;
+      luzBrasa.intensity = 5 * pulso;
+      mLuz.emissiveIntensity = 1.2 * (0.9 + Math.sin(t * 2.1) * 0.1);
+      tambor.rotation.z = em.has('taiko') ? Math.sin(t * 9) * 0.03 : 0;
+      vapores.forEach((f, i) => {
+        const k = ((t * 0.3 + i / vapores.length) % 1);
+        f.position.set(0.2 + Math.sin(k * 5 + i) * 0.05, 0.6 + k * 0.9, Math.cos(k * 4 + i) * 0.05);
+        f.scale.setScalar(0.4 + k * 0.9);
+        f.material.opacity = 0.28 * (1 - k) * Math.min(1, k * 6);
+      });
+      for (const p of carpas) {
+        const a = p.fase + t * p.vel * 0.5;
+        p.c.position.set(p.cx + Math.cos(a) * p.rx, -0.13, p.cz + Math.sin(a) * p.rz);
+        p.c.rotation.y = Math.atan2(-Math.sin(a) * p.rx * p.vel, Math.cos(a) * p.rz * p.vel);
+        p.c.userData.cauda.rotation.y = Math.sin(t * 7 + p.fase) * 0.5;
+      }
+      dadosPetala.forEach((p, i) => {
+        const k = (t * p.vel + p.fase) % 1;
+        dummy.position.set(p.x + Math.sin(t * 0.7 + i) * 0.5 + k * 1.2, 5.5 - k * 5.6, p.z + Math.cos(t * 0.5 + i * 1.3) * 0.4);
+        dummy.rotation.set(t * p.gira + i, t * 0.6 * p.gira, i);
+        dummy.scale.setScalar(1);
+        dummy.updateMatrix();
+        petalas.setMatrixAt(i, dummy.matrix);
+      });
+      petalas.instanceMatrix.needsUpdate = true;
+      nuvens.forEach((nv, i) => {
+        const a = Math.atan2(nv.position.z, nv.position.x) + 0.0002 * (1 + i * 0.2);
+        const d = Math.hypot(nv.position.x, nv.position.z);
+        nv.position.x = Math.cos(a) * d;
+        nv.position.z = Math.sin(a) * d;
+      });
+      voar(t);
+    }
+  };
+}
+
 export const CENARIOS = {
   casa: { nome: 'Casa', criar: casa, tema: { tampo: '#8a5a3b', pe: '#6b4630', cadeira: '#74492f' } },
   praia: { nome: 'Praia', criar: praia, tema: { tampo: '#d9b57c', pe: '#b98f58', cadeira: '#f5f1e8' } },
   montanha: { nome: 'Montanha', criar: montanha, tema: { tampo: '#7a5533', pe: '#5c3f27', cadeira: '#6a4a30' } },
-  lua: { nome: 'Lua', criar: lua, tema: { tampo: '#dfe3ea', pe: '#8d95a3', cadeira: '#c5cbd6' } }
+  lua: { nome: 'Lua', criar: lua, tema: { tampo: '#dfe3ea', pe: '#8d95a3', cadeira: '#c5cbd6' } },
+  // meta: só entra depois de desbloqueado pelas doações de todos (o botão é criado junto com a meta, no app).
+  japao: { nome: 'Japão', criar: japao, meta: true, tema: { tampo: '#5a3a28', pe: '#3a2a22', cadeira: '#6e4a34' } }
 };

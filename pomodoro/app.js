@@ -6,21 +6,21 @@ import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import {
   criarPersonagem, normalizarChar, charAleatorio, PRESETS,
   PELES, CORES_CABELO, CORES_ROUPA, CORES_CALCA, CORES_OLHOS, CABELOS, OLHOS, BARBAS, MAQUIAGENS, MARCAS
-} from './personagem.js?v=40';
-import { criarMesa, CENARIOS, CORES_ASSENTO } from './cenarios.js?v=40';
-import { criarBoneco } from './boneco.js?v=40';
-import { criarEmotes, criarPet, criarItem, miniatura, fotoChar, fotoDe, fotoGueixa, fotoNaFila, descartarObjeto } from './itens3d.js?v=40';
+} from './personagem.js?v=43';
+import { criarMesa, CENARIOS, CORES_ASSENTO } from './cenarios.js?v=43';
+import { criarBoneco } from './boneco.js?v=43';
+import { criarEmotes, criarPet, criarItem, miniatura, fotoChar, fotoDe, fotoGueixa, fotoNaFila, descartarObjeto } from './itens3d.js?v=43';
 import {
   ITENS, ITEM, LIVROS, LIVRO, MS_POR_MOEDA, MS_LIVRO, CATEGORIAS_SNACK, EFEITOS,
   EQ_PADRAO, TOTAL_RECOMPENSAS, doSlot, normalizarEq, possui, precoDe, raridade
-} from './catalogo.js?v=40';
-import { ATRACOES, atracaoDaVez, criarAtracao } from './atracoes.js?v=40';
-import { criarMusica } from './musica.js?v=40';
-import { criarTelao, lerLink } from './telao.js?v=40';
-import { criarLousa } from './lousa.js?v=40';
-import { HUMORES, HUMOR, REACOES, REACAO, criarEmoji, criarReacao, criarHumores, criarReacoes, PREMIO } from './emojis.js?v=40';
-import { criarBackendFirebase, criarBackendLocal } from './sync.js?v=40';
-import { criarVoz } from './voz.js?v=40';
+} from './catalogo.js?v=43';
+import { ATRACOES, atracaoDaVez, criarAtracao } from './atracoes.js?v=43';
+import { criarMusica } from './musica.js?v=43';
+import { criarTelao, lerLink } from './telao.js?v=43';
+import { criarLousa } from './lousa.js?v=43';
+import { HUMORES, HUMOR, REACOES, REACAO, criarEmoji, criarReacao, criarHumores, criarReacoes, PREMIO } from './emojis.js?v=43';
+import { criarBackendFirebase, criarBackendLocal } from './sync.js?v=43';
+import { criarVoz } from './voz.js?v=43';
 
 const $ = s => document.querySelector(s);
 const LS = {
@@ -86,8 +86,8 @@ const HORA = 3600000;
 const CONQUISTAS = [
   ['primeiro', 'Primeiro pomodoro', 'Conclua um pomodoro.', 10, c => [c.pomos, 1]],
   ['pomos10', 'Dez pomodoros', 'Conclua 10 pomodoros.', 20, c => [c.pomos, 10]],
-  ['pomos50', 'Cinquenta pomodoros', 'Conclua 50 pomodoros.', 60, c => [c.pomos, 50]],
-  ['pomos100', 'Cem pomodoros', 'Conclua 100 pomodoros.', 120, c => [c.pomos, 100]],
+  ['pomos50', 'Cinquenta pomodoros', 'Conclua 50 pomodoros.', 200, c => [c.pomos, 50]],
+  ['pomos100', 'Cem pomodoros', 'Conclua 100 pomodoros.', 500, c => [c.pomos, 100]],
   ['foco1h', 'Uma hora de foco', 'Some 1 hora de foco.', 10, c => [Math.floor(c.focoMs / HORA * 10) / 10, 1]],
   ['foco10h', 'Dez horas de foco', 'Some 10 horas de foco.', 60, c => [Math.floor(c.focoMs / HORA * 10) / 10, 10]],
   ['foco50h', 'Cinquenta horas de foco', 'Some 50 horas de foco.', 200, c => [Math.floor(c.focoMs / HORA * 10) / 10, 50]],
@@ -137,12 +137,14 @@ function normalizarConta(b) {
     conq: Object.fromEntries(CONQUISTAS.filter(q => b.conq && b.conq[q.id]).map(q => [q.id, 1])),   // conquistas já premiadas
     tf: String(b.tf || '').slice(0, 12),                       // id da tarefa em foco
     meta: b.meta === undefined ? META_PADRAO : metaValida(b.meta),   // meta diária de foco, em minutos
-    hoje: { d: String(h.d || ''), p: ate(natural(h.p), 1000), ms: ate(h.ms, DIA_MS) }
+    hoje: { d: String(h.d || ''), p: ate(natural(h.p), 1000), ms: ate(h.ms, DIA_MS) },
+    login: loginValido(b.login)   // presente do dia: a segunda-feira da semana e os dias já resgatados nela
   };
 }
 
 // Foco, pomodoros e leitura ainda não gravados na conta (vão em lotes).
 const pend = { ms: 0, pomos: 0, livros: {} };
+const BONUS_FOCO = 5, BONUS_SESSAO = 10;   // moedas extras por foco concluído e por sessão completa
 const moedasDe = c => Math.floor(c.focoMs / MS_POR_MOEDA) + c.bonus - c.gasto;
 const moedas = () => (estado.conta ? Math.floor((estado.conta.focoMs + pend.ms) / MS_POR_MOEDA) + estado.conta.bonus - estado.conta.gasto : 0);
 const tem = id => !!estado.conta && possui(estado.conta.inv, id);
@@ -189,6 +191,7 @@ function descarregar() {
   return mutarConta(c => {
     c.focoMs += lote.ms;
     c.pomos += lote.pomos;
+    c.bonus += lote.pomos * BONUS_FOCO;
     if (c.hoje.d !== dia) c.hoje = { d: dia, p: 0, ms: 0 };
     c.hoje.ms += lote.ms;
     if (lote.ms) c.dias[dia] = (c.dias[dia] || 0) + lote.ms;
@@ -201,9 +204,131 @@ function descarregar() {
   });
 }
 
+// ── Promoções do dia: quatro itens da loja com 20, 30, 40 e 50% de desconto.
+// O sorteio segue o calendário (igual para todo mundo) e só repete um item depois de passar por todos.
+const PROMO_DESCONTOS = [20, 30, 40, 50];
+const COMPRAVEIS = ITENS.filter(i => !i.gratis).map(i => i.id);
+let promoDia = '', promoMapa = {};
+function promosDeHoje() {
+  const hoje = hojeTexto();
+  if (promoDia === hoje) return promoMapa;
+  const d = new Date(), dia = Math.floor(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 86400000);
+  const porRodada = Math.floor(COMPRAVEIS.length / 4), rodada = Math.floor(dia / porRodada), vez = dia % porRodada;
+  let s = (rodada * 2654435761 + 12345) >>> 0;
+  const sorte = () => { s = (s + 0x6d2b79f5) >>> 0; let x = Math.imul(s ^ (s >>> 15), 1 | s); x = (x + Math.imul(x ^ (x >>> 7), 61 | x)) ^ x; return ((x ^ (x >>> 14)) >>> 0) / 4294967296; };
+  const ids = COMPRAVEIS.slice();
+  for (let i = ids.length - 1; i > 0; i--) { const j = Math.floor(sorte() * (i + 1)); [ids[i], ids[j]] = [ids[j], ids[i]]; }
+  promoDia = hoje;
+  promoMapa = Object.fromEntries(ids.slice(vez * 4, vez * 4 + 4).map((id, i) => [id, PROMO_DESCONTOS[i]]));
+  return promoMapa;
+}
+function precoHoje(id) {
+  const cheio = precoDe(id), desc = promosDeHoje()[id];
+  return desc ? Math.round(cheio * (100 - desc) / 100) : cheio;
+}
+function renderPromos() {
+  const grade = $('#promo-grade'), c = estado.conta;
+  grade.textContent = '';
+  if (!c) return;
+  for (const [id, desc] of Object.entries(promosDeHoje()).sort((a, b) => a[1] - b[1])) {
+    const it = ITEM[id], meu = possui(c.inv, id), preco = precoHoje(id);
+    const b = el('button', 'item promo-item');
+    b.type = 'button';
+    b.dataset.estado = meu ? 'tenho' : 'bloqueado';
+    const img = new Image();
+    img.alt = '';
+    porFoto(img, so => miniatura(id, c.char, so));
+    const linha = el('small');
+    if (meu) linha.textContent = 'Já é seu';
+    else linha.append(el('s', '', String(precoDe(id))), el('i', 'moeda'), String(preco));
+    b.append(el('span', 'promo-selo', `-${desc}%`), img, el('b', '', it.nome), linha);
+    b.disabled = meu;
+    b.setAttribute('aria-label', `${it.nome}, ${desc}% de desconto` + (meu ? ', já é seu' : `, por ${preco} moedas`));
+    b.onclick = async () => {
+      if (moedas() < preco) { toast(`Faltam ${preco - moedas()} moedas para ${it.nome}.`); return; }
+      if (b.dataset.certeza !== '1') { b.dataset.certeza = '1'; linha.textContent = 'Toque de novo para comprar'; return; }
+      if (await comprar(id, it.nome)) renderPromos();
+    };
+    grade.appendChild(b);
+  }
+}
+function abrirPromos(abre) {
+  $('#modal-promo').hidden = !abre;
+  if (abre) renderPromos();
+}
+$('#btn-promo').onclick = () => abrirPromos(true);
+$('#promo-ok').onclick = () => abrirPromos(false);
+$('#modal-promo').onclick = e => { if (e.target === e.currentTarget) abrirPromos(false); };
+
+// ── Presente do dia: 20 moedas por dia de visita, até 5 dias na semana (segunda a domingo).
+// O quinto dia da mesma semana vale mais 50. Semana nova, barra zerada.
+const PRESENTE_DIA = 20, PRESENTE_SEMANA = 50, PRESENTE_DIAS = 5;
+const DATA_OK = /^\d{4}-\d{2}-\d{2}$/;
+function loginValido(l) {
+  if (!l || typeof l !== 'object' || !DATA_OK.test(String(l.s || ''))) return { s: '', d: [] };
+  const d = [...new Set((Array.isArray(l.d) ? l.d : []).map(String).filter(x => DATA_OK.test(x) && x >= l.s))].sort().slice(0, PRESENTE_DIAS);
+  return { s: l.s, d };
+}
+const diasDaSemana = c => (c && c.login.s === chaveDia(segundaDe(0)) ? c.login.d : []);
+const temPresente = () => { const c = estado.conta, d = diasDaSemana(c); return !!c && !!c.char && d.length < PRESENTE_DIAS && !d.includes(hojeTexto()); };
+function renderPresente() {
+  const c = estado.conta;
+  $('#btn-presente').hidden = $('#btn-promo').hidden = !estado.usuario || !c || !c.char;
+  if (!c) return;
+  const pode = temPresente(), d = diasDaSemana(c), n = d.length;
+  $('#presente-ponto').hidden = !pode;
+  if ($('#modal-presente').hidden) return;
+  const barra = $('#presente-barra');
+  barra.textContent = '';
+  for (let i = 0; i < PRESENTE_DIAS; i++) {
+    const p = el('li', i < n ? 'feito' : i === n && pode ? 'hoje' : '');
+    p.append(el('i', '', i < n ? '✓' : String(i + 1)), el('small', '', i === PRESENTE_DIAS - 1 ? `+${PRESENTE_DIA + PRESENTE_SEMANA}` : `+${PRESENTE_DIA}`));
+    barra.appendChild(p);
+  }
+  const quinto = n === PRESENTE_DIAS - 1;
+  $('#presente-texto').textContent = pode
+    ? (quinto ? `Quinto dia da semana! Hoje são ${PRESENTE_DIA} moedas e mais ${PRESENTE_SEMANA} de bônus.` : `Dia ${n + 1} de ${PRESENTE_DIAS} nesta semana. Entre em ${PRESENTE_DIAS} dias, de segunda a domingo, e ganhe mais ${PRESENTE_SEMANA} moedas.`)
+    : n >= PRESENTE_DIAS ? 'Semana completa! Na segunda-feira a barra recomeça.'
+      : `Presente de hoje resgatado. Volte amanhã: ${n} de ${PRESENTE_DIAS} dias nesta semana.`;
+  $('#presente-resgatar').hidden = !pode;
+  $('#presente-resgatar').textContent = `Resgatar +${PRESENTE_DIA + (quinto ? PRESENTE_SEMANA : 0)} moedas`;
+  $('#presente-ok').classList.toggle('principal', !pode);
+}
+function abrirPresente(abre) {
+  $('#modal-presente').hidden = !abre;
+  if (abre) { renderPresente(); (temPresente() ? $('#presente-resgatar') : $('#presente-ok')).focus(); }
+}
+function resgatarPresente() {
+  if (!temPresente()) return;
+  const quinto = diasDaSemana(estado.conta).length === PRESENTE_DIAS - 1, total = PRESENTE_DIA + (quinto ? PRESENTE_SEMANA : 0);
+  mutarConta(c => {
+    const s = chaveDia(segundaDe(0)), hoje = hojeTexto();
+    if (c.login.s !== s) c.login = { s, d: [] };
+    if (c.login.d.includes(hoje) || c.login.d.length >= PRESENTE_DIAS) return;
+    c.login.d.push(hoje);
+    c.bonus += PRESENTE_DIA + (c.login.d.length === PRESENTE_DIAS ? PRESENTE_SEMANA : 0);
+  });
+  tocar('moeda');
+  toast(`Presente do dia: +${total} moedas`);
+  festejarMoedas(total, 300);
+  renderPresente();
+}
+// Abre sozinho na primeira visita do dia, e também quando o dia vira com a página aberta.
+function conferirPresente() {
+  if (!temPresente()) return;
+  const hoje = hojeTexto(), chave = 'pomo-presente-' + (estado.usuario ? estado.usuario.id || estado.usuario.uid || '' : '');
+  if (LS.get(chave, '') === hoje || document.querySelector('.fundo-modal:not([hidden])')) return;
+  LS.set(chave, hoje);
+  abrirPresente(true);
+}
+$('#btn-presente').onclick = () => abrirPresente(true);
+$('#presente-ok').onclick = () => abrirPresente(false);
+$('#presente-resgatar').onclick = resgatarPresente;
+$('#modal-presente').onclick = e => { if (e.target === e.currentTarget) abrirPresente(false); };
+
 let comprando = false;
 async function comprar(id, nome) {
-  const preco = precoDe(id);
+  const preco = precoHoje(id);
   if (comprando || !estado.conta) return false;
   comprando = true;
   await descarregar();
@@ -578,7 +703,7 @@ function sincronizarBoneco(i, o) {
   }
   if (!atual) {
     const b = criarBoneco({
-      pai: cena, mesa, assento: i, emotes, agora, modelo: () => modeloDe(i), petDe: j => (bonecos[j] ? bonecos[j].b.petInfo : null), visitaPet: () => visitaAoPet(i), vez: () => vezNoObjeto(i), cenario: () => cenario, atracao: () => (atracaoAtiva() ? atracao : null), char: o.char, eq: o.eq,
+      pai: cena, mesa, assento: i, emotes, agora, modelo: () => modeloDe(i), petDe: j => (bonecos[j] ? bonecos[j].b.petInfo : null), visitaPet: () => visitaAoPet(i), encontroPet: () => encontroDe(i), vez: () => vezNoObjeto(i), cenario: () => cenario, atracao: () => (atracaoAtiva() ? atracao : null), char: o.char, eq: o.eq,
       aoChegar: onde => { if (o.uid === uid()) aoChegar(onde); },
       aoComer: id => { if (o.uid === uid()) aoComer(id); }
     });
@@ -1132,7 +1257,11 @@ let credito = { foco: null, t: 0, sala: '', feitos: 0, acumulado: 0 }, tUltimoTi
 // Resumo da sessão: guarda como a conta estava quando a sessão começou (ou quando a pessoa entrou nela)
 // e, no fim, mostra a diferença. Fica no sessionStorage para sobreviver a um recarregamento.
 let sessao = null;
-const fotoDaConta = () => ({ ms: estado.conta.focoMs + pend.ms, pomos: estado.conta.pomos + pend.pomos, feitas: estado.conta.feitas, bonus: estado.conta.bonus });
+const fotoDaConta = () => ({ ms: estado.conta.focoMs + pend.ms, pomos: estado.conta.pomos + pend.pomos, feitas: estado.conta.feitas, bonus: estado.conta.bonus + pend.pomos * BONUS_FOCO });
+// Moedas saltando sobre a cabeça do meu personagem.
+function festejarMoedas(n, atraso = 0) {
+  setTimeout(() => { const b = meuBoneco(); if (b) b.ganharMoedas(n); }, atraso);
+}
 function conferirSessao(s, c) {
   if (!estado.conta || estado.meu < 0 || !s.timer.seed) return;
   const chave = estado.salaId + ':' + s.timer.seed;
@@ -1149,8 +1278,11 @@ function conferirSessao(s, c) {
   guardar();
   const agoraC = fotoDaConta(), ms = Math.max(0, agoraC.ms - sessao.ms), pomos = Math.max(0, agoraC.pomos - sessao.pomos);
   if (ms < 60000 && !pomos) return;   // sessão pulada até o fim
+  // Sessão completa: todos os pomodoros dela feitos, sem pular nenhum.
+  const completa = pomos > 0 && pomos >= c.feitos;
+  if (completa) { mutarConta(k => { k.bonus += BONUS_SESSAO; }); festejarMoedas(BONUS_SESSAO, 1400); }
   mostrarResumo({ ms, pomos, feitas: Math.max(0, agoraC.feitas - sessao.feitas),
-    moedas: Math.max(0, Math.floor(agoraC.ms / MS_POR_MOEDA) - Math.floor(sessao.ms / MS_POR_MOEDA) + agoraC.bonus - sessao.bonus) });
+    moedas: Math.max(0, Math.floor(agoraC.ms / MS_POR_MOEDA) - Math.floor(sessao.ms / MS_POR_MOEDA) + agoraC.bonus - sessao.bonus) + (completa ? BONUS_SESSAO : 0) });
 }
 function mostrarResumo(r) {
   const dl = $('#resumo-dados'), c = estado.conta, seq = sequenciaDias(c);
@@ -1180,7 +1312,7 @@ function creditar(s, c, t) {
   // Pomodoro concluído só conta para quem ficou nele quase inteiro.
   const F = s.cfg.foco * 60000;
   for (let i = credito.feitos; i < c.feitos; i++) {
-    if (credito.acumulado >= F * 0.9) { pend.pomos++; credito.acumulado = Math.max(0, credito.acumulado - F); contarPomoNaTarefa(); }
+    if (credito.acumulado >= F * 0.9) { pend.pomos++; festejarMoedas(BONUS_FOCO); credito.acumulado = Math.max(0, credito.acumulado - F); contarPomoNaTarefa(); }
     else credito.acumulado = 0;
   }
   credito.feitos = c.feitos;
@@ -1245,6 +1377,7 @@ function tique() {
   }
   creditar(s, c, t);
   conferirSessao(s, c);
+  conferirPresente();
   contarLeitura(c, t);
   tUltimoTique = t;
   if (t - tUltimaDescarga > 60000) { tUltimaDescarga = t; descarregar(); }
@@ -1491,15 +1624,17 @@ addEventListener('keydown', e => {
 });
 
 // Cenários
+function escolherCena(id) {
+  LS.set('pomo-cena', id);
+  if (!estado.usuario) { estado.sala.cena = id; renderSala(); return; }
+  mutar(s => { s.cena = id; return s; });
+}
 for (const id of CENAS) {
+  if (CENARIOS[id].meta) continue;   // os de meta coletiva ganham o botão mais abaixo, com cadeado
   const b = el('button', 'cenario vidro', null, { 'aria-pressed': 'false', title: 'Cenário: ' + CENARIOS[id].nome });
   b.dataset.id = id;
   b.append(el('i'), document.createTextNode(CENARIOS[id].nome));
-  b.onclick = () => {
-    LS.set('pomo-cena', id);
-    if (!estado.usuario) { estado.sala.cena = id; renderSala(); return; }
-    mutar(s => { s.cena = id; return s; });
-  };
+  b.onclick = () => escolherCena(id);
   $('#cenarios').appendChild(b);
 }
 
@@ -1553,7 +1688,7 @@ function renderMetas() {
   if (!id || $('#modal-doa').hidden) return;
   const meta = METAS[id], m = metasDoc.metas[id], doado = doadoNa(id), falta = meta.custo - doado;
   $('#doa-falta').textContent = falta > 0 ? `Faltam ${falta} moedas` : 'Meta batida!';
-  $('#doa-sub').textContent = falta > 0 ? `${doado} de ${meta.custo} moedas doadas` : 'O cenário está em preparação e chega em breve.';
+  $('#doa-sub').textContent = falta > 0 ? `${doado} de ${meta.custo} moedas doadas` : 'Cenário liberado para todos. Obrigado a quem doou!';
   $('#doa-estado').textContent = falta > 0 ? 'Cenário bloqueado · meta de todos' : 'Cenário desbloqueado por todos';
   // Pizza: uma fatia por pessoa, do tamanho do que ela doou em relação à meta; o que falta fica em cinza.
   let fatias = Object.entries(m.d).map(([u, p]) => ({ n: p.n + (u === uid() ? ' (você)' : ''), v: p.v })).sort((a, b) => b.v - a.v);
@@ -1641,7 +1776,8 @@ for (const id of Object.keys(METAS)) {
   const b = el('button', 'cenario vidro bloqueado', null, { type: 'button', 'aria-haspopup': 'dialog' });
   b.dataset.id = id;
   b.append(el('i'), document.createTextNode(METAS[id].nome));
-  b.onclick = () => abrirMeta(id);
+  // Bloqueado: abre o painel de doações. Desbloqueado: entra no cenário (e, já estando nele, mostra quem doou).
+  b.onclick = () => { if (faltaNa(id) > 0 || !CENARIOS[id] || estado.sala.cena === id) abrirMeta(id); else escolherCena(id); };
   $('#cenarios').appendChild(b);
 }
 $('#doa-fechar').onclick = fecharMeta;
@@ -2139,7 +2275,7 @@ function porFoto(img, fazer) {
 }
 // base: o manequim em quem mostrar roupas e acessórios (a pele e as cores de quem escolhe).
 function cartaoItem(it, equipado, atual, base) {
-  const meuItem = tem(it.id), preco = precoDe(it.id);
+  const meuItem = tem(it.id), preco = precoHoje(it.id), precoCheio = precoDe(it.id);
   const b = el('button', 'item', null, { 'aria-current': String(atual === it.id) });
   b.dataset.id = it.id;
   b.dataset.estado = equipado ? 'equipado' : meuItem ? 'tenho' : 'bloqueado';
@@ -2149,7 +2285,7 @@ function cartaoItem(it, equipado, atual, base) {
   b.append(img, el('b', '', it.nome));
   if (!meuItem) {
     const p = el('small');
-    p.dataset.r = String(RARIDADES.indexOf(raridade(preco)));
+    p.dataset.r = String(RARIDADES.indexOf(raridade(precoCheio)));
     p.append(el('i', 'moeda'), String(preco));
     b.appendChild(p);
   }
@@ -2168,14 +2304,14 @@ function mostrarDetalhe(caixa, it, opc) {
   caixa.textContent = '';
   if (!it) { caixa.hidden = true; return; }
   caixa.hidden = false;
-  const meuItem = tem(it.id), preco = precoDe(it.id);
+  const meuItem = tem(it.id), preco = precoHoje(it.id), precoCheio = precoDe(it.id);
   caixa.dataset.estado = meuItem ? 'tenho' : 'bloqueado';
   if (opc.capa) { const c = el('span', 'capa'); c.style.setProperty('--cor', meuItem ? it.cor : '#3a3530'); caixa.appendChild(c); }
   else { const img = new Image(); img.alt = ''; porFoto(img, so => miniatura(it.id, opc.base, so)); caixa.appendChild(img); }
   const txt = el('div');
   txt.append(el('b', '', it.nome || it.titulo), el('p', '', it.desc || (it.autor ? 'de ' + it.autor : '')));
   if (it.efeito) txt.appendChild(el('span', 'efeito', 'Efeito no próximo pomodoro: ' + EFEITOS[it.efeito].toLowerCase()));
-  if (!meuItem && preco) { const r = el('span', 'rar', raridade(preco)); r.dataset.r = String(RARIDADES.indexOf(raridade(preco))); txt.appendChild(r); }
+  if (!meuItem && preco) { const r = el('span', 'rar', raridade(precoCheio)); r.dataset.r = String(RARIDADES.indexOf(raridade(precoCheio))); txt.appendChild(r); }
   caixa.appendChild(txt);
   if (meuItem) {
     if (opc.acao) { const b = el('button', 'botao principal', opc.acao); b.onclick = opc.aoUsar; caixa.appendChild(b); }
@@ -2560,7 +2696,7 @@ function renderLeitor() {
     if (meuLivro) txt.appendChild(barra);
     const fim = el('span', 'pct');
     if (meuLivro) fim.textContent = pct >= 100 ? 'Lido' : lendo === l.id ? `Lendo · ${pct}%` : pct + '%';
-    else fim.append(el('i', 'moeda'), String(precoDe(l.id)));
+    else fim.append(el('i', 'moeda'), String(precoHoje(l.id)));
     b.append(capa, txt, fim);
     b.onclick = () => { if (meuLivro) lerLivro(lendo === l.id ? '' : l.id); else { livroVisto = l.id; renderLeitor(); } };
     lista.appendChild(b);
@@ -2635,6 +2771,7 @@ function conferirConquistas() {
   if (!novas.length) return;
   conqOcupado = true;
   const total = novas.reduce((s, q) => s + q.moedas, 0);
+  festejarMoedas(total);
   toast(novas.length === 1 ? `Conquista: ${novas[0].nome}! +${total} moedas` : `${novas.length} conquistas novas! +${total} moedas`);
   tocar('marca');
   livroChaveConq = '';
@@ -2770,7 +2907,9 @@ function renderConta() {
   const c = estado.conta;
   $('#btn-conta').hidden = !estado.usuario || !c;
   if (metaAberta) renderMetas();
-  if (!c) return;
+  if (!c) { renderPresente(); return; }
+  renderPresente();
+  if (!$('#modal-promo').hidden) renderPromos();
   const m = String(moedas());
   $('#moedas').textContent = m;
   document.querySelectorAll('[data-moedas]').forEach(e => { e.textContent = m; });
@@ -3800,6 +3939,51 @@ document.addEventListener('visibilitychange', () => {
 const relogio = new THREE.Clock(), ativos = new Set(), participantes = [];
 let tCena = 0;
 // Avança a cena (câmera, cenário, personagens) em dt segundos.
+// ── Encontro de pets: de tempos em tempos, dois bichos à toa se juntam para brincar.
+// Vale para os pets de dois jogadores e para o bicho do cenário. A escolha segue o relógio,
+// então todo mundo na sala vê o mesmo par.
+const ENC_JANELA = 40, ENC_DURA = 18, ENC_RAIO = 2.55;
+let encontro = null, tEncEmote = 0;
+const encontroDe = i => (encontro ? encontro[i] || null : null);
+function planejarEncontros(dt) {
+  const seg = Date.now() / 1000, n = Math.floor(seg / ENC_JANELA), bicho = cenario && cenario.pet;
+  let chamado = null;
+  encontro = null;
+  if (seg - n * ENC_JANELA < ENC_DURA) {
+    const livres = [];
+    bonecos.forEach((o, i) => { if (o && o.b.petLivre) livres.push(i); });
+    const total = livres.length + (bicho && bicho.livre ? 1 : 0);
+    if (total >= 2) {
+      const ia = n % total, ib = (ia + 1 + (n * 7) % (total - 1)) % total;
+      const a = livres[Math.min(ia, ib)], b = Math.max(ia, ib) < livres.length ? livres[Math.max(ia, ib)] : -1;
+      const pa = bonecos[a].b.petInfo.pos, na = bonecos[a].b.ninho;
+      let juntos = false, meio;
+      if (b >= 0) {
+        const pb = bonecos[b].b.petInfo.pos, nb = bonecos[b].b.ninho;
+        const aa = Math.atan2(na[1], na[0]);
+        let d = Math.atan2(nb[1], nb[0]) - aa;
+        if (d > Math.PI) d -= Math.PI * 2; else if (d <= -Math.PI) d += Math.PI * 2;
+        const m = aa + d / 2, s = Math.sign(d) * 0.09;
+        const ta = [Math.cos(m - s) * ENC_RAIO, Math.sin(m - s) * ENC_RAIO], tb = [Math.cos(m + s) * ENC_RAIO, Math.sin(m + s) * ENC_RAIO];
+        juntos = Math.hypot(pa[0] - pb[0], pa[1] - pb[1]) < 0.7;
+        encontro = { [a]: { alvo: ta, olhar: tb, brinca: juntos }, [b]: { alvo: tb, olhar: ta, brinca: juntos } };
+        meio = [(pa[0] + pb[0]) / 2, (pa[1] + pb[1]) / 2];
+      } else {
+        const r = Math.hypot(na[0], na[1]) || 1, perto = [na[0] + na[0] / r * 0.55, na[1] + na[1] / r * 0.55];
+        juntos = Math.hypot(pa[0] - bicho.pos[0], pa[1] - bicho.pos[1]) < 0.8;
+        chamado = { alvo: perto, olhar: na };
+        encontro = { [a]: { alvo: null, olhar: bicho.pos, brinca: juntos } };
+        meio = [(pa[0] + bicho.pos[0]) / 2, (pa[1] + bicho.pos[1]) / 2];
+      }
+      tEncEmote += dt;
+      if (juntos && tEncEmote > 1.6) {
+        tEncEmote = 0;
+        emotes.soltar(Math.random() < 0.6 ? '♥' : '♪', { x: meio[0], y: cenario.altura(meio[0], meio[1]) + 0.5, z: meio[1] }, '#ff8fab', 0.17);
+      }
+    }
+  }
+  if (bicho) bicho.chamar(chamado);
+}
 function simular(dt) {
   const t = tCena += dt;
   if (giro) avancarGiro(dt);
@@ -3810,6 +3994,7 @@ function simular(dt) {
   for (const o of bonecos) if (o && o.b.onde && o.b.onde !== 'assento') ativos.add(o.b.onde);
   if (cenario) cenario.atualizar(t, dt, camera, { ativos, marcas: pronto && estado.meu >= 0 && podeBrincar() });
   mesa.atualizar(t, dt, camera, { fase: pausadoAtual ? 'espera' : faseAtual, marcadores: pronto && estado.meu < 0, sobre });
+  planejarEncontros(dt);
   for (const o of bonecos) if (o) o.b.atualizar(t, dt);
   if (atracao) {
     participantes.length = 0;

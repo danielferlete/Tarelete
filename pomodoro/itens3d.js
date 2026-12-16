@@ -1,8 +1,8 @@
 // Modelos 3D dos itens do catálogo (snacks, diversões, plantas, computadores, pets e seus mimos),
 // as miniaturas usadas no guarda-roupa e na geladeira, e os "emotes" que flutuam sobre os personagens.
 import * as THREE from 'three';
-import { ITEM } from './catalogo.js?v=40';
-import { criarPersonagem } from './personagem.js?v=40';
+import { ITEM } from './catalogo.js?v=43';
+import { criarPersonagem } from './personagem.js?v=43';
 
 const TAU = Math.PI * 2;
 const M = (cor, o) => new THREE.MeshStandardMaterial(Object.assign({ color: cor, roughness: 0.7, metalness: 0 }, o));
@@ -1194,7 +1194,9 @@ const PETS = {
   rato: () => quadrupede({ cor: '#b9b6bd', cor2: '#f3ecee', corpo: [0.042, 0.04, 0.062], cabeca: 0.042, pernaH: 0.018, pernaR: 0.01, focinho: [0.42, 0.36, 0.5], nariz: '#ff8fab', orelha: 'rato', rabo: 'rato' }),
   coelho: () => quadrupede({ cor: '#f7f3ee', cor2: '#ffffff', corpo: [0.072, 0.076, 0.1], cabeca: 0.07, pernaH: 0.04, pernaR: 0.022, focinho: [0.5, 0.36, 0.3], nariz: '#ff8fab', orelha: 'coelho', rabo: 'coelho', pula: true }),
   periquito,
-  galinha
+  galinha,
+  // Gato do cenário do Japão (não se compra): branco de manchas laranja, como os gatos da sorte.
+  neko: bicho(GATO, { cor: '#fbf7f0', cor2: '#ffffff', manchas: '#e8964a', corOlho: '#e8c84a', testa: '#e8964a' })
 };
 
 export function criarPet(id) {
@@ -1238,7 +1240,57 @@ export function criarEmotes(pai) {
     }
     return texturas[chave];
   };
+  let moeda = null;
+  const texMoeda = () => {
+    if (moeda) return moeda;
+    const c = document.createElement('canvas');
+    c.width = c.height = 64;
+    const x = c.getContext('2d');
+    x.fillStyle = '#b8791a'; x.beginPath(); x.arc(32, 32, 29, 0, 7); x.fill();
+    x.fillStyle = '#ffd166'; x.beginPath(); x.arc(32, 32, 25, 0, 7); x.fill();
+    x.fillStyle = '#ffe9a8'; x.beginPath(); x.arc(27, 26, 13, 0, 7); x.fill();
+    x.fillStyle = '#f2b93b'; x.beginPath(); x.arc(32, 32, 15, 0, 7); x.fill();
+    moeda = new THREE.CanvasTexture(c);
+    moeda.colorSpace = THREE.SRGBColorSpace;
+    return moeda;
+  };
+  const texTexto = txt => {
+    const chave = 'txt' + txt;
+    if (!texturas[chave]) {
+      const c = document.createElement('canvas');
+      c.width = 192; c.height = 64;
+      const x = c.getContext('2d');
+      x.font = '900 48px Nunito, system-ui, sans-serif';
+      x.textAlign = 'center';
+      x.textBaseline = 'middle';
+      x.lineWidth = 8;
+      x.lineJoin = 'round';
+      x.strokeStyle = 'rgba(60,35,10,.75)';
+      x.strokeText(txt, 96, 34);
+      x.fillStyle = '#ffd166';
+      x.fillText(txt, 96, 34);
+      const t = new THREE.CanvasTexture(c);
+      t.colorSpace = THREE.SRGBColorSpace;
+      texturas[chave] = t;
+    }
+    return texturas[chave];
+  };
+  const sprite = (map, pos) => {
+    const s = new THREE.Sprite(new THREE.SpriteMaterial({ map, transparent: true, depthWrite: false, depthTest: false, fog: false }));
+    s.position.copy(pos);
+    s.renderOrder = 6;
+    pai.add(s);
+    return s;
+  };
   return {
+    // Moedas ganhas: um punhado salta da cabeça e cai, com o valor subindo no meio.
+    moedas(pos, texto) {
+      for (let i = 0; i < 8; i++) {
+        const a = Math.random() * Math.PI * 2, r = 0.3 + Math.random() * 0.5;
+        vivos.push({ s: sprite(texMoeda(), pos), t: -i * 0.07, vx: Math.cos(a) * r, vz: Math.sin(a) * r, vy: 1.7 + Math.random() * 0.9, tam: 0.19, vida: 1.25, gira: Math.random() * 6 });
+      }
+      vivos.push({ s: sprite(texTexto(texto), pos), t: 0, vx: 0, tam: 0.42, larg: 3, vida: 2.4 });
+    },
     soltar(ch, pos, cor = '#ffffff', tam = 0.2) {
       if (vivos.length > 40) return;
       const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: textura(ch, cor), transparent: true, depthWrite: false, fog: false }));
@@ -1253,11 +1305,22 @@ export function criarEmotes(pai) {
       for (let i = vivos.length - 1; i >= 0; i--) {
         const e = vivos[i];
         e.t += dt;
-        const k = e.t / 1.7;
+        e.s.visible = e.t >= 0;
+        if (e.t < 0) continue;
+        const k = e.t / (e.vida || 1.7);
+        if (e.vy !== undefined) {      // moeda: salta, gira e cai
+          e.vy -= 4.4 * dt;
+          e.s.position.x += e.vx * dt; e.s.position.y += e.vy * dt; e.s.position.z += e.vz * dt;
+          e.s.material.opacity = 1 - k * k * k;
+          e.s.scale.set(e.tam * (0.25 + Math.abs(Math.cos(e.t * 9 + e.gira)) * 0.75), e.tam, 1);
+          if (k >= 1) { pai.remove(e.s); e.s.material.dispose(); vivos.splice(i, 1); }
+          continue;
+        }
         e.s.position.y += dt * 0.34;
         e.s.position.x += e.vx * dt;
         e.s.material.opacity = 1 - k * k;
-        e.s.scale.setScalar(e.tam * (0.6 + Math.min(1, k * 4) * 0.4));
+        const f = e.tam * (0.6 + Math.min(1, k * 4) * 0.4);
+        e.s.scale.set(f * (e.larg || 1), f, 1);
         if (k >= 1) { pai.remove(e.s); e.s.material.dispose(); vivos.splice(i, 1); }
       }
     }

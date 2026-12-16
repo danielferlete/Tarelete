@@ -2,12 +2,13 @@
 // busca o snack na geladeira e come quando clicam nele, marca o quadro de pomodoros, descansa
 // no cantinho, brinca com o pet e participa da atração do intervalo longo.
 import * as THREE from 'three';
-import { criarPersonagem } from './personagem.js?v=40';
-import { criarItem, criarPet, criarLivro, criarProp, criarTarot, descartarObjeto } from './itens3d.js?v=40';
-import { ITEM, LIVRO, normalizarEq } from './catalogo.js?v=40';
+import { criarPersonagem } from './personagem.js?v=43';
+import { criarItem, criarPet, criarLivro, criarProp, criarTarot, descartarObjeto } from './itens3d.js?v=43';
+import { ITEM, LIVRO, normalizarEq } from './catalogo.js?v=43';
 
 const ANEL = 2.05;    // raio do caminho em volta da mesa
 const OBST = 1.9;     // mesa + cadeiras: ninguém atravessa
+const RAIO_PET = 2.5;  // o mais perto da mesa que um pet passa quando vai brincar com outro
 const VOLTA = 2.45;   // raio da corrida com o pet
 const MORDIDA = 2.3, MORDIDAS = 1;   // comer o lanche: uma mordida (ou gole) por clique; ele não acaba
 const V = new THREE.Vector3(), V2 = new THREE.Vector3(), Q = new THREE.Quaternion(), Q2 = new THREE.Quaternion(), E = new THREE.Euler();
@@ -130,6 +131,8 @@ export function criarBoneco(o) {
     return l;
   }
   const petNoChao = () => !!pet && !pet.noOmbro;
+  // Bicho à toa ao lado da cadeira (fora do foco, que é hora de dormir): pode ir brincar com outro.
+  const petLivre = () => petNoChao() && estado === 'lugar' && aqui.id === 'assento' && !(fase === 'foco' && !pausado);
   // Em qual dos quatro lugares do cantinho sentar: quem escolhe é quem clicou (at.v).
   const vaga = () => { const n = at ? parseInt(at.v, 10) : NaN; return n >= 0 && n < 4 ? n : o.assento; };
 
@@ -406,6 +409,7 @@ export function criarBoneco(o) {
     const acao = estado === 'lugar' && aqui.pet ? aqui.pet : '';
     const parado = estado === 'lugar' && acao !== 'correr';
     const visita = !acao && o.visitaPet ? o.visitaPet() : null;   // alguém da mesa veio fazer carinho
+    const enc = !acao && !visita && petLivre() && o.encontroPet ? o.encontroPet() : null;   // outro bicho para brincar
     if (Math.hypot(x - ultimaMigalha[0], z - ultimaMigalha[1]) > 0.12) { ultimaMigalha = [x, z]; trilha.push(ultimaMigalha); }
     let alvo = null, olhar = null, modoParado = 'parado', velPet = Math.max(1.3, vel * 1.1);
     if (acao === 'carinho') { alvo = P_BICHO; olhar = [x, z]; }
@@ -417,6 +421,7 @@ export function criarBoneco(o) {
       if (f === 'voo' || f === 'ida') alvo = P_LANCE;
       else { alvo = P_BICHO; olhar = f === 'arma' ? P_LANCE : [x, z]; }
     } else if (visita) { olhar = visita; trilha.length = 0; }
+    else if (enc) { alvo = enc.alvo; olhar = enc.olhar; trilha.length = 0; }
     else alvo = trilha.length > (parado ? 0 : 4) ? trilha[0] : parado ? petDescanso : null;
     if (acao && acao !== 'correr') trilha.length = 0;
     let andando = false;
@@ -424,7 +429,11 @@ export function criarBoneco(o) {
     if (alvo) {
       const dx = alvo[0] - petPos[0], dz = alvo[1] - petPos[1], d = Math.hypot(dx, dz), p = velPet * dt;
       if (d <= p || d < 0.02) { petPos = alvo.slice(); petChegou = true; if (alvo === trilha[0]) trilha.shift(); }
-      else { petPos[0] += dx / d * p; petPos[1] += dz / d * p; petRot = aprox(petRot, Math.atan2(dx, dz), dt * 12); andando = true; }
+      else {
+        petPos[0] += dx / d * p; petPos[1] += dz / d * p; petRot = aprox(petRot, Math.atan2(dx, dz), dt * 12); andando = true;
+        // Indo ao encontro de outro bicho, ou voltando dele: contorna a mesa e as cadeiras.
+        if ((enc || alvo === petDescanso) && d > 0.7) { const rr = Math.hypot(petPos[0], petPos[1]); if (rr < RAIO_PET) { petPos[0] *= RAIO_PET / rr; petPos[1] *= RAIO_PET / rr; } }
+      }
     }
     let modo = 'parado';
     if (andando) modo = 'andando';
@@ -432,6 +441,7 @@ export function criarBoneco(o) {
       modo = modoParado;
       if (olhar) petRot = aprox(petRot, olharDe(petPos, olhar), dt * 8);
     } else if (visita) petRot = aprox(petRot, olharDe(petPos, visita), dt * 8);
+    else if (enc) { modo = enc.brinca ? 'brincando' : 'parado'; petRot = aprox(petRot, olharDe(petPos, enc.olhar), dt * 8); }
     else if (parado && aqui.id === 'assento') {
       const vez = Math.floor(t / 9) % 2;
       let ver = null;
@@ -675,6 +685,9 @@ export function criarBoneco(o) {
     // Para onde está indo (ou onde está): usado pela câmera
     get alvo() { const l = estado === 'lugar' ? aqui : destino; return l && !l.volta ? l.pos : [x, z]; },
     // Áreas de clique: o pet e o lanche que está na mesa.
+    get petLivre() { return petLivre(); },
+    get ninho() { return NINHO; },
+    ganharMoedas(n) { o.emotes.moedas(cabecaNoMundo(V, 0.3), '+' + n); },
     get alvoPet() { return pet ? pet.alvo : null; },
     // Onde o pet está, para quem vem fazer carinho nele (o de ombro fica com o dono).
     get petInfo() { return pet ? { pos: pet.noOmbro ? [x, z] : petPos.slice(), dono: [x, z], noOmbro: !!pet.noOmbro } : null; },
