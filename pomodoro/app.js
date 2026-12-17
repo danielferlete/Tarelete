@@ -6,21 +6,21 @@ import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import {
   criarPersonagem, normalizarChar, charAleatorio, PRESETS,
   PELES, CORES_CABELO, CORES_ROUPA, CORES_CALCA, CORES_OLHOS, CABELOS, OLHOS, BARBAS, MAQUIAGENS, MARCAS
-} from './personagem.js?v=51';
-import { criarMesa, CENARIOS, CORES_ASSENTO } from './cenarios.js?v=51';
-import { criarBoneco } from './boneco.js?v=51';
-import { criarEmotes, criarPet, criarItem, miniatura, fotoChar, fotoDe, fotoGueixa, fotoNaFila, descartarObjeto } from './itens3d.js?v=51';
+} from './personagem.js?v=52';
+import { criarMesa, CENARIOS, CORES_ASSENTO } from './cenarios.js?v=52';
+import { criarBoneco } from './boneco.js?v=52';
+import { criarEmotes, criarPet, criarItem, miniatura, fotoChar, fotoDe, fotoGueixa, fotoNaFila, descartarObjeto } from './itens3d.js?v=52';
 import {
   ITENS, ITEM, LIVROS, LIVRO, MS_POR_MOEDA, MS_LIVRO, CATEGORIAS_SNACK, EFEITOS,
   EQ_PADRAO, TOTAL_RECOMPENSAS, doSlot, normalizarEq, petsDe, possui, precoDe, raridade
-} from './catalogo.js?v=51';
-import { ATRACOES, atracaoDaVez, criarAtracao } from './atracoes.js?v=51';
-import { criarMusica } from './musica.js?v=51';
-import { criarTelao, lerLink } from './telao.js?v=51';
-import { criarLousa } from './lousa.js?v=51';
-import { HUMORES, HUMOR, REACOES, REACAO, criarEmoji, criarReacao, criarHumores, criarReacoes, PREMIO } from './emojis.js?v=51';
-import { criarBackendFirebase, criarBackendLocal } from './sync.js?v=51';
-import { criarVoz } from './voz.js?v=51';
+} from './catalogo.js?v=52';
+import { ATRACOES, atracaoDaVez, criarAtracao } from './atracoes.js?v=52';
+import { criarMusica } from './musica.js?v=52';
+import { criarTelao, lerLink } from './telao.js?v=52';
+import { criarLousa } from './lousa.js?v=52';
+import { HUMORES, HUMOR, REACOES, REACAO, criarEmoji, criarReacao, criarHumores, criarReacoes, PREMIO } from './emojis.js?v=52';
+import { criarBackendFirebase, criarBackendLocal } from './sync.js?v=52';
+import { criarVoz } from './voz.js?v=52';
 
 const $ = s => document.querySelector(s);
 const LS = {
@@ -1570,7 +1570,29 @@ $('#btn-ajustar').onclick = $('#btn-recolher').onclick = () => {
   const abrir = painelTimer.dataset.config !== 'aberto';
   painelTimer.dataset.config = abrir ? 'aberto' : 'fechado';
   $('#btn-ajustar').setAttribute('aria-expanded', String(abrir));
+  medirTimer();
 };
+// ── Em tela estreita o timer fica no alto e tarefas, chat e menus sobem de baixo. Para nunca se
+// sobreporem: a altura deles é limitada pelo fim do timer (--timer-fim) e, se nem assim couber,
+// quem a pessoa acabou de abrir fica e o outro recolhe.
+const BASE_PAINEL = () => (innerWidth <= 520 ? 224 : innerWidth <= 860 ? 174 : 128);
+const espacoLivre = () => innerHeight - painelTimer.getBoundingClientRect().bottom - BASE_PAINEL();
+let timerFim = 0;
+function medirTimer() {
+  const fim = Math.round(painelTimer.getBoundingClientRect().bottom);
+  document.documentElement.style.setProperty('--timer-fim', fim + 'px');
+  if (innerWidth <= 1140 && fim > timerFim + 4 && espacoLivre() < 170) {
+    for (const p of document.querySelectorAll('.painel[data-aberto=true]')) p.querySelector('.cabecalho').click();
+    for (const m of document.querySelectorAll('.menu:not([hidden])')) m.hidden = true;
+  }
+  timerFim = fim;
+}
+new ResizeObserver(medirTimer).observe(painelTimer);
+addEventListener('resize', medirTimer);
+// Vai abrir algo embaixo: se os ajustes do timer não deixam espaço, eles recolhem.
+function abrirEspaco(minimo) {
+  if (innerWidth <= 1140 && painelTimer.dataset.config === 'aberto' && painelTimer.dataset.status === 'idle' && espacoLivre() < minimo) $('#btn-ajustar').click();
+}
 
 function renderLigas() {
   $('#btn-som').setAttribute('aria-pressed', String(estado.som));
@@ -1828,13 +1850,12 @@ function renderDoca() {
   $('#painel-tarefas').hidden = $('#painel-chat').hidden = !pronto;
   if (!pronto) return;
   const sentado = estado.meu >= 0, livre = podeBrincar(), at = estado.at, eq = estado.conta.eq;
-  botoesDoca.pet.hidden = !ITEM[eq.pet] && !petsDosOutros().length;   // sem pet, o botão serve para o pet dos colegas
-  if (botoesDoca.pet.hidden) fecharMenuPet();
+  botoesDoca.pet.hidden = false;   // sempre: é por aqui que se compram os pets e se brinca com o pet do cenário
   if (eq.diversao !== 'celular' && diversoesMinhas().length < 2) fecharMenuDiv();
   for (const k of ['guarda', 'geladeira', 'ler', 'div', 'pet', 'passear', 'voz']) {
-    const bloqueado = !livre || (!sentado && k !== 'guarda');
+    const bloqueado = !livre || (!sentado && k !== 'guarda' && k !== 'pet');
     botoesDoca[k].style.opacity = bloqueado ? '.45' : '';
-    botoesDoca[k].title = !livre ? MSG_FOCO : !sentado && k !== 'guarda' ? 'Sente à mesa primeiro' : '';
+    botoesDoca[k].title = !livre ? MSG_FOCO : !sentado && k !== 'guarda' && k !== 'pet' ? 'Sente à mesa primeiro' : '';
   }
   botoesDoca.ler.setAttribute('aria-pressed', String(!!at && at.k === 'ler'));
   botoesDoca.div.setAttribute('aria-pressed', String(!!at && at.k === 'div'));
@@ -1975,7 +1996,8 @@ function pedirJanela(qual) {
   definirAt({ k: qual, v: '', t: agora() });
   toast(qual === 'guarda' ? `Indo até: ${cenario.objetos.guarda.nome.toLowerCase()}…` : `Indo até: ${cenario.objetos.geladeira.nome.toLowerCase()}…`);
   clearTimeout(pedidoTimer);
-  pedidoTimer = setTimeout(() => aoChegar(qual), 8000);
+  // A janela abre com o personagem ainda a caminho: no máximo 1,5 s depois do clique.
+  pedidoTimer = setTimeout(() => aoChegar(qual), 1500);
 }
 function aoChegar(onde) {
   if (onde === pedido && estado.at && estado.at.k === onde) {
@@ -2116,7 +2138,6 @@ function conferirVisitaPet() {
 }
 function abrirMenuPet() {
   const eq = estado.conta.eq, it = ITEM[eq.pet], outros = petsDosOutros();
-  if (!it && !outros.length) return;
   fecharMenuPasseio();
   fecharMenuDiv();
   menuPet.textContent = '';
@@ -2131,8 +2152,26 @@ function abrirMenuPet() {
       menuPet.appendChild(b);
     }
   };
+  // Pet do cenário (o gato da casa, a coruja…): o personagem vai até ele.
+  const doCenario = () => {
+    const id = ['gato', 'caranguejo', 'coruja', 'laika', 'neko'].find(k => cenario && cenario.objetos[k]);
+    if (!id) return;
+    menuPet.appendChild(el('span', 'menu-rotulo', 'Pet deste cenário'));
+    const b = el('button', '', cenario.objetos[id].nome, { 'aria-pressed': String(!!estado.at && estado.at.k === id) });
+    b.onclick = () => { fecharMenuPet(); usarObjeto(id); };
+    menuPet.appendChild(b);
+  };
+  const loja = () => {
+    const b = el('button', 'menu-link', it ? 'Trocar de pet e comprar pets, brinquedos e comidas…' : 'Adotar um pet: ver os pets, brinquedos e comidas…');
+    b.onclick = abrirPets;
+    menuPet.appendChild(b);
+  };
   if (!it) {
+    menuPet.appendChild(el('b', 'menu-titulo', 'Pets'));
+    menuPet.appendChild(el('span', 'nota', 'Você ainda não tem um pet.'));
+    loja();
     colegas();
+    doCenario();
     menuPet.hidden = false;
     botoesDoca.pet.setAttribute('aria-expanded', 'true');
     return;
@@ -2178,9 +2217,8 @@ function abrirMenuPet() {
     }
   }
   colegas();
-  const mais = el('button', 'menu-link', 'Mais brinquedos, comidas e pets no guarda-roupa…');
-  mais.onclick = () => { fecharMenuPet(); abaGuarda = 'pets'; pedirJanela('guarda'); };
-  menuPet.appendChild(mais);
+  doCenario();
+  loja();
   menuPet.hidden = false;
   botoesDoca.pet.setAttribute('aria-expanded', 'true');
 }
@@ -2231,6 +2269,7 @@ function fecharTudo() {
   $('#aviso-notif').hidden = true;
 }
 
+doca.addEventListener('click', () => abrirEspaco(300), true);
 doca.addEventListener('click', e => {
   const b = e.target.closest('.acao');
   if (!b) return;
@@ -2255,7 +2294,8 @@ doca.addEventListener('click', e => {
     if (a && a.s) { estado.at = null; return void definirAt({ k: a.k, v: a.v, t: a.t }); }   // continua lendo/lanchando, agora na mesa
     return void definirAt(null);
   }
-  if (acao === 'guarda') { if (permitido(false)) pedirJanela('guarda'); return; }
+  if (acao === 'guarda') { if (permitido(false)) { if (abaGuarda === 'pets') abaGuarda = 'aparencia'; pedirJanela('guarda'); } return; }
+  if (acao === 'pet' && estado.meu < 0) { if (permitido(false)) abrirPets(); return; }     // em pé: só a loja
   if (!permitido()) return;
   if (acao === 'geladeira') pedirJanela('geladeira');
   else if (acao === 'ler') abrirLeitor();
@@ -2346,7 +2386,7 @@ function mostrarDetalhe(caixa, it, opc) {
 // ───────────────────────── Guarda-roupa ─────────────────────────
 
 const modalGuarda = $('#modal-guarda');
-const ABAS = [['aparencia', 'Aparência'], ['rosto', 'Rosto'], ['roupas', 'Roupas'], ['acessorio', 'Acessórios'], ['pets', 'Pets'], ['diversao', 'Diversão'], ['mesa', 'Mesa']];
+const ABAS = [['aparencia', 'Aparência'], ['rosto', 'Rosto'], ['roupas', 'Roupas'], ['acessorio', 'Acessórios'], ['diversao', 'Diversão'], ['mesa', 'Mesa']];
 let abaGuarda = 'aparencia', itemGuarda = '', rascunho = null;
 const charAtual = () => (criando ? rascunho : estado.conta.char);
 // Manequim das miniaturas: a pele e as cores de quem está escolhendo, sem cabelo nem enfeites.
@@ -2571,7 +2611,7 @@ function renderGuarda() {
     gradeItens(corpo, 'Relógios e pulseiras', 'pulso', 'Nada no pulso');
     gradeItens(corpo, 'Tatuagens', 'tatuagem', 'Sem tatuagem');
   } else if (abaGuarda === 'pets') {
-    corpo.appendChild(el('p', 'vazio', 'Na mesa, clique no pet para fazer carinho, correr com ele, jogar o brinquedo ou dar comida.')).style.marginBottom = '10px';
+    corpo.appendChild(el('p', 'vazio', 'Escolha até três pets para levar com você. Na mesa, o botão Pet tem o carinho, a corrida, o brinquedo e a comida.')).style.marginBottom = '10px';
     gradeItens(corpo, 'Companhia (até 3 pets)', 'pet', 'Sem pet');
     gradeItens(corpo, 'Brinquedos', 'brinquedo', 'Nenhum');
     gradeItens(corpo, 'Comidinhas', 'petisco', 'Nenhuma');
@@ -2596,17 +2636,26 @@ for (const [id, nome] of ABAS) {
 }
 function abrirGuarda() {
   if (!estado.conta) return;
-  modalGuarda.dataset.modo = criando ? 'criar' : 'editar';
-  $('#guarda-titulo').textContent = criando ? 'Crie seu personagem' : (cenario && cenario.objetos.guarda ? cenario.objetos.guarda.nome : 'Guarda-roupa');
+  const pets = !criando && abaGuarda === 'pets';      // a loja de pets usa a mesma janela, sem as abas
+  modalGuarda.dataset.modo = criando ? 'criar' : pets ? 'pets' : 'editar';
+  $('#guarda-titulo').textContent = criando ? 'Crie seu personagem' : pets ? 'Pets' : (cenario && cenario.objetos.guarda ? cenario.objetos.guarda.nome : 'Guarda-roupa');
   $('#btn-criar').hidden = !criando;
   itemGuarda = '';
   modalGuarda.hidden = false;
   renderGuarda();
   requestAnimationFrame(() => previa.dimensionar());
 }
+// Loja e escolha de pets, brinquedos e comidas: abre na hora, sem ir até o guarda-roupa.
+function abrirPets() {
+  if (!estado.conta || criando) return;
+  fecharMenuPet();
+  abaGuarda = 'pets';
+  abrirGuarda();
+}
 function fecharGuarda() {
   if (modalGuarda.hidden) return;
   modalGuarda.hidden = true;
+  if (abaGuarda === 'pets') abaGuarda = 'aparencia';
   if (estado.at && estado.at.k === 'guarda') { pedido = ''; definirAt(null); }
 }
 // Primeiro login: montar o personagem é obrigatório (mesmo com um pomodoro rodando).
@@ -3240,11 +3289,12 @@ $('#chat-form').onsubmit = e => {
 for (const p of document.querySelectorAll('.painel')) {
   const cab = p.querySelector('.cabecalho');
   const abrir = aberto => {
+    if (aberto) abrirEspaco(260);
     p.dataset.aberto = String(aberto);
     cab.setAttribute('aria-expanded', String(aberto));
     if (p === painelChat && aberto) { chatNovas = 0; renderSelo(); const l = $('#chat-lista'); l.scrollTop = l.scrollHeight; }
     // No celular não cabem os dois abertos lado a lado: abrir um recolhe o outro.
-    if (aberto && innerWidth <= 520) for (const o of document.querySelectorAll('.painel')) if (o !== p && o.dataset.aberto === 'true') o.querySelector('.cabecalho').click();
+    if (aberto && innerWidth <= 680) for (const o of document.querySelectorAll('.painel')) if (o !== p && o.dataset.aberto === 'true') o.querySelector('.cabecalho').click();
   };
   cab.onclick = () => abrir(p.dataset.aberto !== 'true');
   if (innerWidth <= 1140) abrir(false);

@@ -603,6 +603,9 @@ button.pill:hover{background:#fff}
 .livro .pct{flex:none;font-size:13px;font-weight:900;min-width:44px;text-align:right;display:flex;align-items:center;justify-content:flex-end;gap:4px}
 #btn-criar{width:100%;flex:none}
 #modal-guarda[data-modo=criar] .fechar,#modal-guarda[data-modo=criar] .saldo{display:none}
+#modal-guarda[data-modo=pets] #guarda-abas,#modal-guarda[data-modo=pets] .guarda-previa .campo{display:none}
+/* Tela larga: a barra de atividades não entra embaixo das colunas dos lados. */
+@media (min-width:1141px){#doca{max-width:calc(100vw - 528px)}}
 #aviso-regras pre{white-space:pre-wrap}
 
 @media (max-width:1140px){
@@ -626,14 +629,14 @@ button.pill:hover{background:#fff}
   .passo label{display:block;margin-bottom:3px}
   .passo .linha{width:auto}
   .rodape-timer{grid-area:rodape;flex-direction:row;justify-content:space-between;margin-top:2px}
-  #painel-tarefas{position:fixed;top:auto;left:12px;bottom:120px;width:min(300px,calc(100vw - 24px));max-height:calc(100dvh - 330px)}
+  #painel-tarefas{position:fixed;top:auto;left:12px;bottom:120px;width:min(300px,calc(100vw - 24px));max-height:max(42px,calc(100dvh - var(--timer-fim,210px) - 128px))}
   #lado-direito{display:contents}
   #cenarios{position:fixed;left:50%;bottom:120px;transform:translateX(-50%);display:flex;gap:6px;z-index:9}
   #btn-centralizar{position:fixed;right:12px;bottom:172px;width:42px;height:42px;padding:0;border-radius:50%;z-index:9}
   #btn-centralizar span,#btn-foto span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
   #btn-foto{position:fixed;right:12px;bottom:222px;width:42px;height:42px;padding:0;border-radius:50%;z-index:9}
   #foto-dica{display:none}
-  #painel-chat{position:fixed;right:12px;bottom:120px;width:min(300px,calc(100vw - 24px));max-height:calc(100dvh - 330px);z-index:9}
+  #painel-chat{position:fixed;right:12px;bottom:120px;width:min(300px,calc(100vw - 24px));max-height:max(42px,calc(100dvh - var(--timer-fim,210px) - 128px));z-index:9}
   .painel[data-aberto=false]{width:auto!important;border-radius:999px}
   .painel[data-aberto=false] .cabecalho{padding:10px 14px;gap:8px;font-size:13px}
   .painel[data-aberto=true]{z-index:21!important}
@@ -642,7 +645,7 @@ button.pill:hover{background:#fff}
   #chat-lista{max-height:30dvh}
   #dica{bottom:172px}
   #toast{bottom:220px}
-  .menu{bottom:172px;max-height:max(180px,min(56dvh,calc(100dvh - 390px)))}
+  .menu{bottom:172px;max-height:max(150px,min(56dvh,calc(100dvh - var(--timer-fim,210px) - 180px)))}
   /* Com o chat aberto, os botões redondos de foto e centralizar saem de baixo dele. */
   body:has(#painel-chat[data-aberto=true]) #btn-foto,body:has(#painel-chat[data-aberto=true]) #btn-centralizar{right:calc(min(300px,100vw - 24px) + 20px)}
   .guarda{grid-template-columns:1fr;overflow-y:auto;padding:0 14px 14px}
@@ -651,6 +654,11 @@ button.pill:hover{background:#fff}
   #btn-criar{grid-column:1/-1}
   .aba-corpo{overflow:visible;flex:none}
   .janela.estreita .aba-corpo{overflow-y:auto;flex:1}
+}
+/* Tela estreita: tarefas e chat abertos sobem para cima da fileira dos cenários, em vez de cobri-la. */
+@media (max-width:860px){
+  #painel-tarefas[data-aberto=true],#painel-chat[data-aberto=true]{bottom:166px;max-height:max(42px,calc(100dvh - var(--timer-fim,210px) - 174px))}
+  body:has(.painel[data-aberto=true]) #dica{display:none}
 }
 @media (max-width:520px){
   .pill small,#usuario-nome,.so-largo{display:none}
@@ -679,7 +687,7 @@ button.pill:hover{background:#fff}
   #cenarios{bottom:170px}
   .acoes .botao{padding:8px 8px;font-size:12.5px}
   .config{grid-template-columns:repeat(2,1fr)}
-  #painel-tarefas[data-aberto=true],#painel-chat[data-aberto=true]{width:min(300px,calc(100vw - 96px));z-index:10}
+  #painel-tarefas[data-aberto=true],#painel-chat[data-aberto=true]{width:min(300px,calc(100vw - 96px));z-index:10;bottom:216px;max-height:max(42px,calc(100dvh - var(--timer-fim,220px) - 224px))}
   body:has(#painel-chat[data-aberto=true]) #btn-foto,body:has(#painel-chat[data-aberto=true]) #btn-centralizar{display:none}
   body:has(.menu:not([hidden])) #btn-foto,body:has(.menu:not([hidden])) #btn-centralizar{display:none}
   .acao{padding:8px 10px;font-size:12.5px}
@@ -1191,6 +1199,6 @@ button.pill:hover{background:#fff}
   </div>
 </div>
 
-<script type="module" src="pomodoro/app.js?v=51"></script>
+<script type="module" src="pomodoro/app.js?v=52"></script>
 </body>
 </html>
