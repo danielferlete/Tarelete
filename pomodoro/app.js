@@ -6,21 +6,21 @@ import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import {
   criarPersonagem, normalizarChar, charAleatorio, PRESETS,
   PELES, CORES_CABELO, CORES_ROUPA, CORES_CALCA, CORES_OLHOS, CABELOS, OLHOS, BARBAS, MAQUIAGENS, MARCAS
-} from './personagem.js?v=50';
-import { criarMesa, CENARIOS, CORES_ASSENTO } from './cenarios.js?v=50';
-import { criarBoneco } from './boneco.js?v=50';
-import { criarEmotes, criarPet, criarItem, miniatura, fotoChar, fotoDe, fotoGueixa, fotoNaFila, descartarObjeto } from './itens3d.js?v=50';
+} from './personagem.js?v=51';
+import { criarMesa, CENARIOS, CORES_ASSENTO } from './cenarios.js?v=51';
+import { criarBoneco } from './boneco.js?v=51';
+import { criarEmotes, criarPet, criarItem, miniatura, fotoChar, fotoDe, fotoGueixa, fotoNaFila, descartarObjeto } from './itens3d.js?v=51';
 import {
   ITENS, ITEM, LIVROS, LIVRO, MS_POR_MOEDA, MS_LIVRO, CATEGORIAS_SNACK, EFEITOS,
   EQ_PADRAO, TOTAL_RECOMPENSAS, doSlot, normalizarEq, petsDe, possui, precoDe, raridade
-} from './catalogo.js?v=50';
-import { ATRACOES, atracaoDaVez, criarAtracao } from './atracoes.js?v=50';
-import { criarMusica } from './musica.js?v=50';
-import { criarTelao, lerLink } from './telao.js?v=50';
-import { criarLousa } from './lousa.js?v=50';
-import { HUMORES, HUMOR, REACOES, REACAO, criarEmoji, criarReacao, criarHumores, criarReacoes, PREMIO } from './emojis.js?v=50';
-import { criarBackendFirebase, criarBackendLocal } from './sync.js?v=50';
-import { criarVoz } from './voz.js?v=50';
+} from './catalogo.js?v=51';
+import { ATRACOES, atracaoDaVez, criarAtracao } from './atracoes.js?v=51';
+import { criarMusica } from './musica.js?v=51';
+import { criarTelao, lerLink } from './telao.js?v=51';
+import { criarLousa } from './lousa.js?v=51';
+import { HUMORES, HUMOR, REACOES, REACAO, criarEmoji, criarReacao, criarHumores, criarReacoes, PREMIO } from './emojis.js?v=51';
+import { criarBackendFirebase, criarBackendLocal } from './sync.js?v=51';
+import { criarVoz } from './voz.js?v=51';
 
 const $ = s => document.querySelector(s);
 const LS = {
@@ -96,7 +96,9 @@ const CONQUISTAS = [
   ['seq30', 'Trinta dias seguidos', 'Foque 30 dias seguidos.', 200, (c, x) => [x.seq, 30]],
   ['meta', 'Meta do dia', 'Bata a sua meta diária de foco.', 10, (c, x) => [x.hojeMs >= c.meta * 60000 ? 1 : 0, 1]],
   ['tarefas10', 'Dez tarefas feitas', 'Conclua 10 tarefas.', 20, c => [c.feitas, 10]],
-  ['leitor', 'Leitor', 'Leia um livro até o fim.', 30, c => [Object.keys(c.livros).filter(k => c.livros[k] >= MS_LIVRO).length, 1]]
+  ['leitor', 'Leitor', 'Leia um livro até o fim.', 30, c => [Object.keys(c.livros).filter(k => c.livros[k] >= MS_LIVRO).length, 1]],
+  // A última: todas as outras concluídas. Paga uma vez só, mesmo que entrem conquistas novas depois.
+  ['todas', 'Lenda da Pomotopia', 'Conclua todas as outras conquistas.', 1000, c => [CONQUISTAS.filter(q => q.id !== 'todas' && c.conq[q.id]).length, CONQUISTAS.length - 1]]
 ].map(([id, nome, desc, moedas, p]) => ({ id, nome, desc, moedas, p }));
 const META_PADRAO = 120, META_MIN = 15, META_MAX = 600, META_PASSO = 15;
 const metaValida = v => Math.min(META_MAX, Math.max(META_MIN, Math.round((Number(v) || META_PADRAO) / META_PASSO) * META_PASSO));
