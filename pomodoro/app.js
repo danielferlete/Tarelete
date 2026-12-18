@@ -6,21 +6,21 @@ import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import {
   criarPersonagem, normalizarChar, charAleatorio, PRESETS,
   PELES, CORES_CABELO, CORES_ROUPA, CORES_CALCA, CORES_OLHOS, CABELOS, OLHOS, BARBAS, MAQUIAGENS, MARCAS
-} from './personagem.js?v=57';
-import { criarMesa, CENARIOS, CORES_ASSENTO } from './cenarios.js?v=57';
-import { criarBoneco } from './boneco.js?v=57';
-import { criarEmotes, criarPet, criarItem, miniatura, fotoChar, fotoDe, fotoGueixa, fotoNaFila, descartarObjeto } from './itens3d.js?v=57';
+} from './personagem.js?v=58';
+import { criarMesa, CENARIOS, CORES_ASSENTO } from './cenarios.js?v=58';
+import { criarBoneco } from './boneco.js?v=58';
+import { criarEmotes, criarPet, criarItem, miniatura, fotoChar, fotoDe, fotoGueixa, fotoNaFila, descartarObjeto } from './itens3d.js?v=58';
 import {
   ITENS, ITEM, LIVROS, LIVRO, MS_POR_MOEDA, MS_LIVRO, CATEGORIAS_SNACK, EFEITOS,
   EQ_PADRAO, TOTAL_RECOMPENSAS, doSlot, normalizarEq, petsDe, possui, precoDe, raridade
-} from './catalogo.js?v=57';
-import { ATRACOES, atracaoDaVez, criarAtracao } from './atracoes.js?v=57';
-import { criarMusica } from './musica.js?v=57';
-import { criarTelao, lerLink } from './telao.js?v=57';
-import { criarLousa } from './lousa.js?v=57';
-import { HUMORES, HUMOR, REACOES, REACAO, criarEmoji, criarReacao, criarHumores, criarReacoes, PREMIO } from './emojis.js?v=57';
-import { criarBackendFirebase, criarBackendLocal } from './sync.js?v=57';
-import { criarVoz } from './voz.js?v=57';
+} from './catalogo.js?v=58';
+import { ATRACOES, atracaoDaVez, criarAtracao } from './atracoes.js?v=58';
+import { criarMusica } from './musica.js?v=58';
+import { criarTelao, lerLink } from './telao.js?v=58';
+import { criarLousa } from './lousa.js?v=58';
+import { HUMORES, HUMOR, REACOES, REACAO, criarEmoji, criarReacao, criarHumores, criarReacoes, PREMIO } from './emojis.js?v=58';
+import { criarBackendFirebase, criarBackendLocal } from './sync.js?v=58';
+import { criarVoz } from './voz.js?v=58';
 
 const $ = s => document.querySelector(s);
 const LS = {
@@ -859,6 +859,7 @@ function aoSnapshot(bruto) {
   rebasear();
   salaCarregada = true;
   renderSala();
+  anunciarSala();
   if (primeiroSnapshot) {
     primeiroSnapshot = false;
     if (estado.meu >= 0) {
@@ -968,6 +969,7 @@ function sairSemPedir(msg) {
   descarregar();
   toast(msg);
   renderDoca();
+  largarSala(estado.salaId, estado.sala);
 }
 // Qualquer pessoa da sala pode tirar alguém da mesa (quem ficou com a aba aberta e saiu, por exemplo).
 function removerPessoa(alvo) {
@@ -992,17 +994,21 @@ function levantar() {
     for (const k of Object.keys(s.seats)) if (s.seats[k].uid === eu) delete s.seats[k];
     return s;
   });
+  largarSala(estado.salaId, estado.sala);
 }
 function sairDoAssento(salaId) {
   const eu = uid();
   if (!eu || !estado.backend) return Promise.resolve();
+  let sem = null;
   return gravarSala(salaId, bruto => {
+    sem = null;
     if (!bruto) return undefined;
     const s = normalizarSala(bruto);
     let mudou = false;
     for (const k of Object.keys(s.seats)) if (s.seats[k].uid === eu) { delete s.seats[k]; mudou = true; }
+    if (mudou) sem = s;
     return mudou ? s : undefined;
-  }).catch(() => {});
+  }).then(() => { if (sem) largarSala(salaId, sem); }).catch(() => {});
 }
 
 // Sinal de presença: renova meu assento e tira quem sumiu.
@@ -3485,11 +3491,128 @@ const painelSalas = $('#painel-salas'), btnSalas = $('#btn-salas');
 function abrirSalas(abre) {
   painelSalas.hidden = !abre;
   btnSalas.setAttribute('aria-expanded', String(abre));
+  assinarSalas(abre);
   if (!abre) return;
   $('#salas-atual').textContent = estado.salaId;
   $('#sala-codigo').value = '';
   $('#sala-erro').hidden = true;
-  $('#sala-codigo').focus();
+  renderSalasLista();
+  // No celular o teclado cobriria a lista: lá o campo só ganha foco quando a pessoa toca nele.
+  if (matchMedia('(pointer: fine)').matches) $('#sala-codigo').focus();
+}
+function irParaSala(id) {
+  abrirSalas(false);
+  if (id === estado.salaId) { toast('Você já está nessa sala.'); return; }
+  location.hash = 'sala=' + id;
+  toast('Entrando na sala ' + id + '…');
+}
+
+// ── Salas em curso ──
+// Um documento comum lista as salas com gente sentada à mesa: nome, quem está lá e em que fase.
+// Quem anota é uma pessoa por sala (a do primeiro assento com sinal recente), quando algo muda e a cada
+// 3 minutos; quem sai da mesa tira o próprio nome na hora. Sala sem anotação há 6 minutos some da lista.
+// O documento só é lido com o painel aberto, para não gastar leituras à toa.
+const DOC_SALAS = 'comum.salas';   // tem ponto no nome: nunca coincide com uma sala
+const SALA_VALE = 360000, SALA_RENOVA = 180000;
+const FASES_SALA = ['foco', 'pausa', 'ocioso', 'fim'];
+function normalizarSalas(b) {
+  const salas = {}, fonte = b && b.salas && typeof b.salas === 'object' ? b.salas : {};
+  for (const [id, e] of Object.entries(fonte)) {
+    if (!/^[a-z0-9-]{1,24}$/.test(id) || !e || typeof e !== 'object') continue;
+    const nomes = (Array.isArray(e.nomes) ? e.nomes : []).slice(0, 4).map(x => String(x || '').slice(0, 20).replace(MEIO_EMOJI, '') || 'Alguém');
+    if (!nomes.length) continue;
+    salas[id] = { nomes, f: FASES_SALA.includes(e.f) ? e.f : 'ocioso', p: !!e.p, fim: Number(e.fim) || 0, ts: Number(e.ts) || 0 };
+  }
+  return { v: 1, salas };
+}
+// Resumo de uma sala para a lista (null = ninguém na mesa).
+function resumoDaSala(s, t, semMim) {
+  const eu = uid(), nomes = [];
+  for (let i = 0; i < 4; i++) {
+    const o = vivo(s.seats[i], t);
+    if (o && !(semMim && o.uid === eu)) nomes.push((o.nome || 'Alguém').slice(0, 20).replace(MEIO_EMOJI, ''));
+  }
+  if (!nomes.length) return null;
+  const c = calcular(s, t), corre = (c.fase === 'foco' || c.fase === 'pausa') && !c.pausado;
+  return { r: { nomes, f: c.fase, p: c.pausado, fim: corre ? Math.round(t + c.restante) : 0, ts: Math.round(t) }, chave: nomes.join('|') + c.fase + c.pausado + c.indice };
+}
+let anunciada = { id: '', chave: '', ts: 0 }, anunciando = false;
+function gravarResumo(id, r, chave) {
+  if (!estado.backend || !estado.usuario) return;
+  anunciando = true;
+  anunciada = { id, chave, ts: agora() };
+  estado.backend.transacao(DOC_SALAS, bruto => {
+    const d = normalizarSalas(bruto), t = agora();
+    for (const k of Object.keys(d.salas)) if (t - d.salas[k].ts > SALA_VALE) delete d.salas[k];
+    if (r) d.salas[id] = r;
+    else if (d.salas[id]) delete d.salas[id];
+    else return undefined;
+    return d;
+  }).catch(e => { anunciada.ts = 0; console.warn(e); }).finally(() => { anunciando = false; });
+}
+// Chamado a cada 5 s e a cada foto da sala: anota a minha sala se eu for quem anota por ela.
+function anunciarSala() {
+  const s = estado.sala, t = agora(), eu = uid(), i = estado.quero;
+  if (!eu || !s || !salaCarregada || anunciando || i < 0) return;
+  const meu = vivo(s.seats[i], t);
+  if (!meu || meu.uid !== eu) return;
+  for (let k = 0; k < i; k++) { const o = vivo(s.seats[k], t); if (o && t - o.seen < 75000) return; }
+  const res = resumoDaSala(s, t);
+  if (!res) return;
+  if (anunciada.id === estado.salaId && anunciada.chave === res.chave && t - anunciada.ts < SALA_RENOVA) return;
+  gravarResumo(estado.salaId, res.r, res.chave);
+}
+// Saí da mesa: a lista já fica sem o meu nome (ou sem a sala, se eu era o último).
+function largarSala(id, s) {
+  if (!s || !estado.usuario) return;
+  const res = resumoDaSala(s, agora(), true);
+  gravarResumo(id, res ? res.r : null, '');
+}
+let salasDoc = normalizarSalas(null), cancelarSalas = null, salasLidas = false;
+function assinarSalas(liga) {
+  if (cancelarSalas) { cancelarSalas(); cancelarSalas = null; }
+  salasLidas = false;
+  $('#salas-lista').dataset.chave = '';
+  if (!liga || !estado.backend || !estado.usuario) return;
+  cancelarSalas = estado.backend.assinar(DOC_SALAS, b => { salasDoc = normalizarSalas(b); salasLidas = true; renderSalasLista(); }, tratarErro);
+}
+function textoFaseSala(e, t) {
+  if (e.f === 'foco' || e.f === 'pausa') {
+    if (e.p) return e.f === 'foco' ? 'Foco pausado' : 'Pausa com o relógio parado';
+    const min = Math.ceil((e.fim - t) / 60000), nome = e.f === 'foco' ? 'Em foco' : 'Na pausa';
+    return min > 0 ? `${nome}, faltam ${min} min` : nome;
+  }
+  return e.f === 'fim' ? 'Sessão encerrada' : 'Ainda não começou';
+}
+function renderSalasLista() {
+  if (painelSalas.hidden) return;
+  const lista = $('#salas-lista'), t = agora();
+  const salas = Object.entries(salasDoc.salas).filter(([, e]) => t - e.ts < SALA_VALE)
+    .sort((a, b) => (b[0] === estado.salaId) - (a[0] === estado.salaId) || b[1].nomes.length - a[1].nomes.length || a[0].localeCompare(b[0]));
+  const chave = salasLidas + '|' + estado.salaId + '|' + salas.map(([id, e]) => id + e.nomes.join(',') + textoFaseSala(e, t)).join('|');
+  $('#salas-carregando').hidden = salasLidas;
+  $('#salas-vazio').hidden = !salasLidas || salas.length > 0;
+  if (chave === lista.dataset.chave) return;
+  lista.dataset.chave = chave;
+  lista.textContent = '';
+  if (!salasLidas) return;
+  for (const [id, e] of salas) {
+    const aqui = id === estado.salaId, n = e.nomes.length, fase = textoFaseSala(e, t);
+    const b = el('button', 'sala-item' + (aqui ? ' aqui' : '')), topo = el('span', 'sala-topo'), ponto = el('i', 'sala-ponto');
+    b.type = 'button';
+    ponto.dataset.f = e.p ? 'pausado' : e.f;
+    const qtd = el('span', 'sala-n', String(n)), icone = $('#btn-pessoas svg');
+    if (icone) qtd.prepend(icone.cloneNode(true));
+    topo.append(ponto, el('b', '', id));
+    if (aqui) topo.append(el('em', '', 'você está aqui'));
+    topo.append(qtd);
+    b.append(topo, el('span', 'sala-gente', e.nomes.join(', ')), el('small', 'sala-fase', fase));
+    b.setAttribute('aria-label', `Sala ${id}${aqui ? ' (você está aqui)' : ''}: ${n} ${n === 1 ? 'pessoa' : 'pessoas'}, ${e.nomes.join(', ')}. ${fase}.`);
+    b.onclick = () => irParaSala(id);
+    const li = el('li');
+    li.append(b);
+    lista.append(li);
+  }
 }
 btnSalas.onclick = () => abrirSalas(painelSalas.hidden);
 document.addEventListener('pointerdown', e => { if (!painelSalas.hidden && !e.target.closest('#painel-salas,#btn-salas')) abrirSalas(false); });
@@ -3502,10 +3625,7 @@ $('#form-sala').onsubmit = e => {
     erro.hidden = false;
     return;
   }
-  abrirSalas(false);
-  if (id === estado.salaId) { toast('Você já está nessa sala.'); return; }
-  location.hash = 'sala=' + id;
-  toast('Entrando na sala ' + id + '…');
+  irParaSala(id);
 };
 $('#btn-nova-sala').onclick = () => {
   const letras = 'abcdefghjkmnpqrstuvwxyz23456789';
@@ -4253,7 +4373,11 @@ function animar() {
 
 function ligarRelogio() {
   let n = 0;
-  const bater = () => { tique(); if (++n % (BATIDA / 500) === 0) batida(); };
+  const bater = () => {
+    tique();
+    if (++n % (BATIDA / 500) === 0) batida();
+    if (n % 10 === 0) { anunciarSala(); renderSalasLista(); }
+  };
   // Worker: o navegador não segura o timer quando a aba fica em segundo plano.
   try {
     const w = new Worker(URL.createObjectURL(new Blob(['setInterval(()=>postMessage(0),500)'], { type: 'text/javascript' })));
