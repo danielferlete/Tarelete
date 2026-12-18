@@ -63,6 +63,19 @@ a.pill:hover{background:#fff}
 .pill small{font-size:11px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var(--suave)}
 .mini{border:1px solid var(--borda);background:rgba(255,255,255,.7);border-radius:999px;padding:5px 11px;font-size:12px;font-weight:800;white-space:nowrap}
 .mini:hover:not(:disabled){background:#fff}
+/* Ícones com o nome guardado: ao passar o mouse, o botão desliza e abre mostrando o nome (como no Instagram).
+   Em tela de toque não há "passar o mouse": fica só o ícone, e o nome vai para os leitores de tela. */
+.rot{display:inline-block;max-width:0;opacity:0;overflow:hidden;white-space:nowrap;vertical-align:middle;transition:max-width .28s ease,opacity .2s ease,margin-left .28s ease}
+@media (hover:hover){.abre:hover .rot,.abre:focus-visible .rot{max-width:180px;opacity:1;margin-left:7px}}
+@media (prefers-reduced-motion:reduce){.rot{transition:none}}
+.sala-pill{gap:6px;padding-left:12px}
+.sala-nome{display:inline-flex;align-items:center;gap:5px;font-weight:800;min-width:0}
+.sala-nome svg{width:15px;height:15px;flex:none;color:var(--suave)}
+.ic-mini{display:inline-flex;align-items:center;padding:5px 8px}
+.ic-mini svg{width:16px;height:16px;flex:none}
+#pessoas-n{margin-left:4px}
+#btn-conta{gap:0}
+#btn-conta #moedas{margin-left:6px}
 
 /* Coluna da esquerda: timer em caixa vertical e, abaixo, as tarefas */
 #lado-esquerdo{position:fixed;left:12px;top:64px;width:236px;display:flex;flex-direction:column;gap:8px;z-index:11;max-height:calc(100dvh - 76px);pointer-events:none}
@@ -126,7 +139,7 @@ a.pill:hover{background:#fff}
 .liga:hover{background:rgba(0,0,0,.06)}
 .liga[aria-pressed=true]{color:var(--tinta)}
 .rodape-timer .resumo{font-weight:800;padding:3px 6px}
-.mini-abrir{display:inline-flex;align-items:center;gap:5px;border:0;background:transparent;font:inherit;font-size:12px;font-weight:800;color:var(--suave);padding:3px 6px;border-radius:8px;cursor:pointer}
+.mini-abrir{display:inline-flex;align-items:center;gap:0;border:0;background:transparent;font:inherit;font-size:12px;font-weight:800;color:var(--suave);padding:3px 6px;border-radius:8px;cursor:pointer}
 .mini-abrir:hover,.mini-abrir[aria-pressed=true]{color:var(--tinta)}
 .mini-abrir[hidden]{display:none}
 .rodape-timer .ligas{display:flex;flex-wrap:wrap;justify-content:center}
@@ -147,7 +160,8 @@ a.pill:hover{background:#fff}
 [aria-checked=true]>.chave::after{transform:translateX(10px)}
 @media (prefers-reduced-motion:reduce){.chave,.chave::after{transition:none}}
 /* Som e Avisos do pomodoro: a mesma chave, em tamanho pequeno. */
-.rodape-timer .liga{position:relative;padding-left:6px}
+.rodape-timer .liga{position:relative;display:inline-flex;align-items:center;padding-left:6px}
+.rodape-timer .liga svg{width:15px;height:15px;flex:none}
 .rodape-timer .liga::before{width:22px;height:12px;border-radius:6px;margin-right:5px;vertical-align:-2px;background:#c9beb4;transition:background .18s}
 .rodape-timer .liga::after{content:"";position:absolute;left:7.5px;top:50%;width:9px;height:9px;margin-top:-4.5px;border-radius:50%;background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.3);transition:transform .18s}
 .rodape-timer .liga[aria-pressed=true]::before{background:var(--folha)}
@@ -186,9 +200,11 @@ a.pill:hover{background:#fff}
 
 /* Assentos */
 #assentos{position:fixed;left:50%;bottom:12px;transform:translateX(-50%);display:flex;gap:6px;padding:6px;border-radius:999px;z-index:9;max-width:calc(100vw - 24px)}
-.assento{display:flex;align-items:center;gap:7px;border:1px solid transparent;background:transparent;border-radius:999px;padding:7px 12px 7px 9px;font-size:13px;font-weight:800;white-space:nowrap;overflow:hidden}
+.assento{display:flex;align-items:center;gap:0;border:1px solid transparent;background:transparent;border-radius:999px;padding:7px 12px 7px 9px;font-size:13px;font-weight:800;white-space:nowrap;overflow:hidden}
 .assento i{width:12px;height:12px;border-radius:50%;flex:none;background:var(--cor)}
-.assento b{font-weight:800;overflow:hidden;text-overflow:ellipsis;max-width:110px}
+.assento b{margin-left:7px;font-weight:800;overflow:hidden;text-overflow:ellipsis;max-width:110px}
+.assento b:empty{display:none}
+.assento[data-estado=livre]{padding:9px}
 .assento[data-estado=livre]{color:var(--suave)}
 .assento[data-estado=livre] i{background:transparent;box-shadow:inset 0 0 0 2px var(--cor)}
 .assento[data-estado=meu]{background:#fff;border-color:var(--borda)}
@@ -227,6 +243,17 @@ a.pill:hover{background:#fff}
 .painel[data-aberto=false] .corpo{display:none}
 .painel .corpo{display:flex;flex-direction:column;gap:8px;min-height:0}
 .cabecalho small{font-weight:800;color:var(--suave);margin-left:4px}
+.cabecalho>span:first-child{display:inline-flex;align-items:center;min-width:0}
+.ic-painel{width:18px;height:18px;flex:none;margin-right:7px}
+/* Tarefas e chat recolhidos: só o ícone (com a contagem); o nome abre ao passar o mouse. */
+.painel[data-aberto=false] .ic-painel{margin-right:0}
+.painel[data-aberto=false] .nome-painel{display:inline-block;max-width:0;opacity:0;overflow:hidden;white-space:nowrap;transition:max-width .28s ease,opacity .2s ease,margin-left .28s ease}
+@media (hover:hover){.painel[data-aberto=false] .cabecalho:hover .nome-painel,.painel[data-aberto=false] .cabecalho:focus-visible .nome-painel{max-width:120px;opacity:1;margin-left:7px}}
+.painel[data-aberto=false] .seta{display:none}
+/* Na tela larga, recolhido vira uma pílula encostada no lado dele, em vez de uma barra vazia. */
+.painel[data-aberto=false]{border-radius:999px}
+#painel-tarefas[data-aberto=false]{align-self:flex-start}
+#painel-chat[data-aberto=false]{align-self:flex-end}
 .selo{display:inline-block;min-width:18px;padding:1px 6px;border-radius:999px;background:var(--tomate);color:#fff;font-size:11px;font-weight:900;text-align:center;margin-left:6px}
 .vazio{margin:0;font-size:12.5px;color:var(--suave);line-height:1.45}
 .entrada{display:flex;gap:6px}
@@ -253,11 +280,11 @@ a.pill:hover{background:#fff}
 .x:hover{background:rgba(0,0,0,.08);color:var(--tinta)}
 #tarefas-limpar{margin:0;align-self:flex-start}
 #lado-direito{position:fixed;right:12px;top:64px;width:236px;display:flex;flex-direction:column;gap:8px;z-index:9;max-height:calc(100dvh - 210px)}
-#cenarios{position:static;display:grid;grid-template-columns:1fr 1fr;gap:6px}
-.cenario{width:auto;gap:8px;padding:5px 8px 5px 5px;border-radius:14px}
-.cenario i{width:32px;height:32px;border-radius:9px}
+#cenarios{position:static;display:flex;flex-wrap:wrap;justify-content:flex-end;gap:6px}
+.cenario{width:auto;gap:0;padding:4px;border-radius:999px;font-size:0}
+.cenario i{width:32px;height:32px;border-radius:50%}
 .cenario[data-id=lua] i{background:radial-gradient(circle at 70% 28%,#4a90d9 0 15%,transparent 16%),radial-gradient(circle at 22% 20%,#fff 0 3%,transparent 4%),radial-gradient(circle at 42% 40%,#fff 0 2%,transparent 3%),linear-gradient(#0b0f24 0 62%,#b4b8c4 62%)}
-#btn-centralizar,#btn-foto{display:flex;align-items:center;justify-content:center;gap:8px;padding:8px 12px;border-radius:14px;font-size:13px;font-weight:800;flex:none}
+#btn-centralizar,#btn-foto{display:inline-flex;align-items:center;justify-content:center;gap:0;padding:10px;border-radius:999px;font-size:13px;font-weight:800;flex:none;align-self:flex-end}
 #btn-centralizar:hover,#btn-foto:hover{background:#fff}
 #btn-centralizar svg,#btn-foto svg{flex:none}
 /* Modo foto: some toda a interface, fica só a cena 3D e o disparador */
@@ -299,7 +326,7 @@ body.modo-foto>:not(#camada-telao):not(#cena):not(#veu):not(#foto-barra):not(#fo
 button.pill{border:1px solid rgba(255,255,255,.7);padding-right:12px}
 button.pill:hover{background:#fff}
 #moedas{font-weight:900}
-#usuario-nome{color:var(--suave);max-width:120px;overflow:hidden;text-overflow:ellipsis}
+#usuario-nome{color:var(--suave)}
 #painel-conta{position:fixed;top:60px;right:12px;width:272px;padding:16px;border-radius:20px;z-index:30}
 #painel-pessoas{position:fixed;top:60px;right:12px;width:min(300px,calc(100vw - 24px));padding:16px;border-radius:20px;z-index:30}
 #painel-salas{position:fixed;top:60px;right:12px;width:min(300px,calc(100vw - 24px));padding:16px;border-radius:20px;z-index:30}
@@ -312,11 +339,8 @@ button.pill:hover{background:#fff}
 #painel-salas .vazio{margin:8px 0 0;font-size:12px}
 #painel-salas #btn-nova-sala{width:100%;margin-top:10px}
 #painel-pessoas h3,#painel-salas h3,#painel-livro h3{margin:0 0 10px;font-size:15px;font-weight:900}
-#btn-livro{padding:7px 14px 7px 11px;display:flex;align-items:center;gap:7px;min-height:40px}
-#btn-livro b{font-size:13.5px;font-weight:900}
 /* Em tela média a barra da sala encurta os textos para caber o nome Estatísticas. */
 @media (max-width:900px){.topo .pill small,.topo .so-largo{display:none}.topo .so-estreito{display:inline}.topo svg.so-estreito{vertical-align:-2px}}
-@media (max-width:640px){#btn-livro{padding:7px 10px}#btn-livro b{display:none}}
 #painel-livro{position:fixed;top:60px;left:12px;width:min(300px,calc(100vw - 24px));padding:16px;border-radius:20px;z-index:30}
 .livro-nums{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:14px}
 .livro-nums div{background:rgba(255,255,255,.7);border:1px solid var(--borda);border-radius:14px;padding:9px 11px}
@@ -355,7 +379,8 @@ button.pill:hover{background:#fff}
 #pessoas-rank li span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #pessoas-rank li em{font-style:normal;font-weight:900}
 #pessoas-rank li i{grid-column:2/-1;height:5px;border-radius:999px;min-width:3px}
-.icone-topo{position:relative;display:grid;place-items:center;min-width:40px;min-height:40px;padding:0 10px}
+.icone-topo{position:relative;display:inline-flex;align-items:center;justify-content:center;min-width:40px;min-height:40px;padding:0 10px}
+.icone-topo svg{width:18px;height:18px;flex:none}
 .icone-topo .ponto{position:absolute;top:5px;right:5px;width:10px;height:10px;border-radius:50%;background:var(--tomate);box-shadow:0 0 0 2px #fff}
 #btn-presente:has(.ponto:not([hidden])) svg{animation:presente-balanca 1.6s ease-in-out infinite;color:var(--tomate)}
 @keyframes presente-balanca{0%,60%,100%{transform:rotate(0)}70%{transform:rotate(-12deg)}85%{transform:rotate(10deg)}}
@@ -428,7 +453,13 @@ button.pill:hover{background:#fff}
 /* Atividades */
 #doca{position:fixed;left:50%;bottom:66px;transform:translateX(-50%);display:flex;gap:4px;padding:5px;border-radius:999px;z-index:9;max-width:calc(100vw - 24px);overflow-x:auto;scrollbar-width:none}
 #doca::-webkit-scrollbar{display:none}
-.acao{border:1px solid transparent;background:transparent;border-radius:999px;padding:8px 13px;font-size:13px;font-weight:800;white-space:nowrap}
+.acao{position:relative;display:inline-flex;align-items:center;flex:none;border:1px solid transparent;background:transparent;border-radius:999px;padding:8px 9px;font-size:13px;font-weight:800;white-space:nowrap}
+.acao>svg{width:21px;height:21px;flex:none}
+.acao.tarot{padding:8px 13px}
+.acao .cont{position:absolute;top:1px;right:1px;min-width:15px;height:15px;padding:0 4px;box-sizing:border-box;border-radius:999px;background:var(--tomate);color:#fff;font-size:9.5px;font-weight:900;line-height:15px;text-align:center;box-shadow:0 0 0 2px #fff}
+.acao .cont[hidden]{display:none}
+.acao.mic .ic-mudo,.acao.mic.mudo .ic-aberto{display:none}
+.acao.mic.mudo .ic-mudo{display:block}
 .acao:hover:not(:disabled){background:#fff}
 .acao[aria-pressed=true]{background:var(--tinta);color:#fff}
 .acao.voltar{background:var(--tomate);color:#fff}
@@ -444,7 +475,7 @@ button.pill:hover{background:#fff}
 .menu .menu-chips button{border:1px solid var(--borda);background:rgba(255,255,255,.7);border-radius:999px;padding:4px 10px;font-size:12px}
 .menu .menu-chips button[aria-pressed=true]{background:var(--tinta);border-color:var(--tinta);color:#fff}
 .menu button.menu-link{font-size:12px;color:var(--suave);text-decoration:underline}
-.acao.ligado::after{content:"";display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--tomate);margin-left:6px;vertical-align:1px}
+.acao.ligado::after{content:"";position:absolute;top:5px;right:5px;width:7px;height:7px;border-radius:50%;background:var(--tomate);box-shadow:0 0 0 2px #fff}
 .menu .nota{padding:0 12px 6px;font-size:12px;line-height:1.35;font-weight:700;color:var(--suave);overflow-wrap:anywhere}
 .menu .entrada{padding:0 6px 6px}
 .menu button.cheio,.menu button.cheio:hover{background:var(--tinta);color:#fff;padding:7px 14px}
@@ -634,7 +665,7 @@ button.pill:hover{background:#fff}
   .rodape-timer{grid-area:rodape;flex-direction:row;justify-content:space-between;margin-top:2px}
   #painel-tarefas{position:fixed;top:auto;left:12px;bottom:120px;width:min(300px,calc(100vw - 24px));max-height:max(42px,calc(100dvh - var(--timer-fim,210px) - 128px))}
   #lado-direito{display:contents}
-  #cenarios{position:fixed;left:50%;bottom:120px;transform:translateX(-50%);display:flex;gap:6px;z-index:9}
+  #cenarios{position:fixed;left:50%;bottom:120px;transform:translateX(-50%);display:flex;flex-wrap:nowrap;gap:6px;z-index:9}
   #btn-centralizar{position:fixed;right:12px;bottom:172px;width:42px;height:42px;padding:0;border-radius:50%;z-index:9}
   #btn-centralizar span,#btn-foto span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
   #btn-foto{position:fixed;right:12px;bottom:222px;width:42px;height:42px;padding:0;border-radius:50%;z-index:9}
@@ -670,12 +701,16 @@ button.pill:hover{background:#fff}
   .topo{gap:5px}
   .topo .pill{gap:5px;padding-left:10px;padding-right:6px;min-width:0}
   .topo .pill .mini{padding:5px 8px}
-  #btn-livro{padding:7px 8px}
   #btn-conta{padding-left:9px;padding-right:9px;flex:none}
   .topo{gap:6px}
   .pill{padding-left:10px;gap:6px}
   a.pill{padding:5px 13px}
-  #sala-nome{max-width:52px}
+  #sala-nome{max-width:60px}
+  .sala-nome{flex:none}
+  .sala-nome svg{display:none}
+  .topo .sala-pill{padding-left:9px;padding-right:4px;gap:2px}
+  .topo .sala-pill .ic-mini{padding:5px}
+  .ic-mini svg{width:15px;height:15px}
   .assento{padding:7px 9px 7px 7px;font-size:12px}
   .assento b{max-width:64px}
   #tempo{font-size:34px}
@@ -767,25 +802,24 @@ button.pill:hover{background:#fff}
 
 <header class="topo">
   <div class="marca-topo pill vidro" aria-label="Pomotopia"><canvas id="marca-tomate" width="100" height="80" aria-hidden="true"></canvas><b>Pomotopia</b></div>
-  <button class="pill vidro" id="btn-livro" type="button" aria-haspopup="true" aria-expanded="false" title="Estatísticas: seu tempo de foco" aria-label="Estatísticas de foco" hidden>
-    <svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true"><path d="M12 6.5C10 5 7 4.6 4 5v13c3-.4 6 0 8 1.5 2-1.5 5-1.9 8-1.5V5c-3-.4-6 0-8 1.5z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M12 6.5v13" stroke="currentColor" stroke-width="1.8"/></svg><b>Estatísticas</b>
-  </button>
-  <button class="pill vidro icone-topo" id="btn-presente" type="button" title="Presente do dia" aria-label="Presente do dia" hidden>
+  <button class="pill vidro icone-topo abre" id="btn-livro" type="button" aria-haspopup="true" aria-expanded="false" aria-label="Estatísticas de foco" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 20v-8M12 20V5M19 20v-8"/><path d="M3 20.5h18"/></svg><span class="rot">Estatísticas</span></button>
+  <button class="pill vidro icone-topo abre" id="btn-presente" type="button" aria-label="Presente do dia" hidden>
     <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"><path d="M4 11h16v9H4zM3 7.5h18V11H3zM12 7.5V20M12 7.5c-1.2-3.6-5.4-3.6-5 -1 .3 1.200 2.800 1 5 1zm0 0c1.200-3.600 5.400-3.600 5-1-.3 1.200-2.800 1-5 1z"/></svg>
-    <i class="ponto" id="presente-ponto" hidden></i>
+    <span class="rot">Presente do dia</span><i class="ponto" id="presente-ponto" hidden></i>
   </button>
-  <button class="pill vidro icone-topo" id="btn-promo" type="button" title="Promoções de hoje" aria-label="Promoções de hoje" hidden>
+  <button class="pill vidro icone-topo abre" id="btn-promo" type="button" aria-label="Promoções de hoje" hidden>
     <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3.500 12.800V4.500h8.300l8.700 8.700-8.300 8.300z"/><path d="M9.500 14.500l5-5"/><circle cx="9.600" cy="9.800" r=".9"/><circle cx="14.400" cy="14.300" r=".9"/></svg>
+    <span class="rot">Promoções de hoje</span>
   </button>
   <div class="espaco"></div>
-  <div class="pill vidro">
-    <small>Sala</small><span id="sala-nome">tarelete</span>
-    <button class="mini" id="btn-convidar" type="button"><span class="so-largo">Copiar convite</span><span class="so-estreito">Convidar</span></button>
-    <button class="mini" id="btn-pessoas" type="button" aria-haspopup="true" aria-expanded="false" title="Quem está na sala: ver e remover pessoas" aria-label="Pessoas na sala"><span class="so-largo">Pessoas </span><svg class="so-estreito" viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><circle cx="12" cy="8" r="4" fill="currentColor"/><path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7z" fill="currentColor"/></svg> <b id="pessoas-n">0</b></button>
-    <button class="mini" id="btn-salas" type="button" aria-haspopup="true" aria-expanded="false" title="Entrar em outra sala pelo código ou criar uma nova">Trocar<span class="so-largo">&nbsp;de sala</span></button>
+  <div class="pill vidro sala-pill">
+    <span class="sala-nome" title="Código da sala"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 11 12 4l8 7v8.5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1z"/><path d="M10 20.5v-6h4v6"/></svg><span id="sala-nome">tarelete</span></span>
+    <button class="mini ic-mini abre" id="btn-convidar" type="button" aria-label="Copiar convite" title="Copiar o link de convite da sala"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/></svg><span class="rot">Copiar convite</span></button>
+    <button class="mini ic-mini abre" id="btn-pessoas" type="button" aria-haspopup="true" aria-expanded="false" aria-label="Pessoas na sala"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c0-3.6 2.9-6 6.5-6s6.5 2.4 6.5 6"/><path d="M16 4.6a3.5 3.5 0 0 1 0 6.8M18 14.3c2.1.7 3.5 2.6 3.5 5.7"/></svg><b id="pessoas-n">0</b><span class="rot">Pessoas</span></button>
+    <button class="mini ic-mini abre" id="btn-salas" type="button" aria-haspopup="true" aria-expanded="false" aria-label="Trocar de sala"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3.5H6.5A1.5 1.5 0 0 0 5 5v14a1.5 1.5 0 0 0 1.5 1.5H14"/><path d="M11 12h10M18 9l3 3-3 3"/></svg><span class="rot">Trocar de sala</span></button>
   </div>
-  <button class="pill vidro" id="btn-conta" type="button" aria-haspopup="true" aria-expanded="false" title="Sua conta, moedas e estatísticas" hidden>
-    <i class="moeda" aria-hidden="true"></i><b id="moedas">0</b><span id="usuario-nome"></span>
+  <button class="pill vidro abre" id="btn-conta" type="button" aria-haspopup="true" aria-expanded="false" aria-label="Sua conta e moedas" hidden>
+    <i class="moeda" aria-hidden="true"></i><b id="moedas">0</b><span id="usuario-nome" class="rot"></span>
   </button>
 </header>
 
@@ -902,15 +936,15 @@ button.pill:hover{background:#fff}
   <div class="rodape-timer">
     <span class="resumo" id="resumo"></span>
     <span class="ligas">
-      <button class="liga" id="btn-som" type="button" aria-pressed="true" title="Sons do pomodoro: começo e fim do foco e das pausas">Som</button>
-      <button class="liga" id="btn-avisos" type="button" aria-pressed="false">Avisos</button>
-      <button class="mini-abrir" id="btn-mini" type="button" aria-pressed="false" title="Mini timer: uma janelinha que fica por cima de tudo, com o tempo, a pausa e a tarefa em foco" hidden><svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><rect x="12" y="11" width="7" height="6" rx="1" fill="currentColor" stroke="none"/></svg>Mini timer</button>
+      <button class="liga abre" id="btn-som" type="button" aria-pressed="true" aria-label="Som do pomodoro" title="Sons do pomodoro: começo e fim do foco e das pausas"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z"/><path d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11"/></svg><span class="rot">Som</span></button>
+      <button class="liga abre" id="btn-avisos" type="button" aria-pressed="false" aria-label="Avisos"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 16.5V11a6 6 0 0 1 12 0v5.5l1.5 2h-15z"/><path d="M10 20.5a2 2 0 0 0 4 0"/></svg><span class="rot">Avisos</span></button>
+      <button class="mini-abrir abre" id="btn-mini" aria-label="Mini timer" type="button" aria-pressed="false" title="Mini timer: uma janelinha que fica por cima de tudo, com o tempo, a pausa e a tarefa em foco" hidden><svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><rect x="12" y="11" width="7" height="6" rx="1" fill="currentColor" stroke="none"/></svg><span class="rot">Mini timer</span></button>
     </span>
   </div>
 </section>
 
 <aside class="vidro painel" id="painel-tarefas" data-aberto="true" aria-label="Tarefas" hidden>
-  <button class="cabecalho" id="tarefas-cabecalho" type="button" aria-expanded="true"><span>Tarefas<small id="tarefas-conta"></small></span><span class="seta">▼</span></button>
+  <button class="cabecalho" id="tarefas-cabecalho" type="button" aria-expanded="true" aria-label="Tarefas"><span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="ic-painel"><path d="M4 6.5 5.5 8 8 5.5M4 12.5 5.5 14 8 11.5M4 18.5 5.5 20 8 17.5M11 7h9M11 13h9M11 19h9"/></svg><span class="nome-painel">Tarefas</span><small id="tarefas-conta"></small></span><span class="seta">▼</span></button>
   <div class="corpo">
     <ul id="tarefas-lista"></ul>
     <p class="vazio" id="tarefas-vazio">Escreva o que você quer fazer nesta sessão.</p>
@@ -925,16 +959,16 @@ button.pill:hover{background:#fff}
 
 <div id="lado-direito">
   <nav id="cenarios" aria-label="Cenário"></nav>
-  <button class="vidro" id="btn-centralizar" type="button" title="Voltar à visão geral da sala">
+  <button class="vidro abre" id="btn-centralizar" type="button" aria-label="Recentralizar" title="Voltar à visão geral da sala">
     <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="6.5"/><circle cx="12" cy="12" r="1.7" fill="currentColor" stroke="none"/><path d="M12 2v3.5M12 18.5V22M2 12h3.5M18.5 12H22"/></svg>
-    <span>Recentralizar</span>
+    <span class="rot">Recentralizar</span>
   </button>
-  <button class="vidro" id="btn-foto" type="button" title="Modo foto: esconde a interface e deixa só a sala">
+  <button class="vidro abre" id="btn-foto" type="button" aria-label="Modo foto" title="Modo foto: esconde a interface e deixa só a sala">
     <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 8.5a2 2 0 0 1 2-2h2l1.4-2h6.2l1.4 2h2a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2z"/><circle cx="12" cy="12.8" r="3.6"/></svg>
-    <span>Modo foto</span>
+    <span class="rot">Modo foto</span>
   </button>
   <aside class="vidro painel" id="painel-chat" data-aberto="false" aria-label="Chat da sala" hidden>
-    <button class="cabecalho" id="chat-cabecalho" type="button" aria-expanded="false"><span>Chat<b class="selo" id="chat-novas" hidden></b></span><span class="seta">▼</span></button>
+    <button class="cabecalho" id="chat-cabecalho" type="button" aria-expanded="false" aria-label="Chat"><span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="ic-painel"><path d="M4.5 5h15A1.5 1.5 0 0 1 21 6.5v9a1.5 1.5 0 0 1-1.5 1.5H10l-4.5 3.5V17h-1A1.5 1.5 0 0 1 3 15.5v-9A1.5 1.5 0 0 1 4.5 5z"/></svg><span class="nome-painel">Chat</span><b class="selo" id="chat-novas" hidden></b></span><span class="seta">▼</span></button>
     <div class="corpo">
       <div id="chat-lista" aria-live="polite"></div>
       <p class="vazio" id="chat-vazio">Escreva uma mensagem para começar.</p>
@@ -949,21 +983,21 @@ button.pill:hover{background:#fff}
 
 <div class="vidro" id="dica" hidden>Clique numa cadeira para sentar</div>
 <nav class="vidro" id="doca" aria-label="Atividades" hidden>
-  <button class="acao" data-acao="voz" type="button" aria-pressed="false" hidden>Voz</button>
-  <button class="acao mic" data-acao="mic" type="button" hidden>Microfone aberto</button>
-  <button class="acao" data-acao="guarda" type="button">Guarda-roupa</button>
-  <button class="acao" data-acao="geladeira" type="button">Geladeira</button>
-  <button class="acao" data-acao="ler" type="button" aria-pressed="false">Ler</button>
-  <button class="acao" data-acao="div" type="button" aria-pressed="false" aria-haspopup="true" aria-expanded="false">Diversão</button>
+  <button class="acao abre" data-acao="voz" type="button" aria-label="Voz" aria-pressed="false" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 15v-3a8 8 0 0 1 16 0v3"/><rect x="3" y="14" width="4.5" height="6.5" rx="1.6"/><rect x="16.5" y="14" width="4.5" height="6.5" rx="1.6"/></svg><span class="rot">Voz</span><b class="cont" hidden></b></button>
+  <button class="acao abre mic" data-acao="mic" type="button" aria-label="Microfone aberto" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="ic-aberto"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21M9 21h6"/></svg><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="ic-mudo"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21M9 21h6M4 4l16 16"/></svg><span class="rot">Microfone aberto</span></button>
+  <button class="acao abre" data-acao="guarda" type="button" aria-label="Guarda-roupa"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8.5 4 4 6.5l1.8 4L8 9.8V20h8V9.8l2.2.7 1.8-4L15.5 4c-.6 1.4-1.9 2.3-3.5 2.3S9.1 5.4 8.5 4z"/></svg><span class="rot">Guarda-roupa</span></button>
+  <button class="acao abre" data-acao="geladeira" type="button" aria-label="Geladeira"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="6" y="2.5" width="12" height="19" rx="2.5"/><path d="M6 10h12M9 5.5v2M9 13v3"/></svg><span class="rot">Geladeira</span></button>
+  <button class="acao abre" data-acao="ler" type="button" aria-label="Ler" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 6.5C10 5 7 4.6 4 5v13c3-.4 6 0 8 1.5 2-1.5 5-1.9 8-1.5V5c-3-.4-6 0-8 1.5z"/><path d="M12 6.5v13"/></svg><span class="rot">Ler</span></button>
+  <button class="acao abre" data-acao="div" type="button" aria-label="Diversão" aria-pressed="false" aria-haspopup="true" aria-expanded="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7.5 8h9a4.5 4.5 0 0 1 4.4 5.5l-.5 2.6a2.4 2.4 0 0 1-4.2 1.1L14.5 15h-5l-1.7 2.2a2.4 2.4 0 0 1-4.2-1.1l-.5-2.6A4.5 4.5 0 0 1 7.5 8z"/><path d="M8.5 10.5v3M7 12h3"/><circle cx="15.5" cy="11" r=".7" fill="currentColor"/><circle cx="17" cy="13" r=".7" fill="currentColor"/></svg><span class="rot">Diversão</span></button>
   <button class="acao tarot" data-acao="tarot" type="button" hidden>Consultar tarot</button>
   <button class="acao tarot" data-acao="foto" type="button" hidden>Posar para foto</button>
-  <button class="acao" data-acao="pet" type="button" aria-pressed="false" aria-haspopup="true" aria-expanded="false" hidden>Pet</button>
-  <button class="acao" data-acao="passear" type="button" aria-haspopup="true" aria-expanded="false">Passear</button>
-  <button class="acao" data-acao="telao" type="button" aria-haspopup="true" aria-expanded="false">Telão</button>
-  <button class="acao" data-acao="lousa" type="button" title="Quadro branco da sala">Quadro</button>
-  <button class="acao" data-acao="humor" type="button" aria-haspopup="true" aria-expanded="false">Humor</button>
-  <button class="acao" data-acao="reagir" type="button" aria-haspopup="true" aria-expanded="false">Reagir</button>
-  <button class="acao voltar" data-acao="voltar" type="button" hidden>Voltar à mesa</button>
+  <button class="acao abre" data-acao="pet" type="button" aria-label="Pet" aria-pressed="false" aria-haspopup="true" aria-expanded="false" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="6.3" cy="10.3" r="1.7"/><circle cx="9.6" cy="6" r="1.7"/><circle cx="14.4" cy="6" r="1.7"/><circle cx="17.7" cy="10.3" r="1.7"/><path d="M12 11.8c-2.6 0-5 2.9-5 5 0 1.6 1.4 2.4 2.9 2 .8-.2 1.4-.5 2.1-.5s1.3.3 2.1.5c1.5.4 2.9-.4 2.9-2 0-2.1-2.4-5-5-5z"/></svg><span class="rot">Pet</span></button>
+  <button class="acao abre" data-acao="passear" type="button" aria-label="Passear" aria-haspopup="true" aria-expanded="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s-6.5-5.6-6.5-11a6.5 6.5 0 0 1 13 0c0 5.4-6.5 11-6.5 11z"/><circle cx="12" cy="10" r="2.4"/></svg><span class="rot">Passear</span></button>
+  <button class="acao abre" data-acao="telao" type="button" aria-label="Telão" aria-haspopup="true" aria-expanded="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.5" y="4.5" width="19" height="12.5" rx="2"/><path d="M8 21h8M12 17v4"/></svg><span class="rot">Telão</span></button>
+  <button class="acao abre" data-acao="lousa" type="button" aria-label="Quadro" title="Quadro branco da sala"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3.5" width="18" height="12" rx="1.5"/><path d="M12 15.5V20M8.5 21l3.5-4.5 3.5 4.5M7 8h6M7 11h9"/></svg><span class="rot">Quadro</span></button>
+  <button class="acao abre" data-acao="humor" type="button" aria-label="Humor" aria-haspopup="true" aria-expanded="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M8.5 14.5a4.5 4.5 0 0 0 7 0"/><circle cx="9" cy="10" r=".9" fill="currentColor"/><circle cx="15" cy="10" r=".9" fill="currentColor"/></svg><span class="rot">Humor</span></button>
+  <button class="acao abre" data-acao="reagir" type="button" aria-label="Reagir" aria-haspopup="true" aria-expanded="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20s-7.5-4.4-7.5-10A4.2 4.2 0 0 1 12 7.6 4.2 4.2 0 0 1 19.5 10c0 5.6-7.5 10-7.5 10z"/></svg><span class="rot">Reagir</span></button>
+  <button class="acao abre voltar" data-acao="voltar" type="button" aria-label="Voltar à mesa" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg><span class="rot">Voltar à mesa</span></button>
 </nav>
 <div class="vidro menu" id="menu-passeio" hidden></div>
 <div class="vidro menu" id="menu-pet" hidden></div>
@@ -1203,6 +1237,6 @@ button.pill:hover{background:#fff}
   </div>
 </div>
 
-<script type="module" src="pomodoro/app.js?v=56"></script>
+<script type="module" src="pomodoro/app.js?v=57"></script>
 </body>
 </html>

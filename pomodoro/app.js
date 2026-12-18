@@ -6,21 +6,21 @@ import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import {
   criarPersonagem, normalizarChar, charAleatorio, PRESETS,
   PELES, CORES_CABELO, CORES_ROUPA, CORES_CALCA, CORES_OLHOS, CABELOS, OLHOS, BARBAS, MAQUIAGENS, MARCAS
-} from './personagem.js?v=56';
-import { criarMesa, CENARIOS, CORES_ASSENTO } from './cenarios.js?v=56';
-import { criarBoneco } from './boneco.js?v=56';
-import { criarEmotes, criarPet, criarItem, miniatura, fotoChar, fotoDe, fotoGueixa, fotoNaFila, descartarObjeto } from './itens3d.js?v=56';
+} from './personagem.js?v=57';
+import { criarMesa, CENARIOS, CORES_ASSENTO } from './cenarios.js?v=57';
+import { criarBoneco } from './boneco.js?v=57';
+import { criarEmotes, criarPet, criarItem, miniatura, fotoChar, fotoDe, fotoGueixa, fotoNaFila, descartarObjeto } from './itens3d.js?v=57';
 import {
   ITENS, ITEM, LIVROS, LIVRO, MS_POR_MOEDA, MS_LIVRO, CATEGORIAS_SNACK, EFEITOS,
   EQ_PADRAO, TOTAL_RECOMPENSAS, doSlot, normalizarEq, petsDe, possui, precoDe, raridade
-} from './catalogo.js?v=56';
-import { ATRACOES, atracaoDaVez, criarAtracao } from './atracoes.js?v=56';
-import { criarMusica } from './musica.js?v=56';
-import { criarTelao, lerLink } from './telao.js?v=56';
-import { criarLousa } from './lousa.js?v=56';
-import { HUMORES, HUMOR, REACOES, REACAO, criarEmoji, criarReacao, criarHumores, criarReacoes, PREMIO } from './emojis.js?v=56';
-import { criarBackendFirebase, criarBackendLocal } from './sync.js?v=56';
-import { criarVoz } from './voz.js?v=56';
+} from './catalogo.js?v=57';
+import { ATRACOES, atracaoDaVez, criarAtracao } from './atracoes.js?v=57';
+import { criarMusica } from './musica.js?v=57';
+import { criarTelao, lerLink } from './telao.js?v=57';
+import { criarLousa } from './lousa.js?v=57';
+import { HUMORES, HUMOR, REACOES, REACAO, criarEmoji, criarReacao, criarHumores, criarReacoes, PREMIO } from './emojis.js?v=57';
+import { criarBackendFirebase, criarBackendLocal } from './sync.js?v=57';
+import { criarVoz } from './voz.js?v=57';
 
 const $ = s => document.querySelector(s);
 const LS = {
@@ -1183,9 +1183,9 @@ function toast(msg) {
 
 // Assentos
 const chips = mesa.assentos.map((a, i) => {
-  const b = el('button', 'assento');
+  const b = el('button', 'assento abre');
   b.style.setProperty('--cor', CORES_ASSENTO[i]);
-  b.append(el('i'), el('b'));
+  b.append(el('i'), el('b'), el('span', 'rot'));
   b.onclick = () => cliqueAssento(i);
   $('#assentos').appendChild(b);
   return b;
@@ -1219,8 +1219,10 @@ function renderSala() {
     }
     const chip = chips[i];
     chip.dataset.estado = !o ? 'livre' : sou ? 'meu' : 'outro';
-    chip.lastChild.textContent = !o ? 'Livre' : sou ? 'Você · sair' : (o.nome || 'Alguém');
+    chip.children[1].textContent = !o ? '' : sou ? 'Você' : (o.nome || 'Alguém');
+    chip.children[2].textContent = !o ? 'Sentar aqui' : sou ? 'Levantar' : '';
     chip.title = !o ? 'Sentar aqui' : sou ? 'Levantar da mesa' : (o.nome || '');
+    chip.setAttribute('aria-label', chip.title || 'Lugar ocupado');
     chip.disabled = !estado.usuario;
     rotulos[i].hidden = !o;
     if (!o) baloes[i].el.hidden = pontinhos[i].hidden = true;
@@ -1948,6 +1950,12 @@ renderMetas();
 // ───────────────────────── Atividades do intervalo ─────────────────────────
 
 const doca = $('#doca'), menuPasseio = $('#menu-passeio'), menuPet = $('#menu-pet'), menuDiv = $('#menu-div');
+// Botão de ícone: o nome fica guardado (aparece ao passar o mouse e para leitores de tela).
+function nomear(b, texto) {
+  const r = b.querySelector('.rot');
+  if (r) r.textContent = texto; else b.textContent = texto;
+  b.setAttribute('aria-label', texto);
+}
 const botoesDoca = Object.fromEntries([...doca.querySelectorAll('.acao')].map(b => [b.dataset.acao, b]));
 let pedido = '', pedidoTimer = 0;   // janela (guarda-roupa ou geladeira) que abre quando o personagem chegar lá
 
@@ -2041,10 +2049,13 @@ function renderVoz() {
   const b = botoesDoca.voz, mic = botoesDoca.mic, gente = voz.pessoas(), outros = gente.filter(g => !g.eu).length;
   b.hidden = !voz.suporte;
   b.setAttribute('aria-pressed', String(voz.ativo));
-  b.textContent = voz.entrando ? 'Voz…' : voz.ativo ? 'Voz · sair' : outros ? 'Voz · ' + outros : 'Voz';
+  nomear(b, voz.entrando ? 'Entrando na voz…' : voz.ativo ? 'Sair da voz' : outros ? `Voz (${outros} na conversa)` : 'Voz');
+  const cont = b.querySelector('.cont');
+  cont.hidden = !outros;
+  cont.textContent = String(outros);
   mic.hidden = !voz.ativo;
   mic.classList.toggle('mudo', voz.mudo);
-  mic.textContent = voz.mudo ? 'Microfone mudo' : 'Microfone aberto';
+  nomear(mic, voz.mudo ? 'Microfone mudo' : 'Microfone aberto');
   // Quem está na voz ganha uma bolinha no nome; quem está falando, um contorno verde.
   for (let i = 0; i < 4; i++) {
     const o = estado.sala && estado.sala.seats[i], g = o && gente.find(x => x.uid === o.uid), r = rotulos[i];
@@ -3597,7 +3608,7 @@ const telaoUI = (() => {
 })();
 function renderMenuTelao() {
   const i = telao.info, v = estado.sala ? estado.sala.video : null, nome = nomeTelao(), u = telaoUI;
-  botoesDoca.telao.textContent = nome;
+  nomear(botoesDoca.telao, nome);
   botoesDoca.telao.classList.toggle('ligado', !!v);
   if (!i.seguro) avisoSemSom = false;
   else if (!avisoSemSom && !i.mudo) { avisoSemSom = true; toast(`O vídeo começou sem som. Abra “${nome}” para ligar.`); }
