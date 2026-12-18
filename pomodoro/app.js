@@ -6,21 +6,21 @@ import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import {
   criarPersonagem, normalizarChar, charAleatorio, PRESETS,
   PELES, CORES_CABELO, CORES_ROUPA, CORES_CALCA, CORES_OLHOS, CABELOS, OLHOS, BARBAS, MAQUIAGENS, MARCAS
-} from './personagem.js?v=58';
-import { criarMesa, CENARIOS, CORES_ASSENTO } from './cenarios.js?v=58';
-import { criarBoneco } from './boneco.js?v=58';
-import { criarEmotes, criarPet, criarItem, miniatura, fotoChar, fotoDe, fotoGueixa, fotoNaFila, descartarObjeto } from './itens3d.js?v=58';
+} from './personagem.js?v=59';
+import { criarMesa, CENARIOS, CORES_ASSENTO } from './cenarios.js?v=59';
+import { criarBoneco } from './boneco.js?v=59';
+import { criarEmotes, criarPet, criarItem, miniatura, fotoChar, fotoDe, fotoGueixa, fotoNaFila, descartarObjeto } from './itens3d.js?v=59';
 import {
   ITENS, ITEM, LIVROS, LIVRO, MS_POR_MOEDA, MS_LIVRO, CATEGORIAS_SNACK, EFEITOS,
   EQ_PADRAO, TOTAL_RECOMPENSAS, doSlot, normalizarEq, petsDe, possui, precoDe, raridade
-} from './catalogo.js?v=58';
-import { ATRACOES, atracaoDaVez, criarAtracao } from './atracoes.js?v=58';
-import { criarMusica } from './musica.js?v=58';
-import { criarTelao, lerLink } from './telao.js?v=58';
-import { criarLousa } from './lousa.js?v=58';
-import { HUMORES, HUMOR, REACOES, REACAO, criarEmoji, criarReacao, criarHumores, criarReacoes, PREMIO } from './emojis.js?v=58';
-import { criarBackendFirebase, criarBackendLocal } from './sync.js?v=58';
-import { criarVoz } from './voz.js?v=58';
+} from './catalogo.js?v=59';
+import { ATRACOES, atracaoDaVez, criarAtracao } from './atracoes.js?v=59';
+import { criarMusica } from './musica.js?v=59';
+import { criarTelao, lerLink } from './telao.js?v=59';
+import { criarLousa } from './lousa.js?v=59';
+import { HUMORES, HUMOR, REACOES, REACAO, criarEmoji, criarReacao, criarHumores, criarReacoes, PREMIO } from './emojis.js?v=59';
+import { criarBackendFirebase, criarBackendLocal } from './sync.js?v=59';
+import { criarVoz } from './voz.js?v=59';
 
 const $ = s => document.querySelector(s);
 const LS = {

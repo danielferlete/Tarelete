@@ -43,7 +43,7 @@ export const REACOES = [
   ['palmas', 'Palmas'], ['maos', 'Mãos para cima'], ['coracao', 'Coração'], ['joinha', 'Joinha'], ['risada', 'Risada'], ['uau', 'Uau'],
   ['festa', 'Festa'], ['fogo', 'Fogo'], ['estrela', 'Estrela'], ['foguete', 'Foguete'], ['pena', 'Que pena'],
   ['ampulheta', 'Ampulheta', 'atrasadas'], ['cafe', 'Café', 'depois'], ['sol', 'Sol', 'manha'], ['diamante', 'Diamante', 'menos'],
-  ['email', 'E-mail', 'reuniao']
+  ['email', 'E-mail', 'reuniao'], ['fazol', 'Faz o L']
 ].map(([id, nome, livro]) => ({ id, nome, livro: livro || '' }));
 export const REACAO = Object.fromEntries(REACOES.map(r => [r.id, r]));
 // Prêmio de cada livro: { tipo: 'humor' | 'reacao', id, nome }.
@@ -475,6 +475,28 @@ const MODELOS = {
     g.rotation.z = -0.12;
     return emGrupo(g);
   },
+  // Faz o L: mão aberta para quem olha, indicador para cima, polegar para o lado e os outros três dobrados.
+  fazol() {
+    const g = new THREE.Group(), pele = M('#fde0c4', { roughness: 0.55 }), dobra = M('#f4c9a2', { roughness: 0.6 });
+    const palma = malha(esf(1, 18, 14), pele), dedo = (r, c) => new THREE.CapsuleGeometry(r, c, 4, 10);
+    palma.scale.set(0.37, 0.42, 0.17);
+    g.add(palma);
+    g.add(malha(dedo(0.1, 0.6), pele, 0.21, 0.6, 0));                        // indicador
+    const pol = malha(dedo(0.1, 0.34), pele, 0.51, 0.02, 0);                  // polegar, deitado para a direita
+    pol.rotation.z = 0.45 - Math.PI / 2;
+    g.add(pol);
+    for (const [x, y] of [[-0.25, 0.27], [-0.1, 0.33], [0.05, 0.35]]) {     // dedos dobrados: a junta e a ponta sobre a palma
+      g.add(malha(dedo(0.085, 0.2), pele, x, y, 0.02));
+      g.add(malha(esf(0.078, 12, 10), dobra, x, y - 0.13, 0.12));
+    }
+    const linha = malha(new THREE.TorusGeometry(0.2, 0.02, 6, 18, Math.PI / 2), dobra, 0.14, -0.3, 0.13);
+    linha.rotation.z = Math.PI / 2;                                           // a linha da palma, um quarto de volta
+    g.add(linha);
+    g.position.set(-0.17, -0.28, 0);
+    const o = emGrupo(g);
+    o.scale.setScalar(1.45);
+    return emGrupo(o);
+  },
   email() {
     const g = new THREE.Group(), aba = new THREE.Shape();
     aba.moveTo(-0.78, 0.5); aba.lineTo(0.78, 0.5); aba.lineTo(0, -0.1); aba.closePath();
@@ -529,6 +551,7 @@ export function criarHumores(pai) {
 }
 
 const VIDA = 2.2;
+const RAJADA = { fazol: 11 };   // quantos sobem de cada vez (o padrão é 6)
 // Rajada de emojis que sobe de cima da cabeça de quem reagiu.
 export function criarReacoes(pai) {
   const modelos = {}, vivos = [];
@@ -536,10 +559,11 @@ export function criarReacoes(pai) {
   return {
     soltar(id, origem) {
       if (!tem(MODELOS, id) || vivos.length > 60) return;
-      for (let i = 0; i < 6; i++) {
+      const n = RAJADA[id] || 6, abre = n > 6 ? 1.3 : 0.9;
+      for (let i = 0; i < n; i++) {
         vivos.push({
-          id, o: null, espera: i * 0.13, t: 0, x: origem.x, y: origem.y + 0.12, z: origem.z,
-          dx: (Math.random() - 0.5) * 0.9, dz: (Math.random() - 0.5) * 0.9, fase: Math.random() * TAU,
+          id, o: null, espera: i * (n > 6 ? 0.09 : 0.13), t: 0, x: origem.x, y: origem.y + 0.12, z: origem.z,
+          dx: (Math.random() - 0.5) * abre, dz: (Math.random() - 0.5) * abre, fase: Math.random() * TAU,
           tam: 0.11 + Math.random() * 0.05, vy: 0.5 + Math.random() * 0.3
         });
       }
