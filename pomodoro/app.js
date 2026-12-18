@@ -6,21 +6,21 @@ import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import {
   criarPersonagem, normalizarChar, charAleatorio, PRESETS,
   PELES, CORES_CABELO, CORES_ROUPA, CORES_CALCA, CORES_OLHOS, CABELOS, OLHOS, BARBAS, MAQUIAGENS, MARCAS
-} from './personagem.js?v=52';
-import { criarMesa, CENARIOS, CORES_ASSENTO } from './cenarios.js?v=52';
-import { criarBoneco } from './boneco.js?v=52';
-import { criarEmotes, criarPet, criarItem, miniatura, fotoChar, fotoDe, fotoGueixa, fotoNaFila, descartarObjeto } from './itens3d.js?v=52';
+} from './personagem.js?v=56';
+import { criarMesa, CENARIOS, CORES_ASSENTO } from './cenarios.js?v=56';
+import { criarBoneco } from './boneco.js?v=56';
+import { criarEmotes, criarPet, criarItem, miniatura, fotoChar, fotoDe, fotoGueixa, fotoNaFila, descartarObjeto } from './itens3d.js?v=56';
 import {
   ITENS, ITEM, LIVROS, LIVRO, MS_POR_MOEDA, MS_LIVRO, CATEGORIAS_SNACK, EFEITOS,
   EQ_PADRAO, TOTAL_RECOMPENSAS, doSlot, normalizarEq, petsDe, possui, precoDe, raridade
-} from './catalogo.js?v=52';
-import { ATRACOES, atracaoDaVez, criarAtracao } from './atracoes.js?v=52';
-import { criarMusica } from './musica.js?v=52';
-import { criarTelao, lerLink } from './telao.js?v=52';
-import { criarLousa } from './lousa.js?v=52';
-import { HUMORES, HUMOR, REACOES, REACAO, criarEmoji, criarReacao, criarHumores, criarReacoes, PREMIO } from './emojis.js?v=52';
-import { criarBackendFirebase, criarBackendLocal } from './sync.js?v=52';
-import { criarVoz } from './voz.js?v=52';
+} from './catalogo.js?v=56';
+import { ATRACOES, atracaoDaVez, criarAtracao } from './atracoes.js?v=56';
+import { criarMusica } from './musica.js?v=56';
+import { criarTelao, lerLink } from './telao.js?v=56';
+import { criarLousa } from './lousa.js?v=56';
+import { HUMORES, HUMOR, REACOES, REACAO, criarEmoji, criarReacao, criarHumores, criarReacoes, PREMIO } from './emojis.js?v=56';
+import { criarBackendFirebase, criarBackendLocal } from './sync.js?v=56';
+import { criarVoz } from './voz.js?v=56';
 
 const $ = s => document.querySelector(s);
 const LS = {
@@ -1400,6 +1400,7 @@ function tique() {
 
   const seg = Math.ceil(c.restante / 1000);
   const minutos = String(Math.floor(seg / 60)).padStart(2, '0'), texto = minutos.slice(-2) + String(seg % 60).padStart(2, '0'), cent = minutos.slice(0, -2);
+  renderMini(s, c, cent, texto);
   const rotulo = c.fase === 'ocioso' ? 'Pronto para começar'
     : c.fase === 'foco' ? `Foco ${c.indice + 1} de ${s.cfg.qtd}`
     : c.fase === 'pausa' ? (c.longa ? 'Pausa longa · com atração' : 'Pausa') : 'Sessão concluída';
@@ -1463,11 +1464,117 @@ function tique() {
     const emAndamento = c.fase === 'foco' || c.fase === 'pausa';
     document.title = emAndamento ? `${cent}${texto.slice(0, 2)}:${texto.slice(2)} · ${c.fase === 'foco' ? 'Foco' : c.longa ? 'Pausa longa' : 'Pausa'} — Pomotopia`
       : c.fase === 'fim' ? 'Concluído — Pomotopia' : 'Pomotopia';
+    seloApp(emAndamento ? Math.max(1, Math.ceil(c.restante / 60000)) : 0);
   }
   if (Math.floor(pend.ms / MS_POR_MOEDA) !== moedasPendVistas) { moedasPendVistas = Math.floor(pend.ms / MS_POR_MOEDA); renderConta(); }
   mesa.progresso(c.fase === 'fim' ? 1 : c.fase === 'ocioso' ? 0 : 1 - c.restante / c.duracao, c.fase);
 }
 let moedasPendVistas = 0;
+// Selo no ícone do aplicativo instalado (barra de tarefas do Windows, Dock do Mac): os minutos que faltam
+// da etapa. Só aparece no Pomotopia instalado; numa aba comum o navegador ignora.
+let seloVisto = -1;
+function seloApp(n) {
+  if (n === seloVisto || !('setAppBadge' in navigator)) return;
+  seloVisto = n;
+  (n > 0 ? navigator.setAppBadge(n) : navigator.clearAppBadge()).catch(() => {});
+}
+
+// ── Mini timer: janelinha que fica por cima de tudo (Chrome e Edge do computador), mesmo com o
+// Pomotopia minimizado. Só o tempo, o botão de pausar e a tarefa em foco.
+let mini = null;
+const CSS_MINI = `
+html,body{margin:0;height:100%;background:#fffaf3}
+body{font-family:Nunito,ui-rounded,system-ui,"Segoe UI",sans-serif;color:#2b2622;overflow:hidden;user-select:none;-webkit-font-smoothing:antialiased}
+main{--cor:#8a7f76;width:120px;height:54px;box-sizing:border-box;display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"pontos botao" "tempo botao" "tarefa tarefa";align-content:center;column-gap:5px;padding:3px 5px 3px 6px;border-left:3px solid var(--cor);transform-origin:0 0}
+main[data-fase=foco]{--cor:#e5533d}
+main[data-fase=pausa]{--cor:#3d9a6d}
+.pontos{grid-area:pontos;display:flex;align-items:center;gap:3px;height:9px;overflow:hidden}
+.ponto{position:relative;flex:none;width:6px;height:6px;border-radius:50%;border:1.5px solid #e5533d;box-sizing:border-box}
+.ponto.feito{background:#e5533d}
+.ponto.longa{margin-right:8px}
+.ponto.longa::after{content:"★";position:absolute;left:6px;top:-3px;font-size:8px;line-height:1;color:#e0a100}
+.ponto.atual{animation:pulso 1.4s ease-in-out infinite}
+@keyframes pulso{50%{background:rgba(229,83,61,.45);transform:scale(1.25)}}
+.tempo{grid-area:tempo;display:block;font-size:20px;line-height:1;font-weight:900;font-variant-numeric:tabular-nums}
+main.espera .tempo{opacity:.5}
+button{grid-area:botao;align-self:center;width:20px;height:20px;border:0;border-radius:50%;background:var(--cor);color:#fff;display:grid;place-items:center;cursor:pointer;padding:0}
+button svg{width:10px;height:10px}
+button:disabled{opacity:.4;cursor:default}
+button[hidden]{display:none}
+.tarefa{grid-area:tarefa;display:flex;gap:3px;align-items:center;min-width:0;margin-top:2px;padding-top:2px;border-top:1px solid rgba(0,0,0,.08);font-size:10px;line-height:1.2;font-weight:800}
+.tarefa i{font-style:normal;color:var(--cor)}
+.tarefa span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tarefa.vazia{color:#9a8f86;font-weight:700}
+@media (prefers-reduced-motion:reduce){.ponto.atual{animation:none}}`;
+const MINI_W = 120, MINI_H = 54;
+const ICONE_PAUSAR = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="4" width="5" height="16" rx="1.4" fill="currentColor"/><rect x="14" y="4" width="5" height="16" rx="1.4" fill="currentColor"/></svg>';
+const ICONE_TOCAR = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7.5 4.5v15l12-7.5z" fill="currentColor" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>';
+function montarMini(win) {
+  const d = win.document, fonte = d.createElement('link'), st = d.createElement('style');
+  d.title = 'Pomotopia';
+  fonte.rel = 'stylesheet';
+  fonte.href = 'https://fonts.googleapis.com/css2?family=Nunito:wght@700;800;900&display=swap';
+  st.textContent = CSS_MINI;
+  d.head.append(fonte, st);
+  d.body.innerHTML = '<main data-fase="ocioso"><div class="pontos"></div><b class="tempo" role="timer"></b><button type="button"></button><div class="tarefa"><i aria-hidden="true">◎</i><span></span></div></main>';
+  const m = d.querySelector('main');
+  mini = { win, m, pontos: m.querySelector('.pontos'), tempo: m.querySelector('.tempo'), botao: m.querySelector('button'), tarefa: m.querySelector('.tarefa'), visto: '' };
+  mini.botao.onclick = () => $('#btn-principal').click();
+  // O Chrome tem uma largura mínima própria para essas janelas (por causa da barra com o endereço) e
+  // pode dar mais espaço que o pedido; a pessoa também pode puxar a borda. O conteúdo cresce até
+  // caber na altura e se estica no que sobra de largura: a tarefa ganha espaço e nada fica em branco.
+  const encaixar = () => {
+    const w = win.innerWidth, h = win.innerHeight;
+    if (!w || !h) return;
+    const k = Math.max(0.5, Math.min(w / MINI_W, h / MINI_H));
+    m.style.width = w / k + 'px';
+    m.style.height = h / k + 'px';
+    m.style.transform = `scale(${k})`;
+  };
+  win.addEventListener('resize', encaixar);
+  encaixar();
+  win.requestAnimationFrame(encaixar);
+  win.addEventListener('pagehide', () => { if (mini && mini.win === win) mini = null; marcarMini(); });
+  marcarMini();
+  tique();
+}
+function renderMini(s, c, cent, texto) {
+  if (!mini) return;
+  const roda = (c.fase === 'foco' || c.fase === 'pausa') && !c.pausado, tf = tarefaEmFoco();
+  const fase = c.fase === 'foco' ? `Foco ${c.indice + 1} de ${s.cfg.qtd}` : c.fase === 'pausa' ? (c.longa ? 'Pausa longa' : 'Pausa') : c.fase === 'fim' ? 'Sessão concluída' : 'Pronto para começar';
+  const tempo = `${cent}${texto.slice(0, 2)}:${texto.slice(2)}`;
+  const chave = [c.fase, fase, c.pausado, tempo, tf ? tf.txt : '', !!estado.usuario, s.cfg.qtd, s.cfg.cada, c.feitos, c.indice].join('|');
+  if (chave === mini.visto) return;
+  mini.visto = chave;
+  const acao = roda ? 'Pausar' : c.fase === 'ocioso' ? 'Iniciar' : 'Retomar';
+  mini.m.dataset.fase = c.fase;
+  mini.m.classList.toggle('espera', !!c.pausado);
+  mini.m.title = fase + (c.pausado ? ' · em espera' : '');
+  // Bolinhas dos pomodoros, como no painel do timer: cheias as feitas, estrela onde vem a pausa longa.
+  const p = mini.pontos;
+  while (p.childElementCount < s.cfg.qtd) p.appendChild(mini.win.document.createElement('span')).className = 'ponto';
+  while (p.childElementCount > s.cfg.qtd) p.lastChild.remove();
+  [...p.children].forEach((b, i) => {
+    b.className = 'ponto' + (i < c.feitos ? ' feito' : '') + (i < s.cfg.qtd - 1 && (i + 1) % s.cfg.cada === 0 ? ' longa' : '') + (c.fase === 'foco' && i === c.indice && !c.pausado ? ' atual' : '');
+  });
+  mini.tempo.textContent = tempo;
+  mini.tempo.setAttribute('aria-label', `${fase}: ${tempo}`);
+  mini.botao.hidden = c.fase === 'fim';
+  mini.botao.disabled = !estado.usuario;
+  mini.botao.innerHTML = roda ? ICONE_PAUSAR : ICONE_TOCAR;
+  mini.botao.setAttribute('aria-label', acao);
+  mini.botao.title = acao;
+  mini.tarefa.classList.toggle('vazia', !tf);
+  mini.tarefa.lastChild.textContent = tf ? tf.txt : 'Sem tarefa em foco';
+}
+function marcarMini() { $('#btn-mini').setAttribute('aria-pressed', String(!!mini)); }
+async function abrirMini() {
+  if (mini) return void mini.win.close();
+  try { montarMini(await documentPictureInPicture.requestWindow({ width: MINI_W, height: MINI_H })); }
+  catch (e) { console.error(e); toast('Não deu para abrir o mini timer neste navegador.'); }
+}
+$('#btn-mini').hidden = !('documentPictureInPicture' in window) || !matchMedia('(pointer: fine)').matches;
+$('#btn-mini').onclick = abrirMini;
 
 // Som e avisos
 let audio = null;
@@ -4154,7 +4261,7 @@ async function iniciar() {
   if (new URLSearchParams(location.search).has('local')) {
     estado.backend = criarBackendLocal();
     // Para testar pelo console no modo local.
-    window.pomodoro = { nivel: n => (n === undefined ? nivel : definirNivel(n)), medidor, medirQuadro, mostrarResumo, visitarPet, posarParaFoto, quemFotografa, adiantarVariar: ms => { ultimaAcao -= ms; }, removerPessoa, lousa, reagirMsg, lerLivro, comerSnack, mostrarPremio, abrirTarot, consultarTarot, quemLeTarot, telao, humores, reacoes, reagir, definirHumor, passarVideo, pararVideo, verTelao, estado, bonecos, pend, mutar, mutarConta, acoes, tique, calcular, agora, camera, controles, cenario: () => cenario, atracao: () => atracao, etapas, cena, mesa, renderer, usar: usarObjeto, usarDiversao, mudarEq, mudarChar, ITEM, ITENS, musica, volumesMusica, usarAtracao, brincarPet, abrirMenuPet, comerSnack, avancar: s => { for (let i = 0; i < s * 20; i++) simular(0.05); } };
+    window.pomodoro = { montarMini, nivel: n => (n === undefined ? nivel : definirNivel(n)), medidor, medirQuadro, mostrarResumo, visitarPet, posarParaFoto, quemFotografa, adiantarVariar: ms => { ultimaAcao -= ms; }, removerPessoa, lousa, reagirMsg, lerLivro, comerSnack, mostrarPremio, abrirTarot, consultarTarot, quemLeTarot, telao, humores, reacoes, reagir, definirHumor, passarVideo, pararVideo, verTelao, estado, bonecos, pend, mutar, mutarConta, acoes, tique, calcular, agora, camera, controles, cenario: () => cenario, atracao: () => atracao, etapas, cena, mesa, renderer, usar: usarObjeto, usarDiversao, mudarEq, mudarChar, ITEM, ITENS, musica, volumesMusica, usarAtracao, brincarPet, abrirMenuPet, comerSnack, avancar: s => { for (let i = 0; i < s * 20; i++) simular(0.05); } };
   } else {
     try {
       estado.backend = await criarBackendFirebase();

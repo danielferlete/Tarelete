@@ -126,6 +126,9 @@ a.pill:hover{background:#fff}
 .liga:hover{background:rgba(0,0,0,.06)}
 .liga[aria-pressed=true]{color:var(--tinta)}
 .rodape-timer .resumo{font-weight:800;padding:3px 6px}
+.mini-abrir{display:inline-flex;align-items:center;gap:5px;border:0;background:transparent;font:inherit;font-size:12px;font-weight:800;color:var(--suave);padding:3px 6px;border-radius:8px;cursor:pointer}
+.mini-abrir:hover,.mini-abrir[aria-pressed=true]{color:var(--tinta)}
+.mini-abrir[hidden]{display:none}
 .rodape-timer .ligas{display:flex;flex-wrap:wrap;justify-content:center}
 /* Antes de começar: só Iniciar e Ajustar. Pular e Zerar aparecem quando a sessão está rodando ou pausada. */
 #painel-timer[data-status=idle] #btn-pular,#painel-timer[data-status=idle] #btn-reiniciar,#painel-timer:not([data-status=idle]) #btn-ajustar{display:none}
@@ -901,6 +904,7 @@ button.pill:hover{background:#fff}
     <span class="ligas">
       <button class="liga" id="btn-som" type="button" aria-pressed="true" title="Sons do pomodoro: começo e fim do foco e das pausas">Som</button>
       <button class="liga" id="btn-avisos" type="button" aria-pressed="false">Avisos</button>
+      <button class="mini-abrir" id="btn-mini" type="button" aria-pressed="false" title="Mini timer: uma janelinha que fica por cima de tudo, com o tempo, a pausa e a tarefa em foco" hidden><svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><rect x="12" y="11" width="7" height="6" rx="1" fill="currentColor" stroke="none"/></svg>Mini timer</button>
     </span>
   </div>
 </section>
@@ -1199,6 +1203,6 @@ button.pill:hover{background:#fff}
   </div>
 </div>
 
-<script type="module" src="pomodoro/app.js?v=52"></script>
+<script type="module" src="pomodoro/app.js?v=56"></script>
 </body>
 </html>
