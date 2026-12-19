@@ -6,21 +6,21 @@ import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import {
   criarPersonagem, normalizarChar, charAleatorio, PRESETS,
   PELES, CORES_CABELO, CORES_ROUPA, CORES_CALCA, CORES_OLHOS, CABELOS, OLHOS, BARBAS, MAQUIAGENS, MARCAS
-} from './personagem.js?v=60';
-import { criarMesa, CENARIOS, CORES_ASSENTO } from './cenarios.js?v=60';
-import { criarBoneco } from './boneco.js?v=60';
-import { criarEmotes, criarPet, criarItem, miniatura, fotoChar, fotoDe, fotoGueixa, fotoNaFila, descartarObjeto } from './itens3d.js?v=60';
+} from './personagem.js?v=61';
+import { criarMesa, CENARIOS, CORES_ASSENTO } from './cenarios.js?v=61';
+import { criarBoneco } from './boneco.js?v=61';
+import { criarEmotes, criarPet, criarItem, miniatura, fotoChar, fotoDe, fotoGueixa, fotoNaFila, descartarObjeto } from './itens3d.js?v=61';
 import {
   ITENS, ITEM, LIVROS, LIVRO, MS_POR_MOEDA, MS_LIVRO, CATEGORIAS_SNACK, EFEITOS,
   EQ_PADRAO, TOTAL_RECOMPENSAS, doSlot, normalizarEq, petsDe, possui, precoDe, raridade
-} from './catalogo.js?v=60';
-import { ATRACOES, atracaoDaVez, criarAtracao } from './atracoes.js?v=60';
-import { criarMusica } from './musica.js?v=60';
-import { criarTelao, lerLink } from './telao.js?v=60';
-import { criarLousa } from './lousa.js?v=60';
-import { HUMORES, HUMOR, REACOES, REACAO, criarEmoji, criarReacao, criarHumores, criarReacoes, PREMIO } from './emojis.js?v=60';
-import { criarBackendFirebase, criarBackendLocal } from './sync.js?v=60';
-import { criarVoz } from './voz.js?v=60';
+} from './catalogo.js?v=61';
+import { ATRACOES, atracaoDaVez, criarAtracao } from './atracoes.js?v=61';
+import { criarMusica } from './musica.js?v=61';
+import { criarTelao, lerLink } from './telao.js?v=61';
+import { criarLousa } from './lousa.js?v=61';
+import { HUMORES, HUMOR, REACOES, REACAO, criarEmoji, criarReacao, criarHumores, criarReacoes, PREMIO } from './emojis.js?v=61';
+import { criarBackendFirebase, criarBackendLocal } from './sync.js?v=61';
+import { criarVoz } from './voz.js?v=61';
 
 const $ = s => document.querySelector(s);
 const LS = {
@@ -210,7 +210,7 @@ function descarregar() {
 // ── Promoções do dia: oito coisas do guarda-roupa, da geladeira e da estante, duas em cada desconto (20, 30, 40 e 50%).
 // O sorteio segue o calendário (igual para todo mundo) e só repete um item depois de passar por todos.
 const PROMO_DESCONTOS = [20, 20, 30, 30, 40, 40, 50, 50], PROMO_N = PROMO_DESCONTOS.length;
-const COMPRAVEIS = ITENS.filter(i => !i.gratis).map(i => i.id).concat(LIVROS.filter(l => !l.gratis).map(l => l.id));
+const COMPRAVEIS = ITENS.filter(i => !i.gratis && !i.brinde).map(i => i.id).concat(LIVROS.filter(l => !l.gratis).map(l => l.id));
 // Desconto de hoje (em %) para um item ou livro, ou 0.
 const descontoHoje = id => promosDeHoje()[id] || 0;
 let promoDia = '', promoMapa = {};
@@ -276,13 +276,40 @@ function loginValido(l) {
 }
 const diasDaSemana = c => (c && c.login.s === chaveDia(segundaDe(0)) ? c.login.d : []);
 const temPresente = () => { const c = estado.conta, d = diasDaSemana(c); return !!c && !!c.char && d.length < PRESENTE_DIAS && !d.includes(hojeTexto()); };
+// Presente especial: num dia marcado, quem entra ganha um item que não está à venda (fica na conta para sempre).
+// Aparece na mesma janela do presente do dia, depois das moedas.
+const PRESENTES_ESPECIAIS = [{ dias: ['2026-12-19'], item: 'lamen' }];
+const especialDeHoje = () => PRESENTES_ESPECIAIS.find(p => p.dias.includes(hojeTexto()) && ITEM[p.item]) || null;
+const temEspecial = () => { const c = estado.conta, e = especialDeHoje(); return !!c && !!c.char && !!e && !possui(c.inv, e.item); };
+function receberEspecial() {
+  const e = especialDeHoje();
+  if (!e || !temEspecial()) return;
+  mutarConta(c => { c.inv[e.item] = true; });
+  tocar('moeda');
+  toast(`${ITEM[e.item].nome}: já está na sua geladeira!`);
+  renderPresente();
+}
 function renderPresente() {
   const c = estado.conta;
   $('#btn-presente').hidden = $('#btn-promo').hidden = !estado.usuario || !c || !c.char;
   if (!c) return;
   const pode = temPresente(), d = diasDaSemana(c), n = d.length;
-  $('#presente-ponto').hidden = !pode;
+  $('#presente-ponto').hidden = !pode && !temEspecial();
   if ($('#modal-presente').hidden) return;
+  // Depois das moedas: o presente especial do dia e, no fim de semana, o aviso da doação em dobro do Japão.
+  const esp = especialDeHoje(), caixaEsp = $('#presente-especial');
+  caixaEsp.hidden = pode || !esp;
+  if (esp && !pode) {
+    const it = ITEM[esp.item], ja = possui(c.inv, esp.item), img = $('#especial-img');
+    if (img.dataset.item !== esp.item) { img.dataset.item = esp.item; porFoto(img, so => miniatura(esp.item, c.char, so)); }
+    $('#especial-titulo').textContent = ja ? `${it.nome} na sua geladeira` : 'Presente da Kin-Tanuki Lámen!';
+    $('#especial-texto').textContent = ja
+      ? 'Abra a geladeira e pegue: seu personagem leva o lámen para a mesa, e ele fica lá até você comer.'
+      : 'Quem abriu a Pomotopia hoje ganha um lámen instantâneo. Ele não está à venda: é seu para sempre.';
+    $('#especial-receber').hidden = ja;
+    $('#especial-geladeira').hidden = !ja;
+  }
+  $('#presente-japao').hidden = pode || !fimDeSemana() || faltaNa('japao') <= 0;
   const barra = $('#presente-barra');
   barra.textContent = '';
   for (let i = 0; i < PRESENTE_DIAS; i++) {
@@ -297,11 +324,11 @@ function renderPresente() {
       : `Presente de hoje resgatado. Volte amanhã: ${n} de ${PRESENTE_DIAS} dias nesta semana.`;
   $('#presente-resgatar').hidden = !pode;
   $('#presente-resgatar').textContent = `Resgatar +${PRESENTE_DIA + (quinto ? PRESENTE_SEMANA : 0)} moedas`;
-  $('#presente-ok').classList.toggle('principal', !pode);
+  $('#presente-ok').classList.toggle('principal', !pode && !temEspecial());
 }
 function abrirPresente(abre) {
   $('#modal-presente').hidden = !abre;
-  if (abre) { renderPresente(); (temPresente() ? $('#presente-resgatar') : $('#presente-ok')).focus(); }
+  if (abre) { renderPresente(); (temPresente() ? $('#presente-resgatar') : temEspecial() ? $('#especial-receber') : $('#presente-ok')).focus(); }
 }
 function resgatarPresente() {
   if (!temPresente()) return;
@@ -317,18 +344,27 @@ function resgatarPresente() {
   toast(`Presente do dia: +${total} moedas`);
   festejarMoedas(total, 300);
   renderPresente();
+  if (temEspecial()) $('#especial-receber').focus();
 }
 // Abre sozinho na primeira visita do dia, e também quando o dia vira com a página aberta.
 function conferirPresente() {
-  if (!temPresente()) return;
-  const hoje = hojeTexto(), chave = 'pomo-presente-' + (estado.usuario ? estado.usuario.id || estado.usuario.uid || '' : '');
-  if (LS.get(chave, '') === hoje || document.querySelector('.fundo-modal:not([hidden])')) return;
-  LS.set(chave, hoje);
+  const moedasHoje = temPresente(), especial = temEspecial();
+  if (!moedasHoje && !especial) return;
+  const hoje = hojeTexto(), quem = estado.usuario ? estado.usuario.id || estado.usuario.uid || '' : '';
+  const chave = 'pomo-presente-' + quem, chaveEsp = 'pomo-especial-' + quem;
+  // O presente especial tem o seu próprio "já vi hoje": quem resgatou as moedas antes dele chegar também é avisado.
+  const novo = (moedasHoje && LS.get(chave, '') !== hoje) || (especial && LS.get(chaveEsp, '') !== hoje);
+  if (!novo || document.querySelector('.fundo-modal:not([hidden])')) return;
+  if (moedasHoje) LS.set(chave, hoje);
+  if (especial) LS.set(chaveEsp, hoje);
   abrirPresente(true);
 }
 $('#btn-presente').onclick = () => abrirPresente(true);
 $('#presente-ok').onclick = () => abrirPresente(false);
 $('#presente-resgatar').onclick = resgatarPresente;
+$('#especial-receber').onclick = receberEspecial;
+$('#especial-geladeira').onclick = () => { abrirPresente(false); botoesDoca.geladeira.click(); };
+$('#presente-ver-japao').onclick = () => { abrirPresente(false); abrirMeta('japao'); };
 $('#modal-presente').onclick = e => { if (e.target === e.currentTarget) abrirPresente(false); };
 
 let comprando = false;
@@ -2862,7 +2898,7 @@ function renderGeladeira() {
     corpo.appendChild(el('div', 'linha-titulo')).appendChild(el('span', '', nome));
     const g = el('div', 'itens');
     g.style.marginTop = '6px';
-    for (const it of doSlot('snack').filter(i => i.cat === cat)) {
+    for (const it of doSlot('snack').filter(i => i.cat === cat && (!i.brinde || tem(i.id)))) {
       const b = cartaoItem(it, usado === it.id, itemGeladeira);
       b.onclick = () => { itemGeladeira = it.id; renderGeladeira(); };
       g.appendChild(b);
@@ -3124,7 +3160,7 @@ function renderStats() {
     ['Pomodoros concluídos', String(c.pomos + pend.pomos)],
     ['Tempo de foco', tempoLongo(c.focoMs + pend.ms)],
     ['Hoje', `${hoje.p + pend.pomos} pomodoro${hoje.p + pend.pomos === 1 ? '' : 's'} · ${tempoLongo(hoje.ms + pend.ms)}`],
-    ['Recompensas', `${Object.keys(c.inv).length} de ${TOTAL_RECOMPENSAS}`],
+    ['Recompensas', `${Object.keys(c.inv).filter(k => !(ITEM[k] && ITEM[k].brinde)).length} de ${TOTAL_RECOMPENSAS}`],
     ['Livros lidos', `${lidos} de ${LIVROS.length}`]
   ];
   for (const [k, v] of linhas) dl.append(el('dt', '', k), el('dd', '', v));

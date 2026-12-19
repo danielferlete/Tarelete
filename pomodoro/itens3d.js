@@ -1,8 +1,8 @@
 // Modelos 3D dos itens do catálogo (snacks, diversões, plantas, computadores, pets e seus mimos),
 // as miniaturas usadas no guarda-roupa e na geladeira, e os "emotes" que flutuam sobre os personagens.
 import * as THREE from 'three';
-import { ITEM } from './catalogo.js?v=60';
-import { criarPersonagem } from './personagem.js?v=60';
+import { ITEM } from './catalogo.js?v=61';
+import { criarPersonagem } from './personagem.js?v=61';
 
 const TAU = Math.PI * 2;
 const M = (cor, o) => new THREE.MeshStandardMaterial(Object.assign({ color: cor, roughness: 0.7, metalness: 0 }, o));
@@ -140,6 +140,44 @@ const SNACKS = {
       const x = -0.03 + (i % 5) * 0.015, z = i < 5 ? -0.006 : 0.008;
       g.add(girar(malha(caixa(0.01, 0.07, 0.01), m, x, 0.082 + (i % 3) * 0.008, z), (i % 2 ? 0.1 : -0.1), 0, (x * 6)));
     }
+    return g;
+  },
+  // Lámen instantâneo da Kin-Tanuki: copo com faixa vermelha e selos dourados, macarrão, ovo, naruto e cebolinha,
+  // a tampa de papel meio aberta, o hashi atravessado por cima e o vapor subindo.
+  lamen() {
+    const g = grupo(malha(cil(0.046, 0.034, 0.095, 22), M('#fbf6ec', { roughness: 0.6 }), 0, 0.0475, 0));
+    g.add(malha(cil(0.0466, 0.0428, 0.028, 22), M('#c8372d', { roughness: 0.5 }), 0, 0.066, 0));
+    const ouro = M('#e0a526', { roughness: 0.35, metalness: 0.4 });
+    for (let i = 0; i < 4; i++) {
+      const a = i * TAU / 4 + Math.PI / 4;
+      g.add(girar(malha(cil(0.011, 0.011, 0.003, 14), ouro, Math.cos(a) * 0.0452, 0.066, Math.sin(a) * 0.0452), 0, Math.PI - a, Math.PI / 2));
+    }
+    g.add(malha(new THREE.TorusGeometry(0.044, 0.003, 6, 24), M('#fbf6ec', { roughness: 0.6 }), 0, 0.095, 0));
+    g.children[g.children.length - 1].rotation.x = Math.PI / 2;
+    g.add(malha(cil(0.042, 0.042, 0.004, 22), M('#e9b96a', { roughness: 0.5 }), 0, 0.093, 0));       // caldo
+    const fio = M('#f6dc96', { roughness: 0.55 });
+    [[-0.014, -0.012, 0.4], [0.01, 0.014, 1.3], [0.018, -0.016, 2.2], [-0.02, 0.016, 2.9]].forEach(([x, z, r]) => {
+      const m = girar(malha(new THREE.TorusGeometry(0.011, 0.0028, 6, 12, Math.PI * 1.6), fio, x, 0.0965, z), Math.PI / 2, 0, r);
+      g.add(m);
+    });
+    g.add(bola(M('#ffffff', { roughness: 0.4 }), 0.015, 0.006, 0.012, 0.016, 0.098, 0.012), bola(M('#f7b52c', { roughness: 0.4 }), 0.008, 0.004, 0.007, 0.016, 0.1025, 0.012));
+    const naruto = malha(cil(0.011, 0.011, 0.004, 16), M('#ffffff', { roughness: 0.5 }), -0.016, 0.098, 0.01);
+    naruto.rotation.z = 0.25;
+    g.add(naruto, girar(malha(new THREE.TorusGeometry(0.005, 0.0016, 5, 12), M('#ff6f9c'), -0.016, 0.1002, 0.01), Math.PI / 2, 0, 0));
+    const cebolinha = M('#58b368', { roughness: 0.6 });
+    [[0.004, -0.024], [-0.006, -0.02], [0.026, -0.004], [-0.028, -0.006]].forEach(([x, z]) => g.add(malha(cil(0.0035, 0.0035, 0.003, 8), cebolinha, x, 0.0975, z)));
+    // A tampa presa na borda de trás, levantada e inclinada para trás, com o sol vermelho virado para a frente.
+    g.add(girar(malha(cil(0.047, 0.047, 0.002, 22), M('#fffaf0', { roughness: 0.6 }), 0, 0.138, -0.063), 1.15, 0, 0),
+      girar(malha(cil(0.017, 0.017, 0.0022, 18), M('#d6382e', { roughness: 0.45 }), 0, 0.1392, -0.0612), 1.15, 0, 0),
+      girar(malha(new THREE.TorusGeometry(0.043, 0.0022, 6, 28), ouro, 0, 0.1392, -0.0612), 1.15 + Math.PI / 2, 0, 0));
+    const hashi = M('#b9874f', { roughness: 0.6 });
+    g.add(girar(malha(cil(0.0026, 0.0018, 0.15, 6), hashi, 0.006, 0.1, 0.006), 0, 0.12, Math.PI / 2), girar(malha(cil(0.0026, 0.0018, 0.15, 6), hashi, 0.006, 0.1, -0.006), 0, -0.05, Math.PI / 2));
+    const fumaca = L('#ffffff', { transparent: true, opacity: 0.35, depthWrite: false });
+    const f1 = new THREE.Mesh(esf(0.012, 8, 6), fumaca), f2 = new THREE.Mesh(esf(0.009, 8, 6), fumaca);
+    g.add(f1, f2);
+    g.userData.animar = tm => {
+      [f1, f2].forEach((f, i) => { const k = (tm * 0.45 + i * 0.5) % 1; f.position.set(Math.sin(k * 6 + i) * 0.01 - 0.01, 0.105 + k * 0.07, 0.01); f.scale.setScalar(0.6 + k); });
+    };
     return g;
   },
   agua: () => copo('#8fd3ff'),

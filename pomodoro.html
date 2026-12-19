@@ -409,6 +409,20 @@ button.pill:hover{background:#fff}
 #presente-barra i{width:36px;height:36px;display:grid;place-items:center;border-radius:50%;background:#fff;border:2px solid rgba(0,0,0,.14);font-style:normal;font-weight:900;font-size:14px;color:var(--suave)}
 #presente-barra small{font-size:11px;font-weight:800;color:var(--suave)}
 #presente-barra .feito i{background:#3fa66b;border-color:#3fa66b;color:#fff}
+#presente-especial{display:flex;align-items:center;gap:10px;margin:4px 0 10px;padding:10px;border-radius:18px;background:#fff;border:2px solid #e0a526;box-shadow:0 4px 14px rgba(201,138,27,.22);text-align:left;animation:premio-entra .45s cubic-bezier(.2,1.4,.4,1)}
+#presente-especial[hidden],#presente-japao[hidden]{display:none}
+#especial-img{flex:none;width:84px;height:84px;border-radius:14px;background:radial-gradient(circle,#fff 0 40%,#ffe9b0 75%);animation:premio-pula 1.6s ease-in-out infinite}
+#presente-especial b{display:block;font-size:14px;font-weight:900;color:var(--tomate);line-height:1.2}
+#presente-especial p{margin:3px 0 7px;font-size:12px;line-height:1.35}
+#presente-especial .botao{padding:7px 12px;font-size:13px}
+#presente-especial .botao[hidden]{display:none}
+#presente-japao{display:flex;align-items:center;gap:9px;margin:0 0 10px;padding:8px 10px;border-radius:14px;background:linear-gradient(135deg,#fff3cf,#ffe3a1);border:1.5px solid #e0a526;text-align:left}
+#presente-japao p{flex:1;margin:0;font-size:11.5px;line-height:1.35;color:#5d4520}
+#presente-japao b{color:#c8372d}
+#presente-japao .patro-selo{width:34px;height:34px;font-size:12px;opacity:1;background:radial-gradient(circle at 35% 30%,#ffd56b,#d4900f 70%)}
+#presente-japao .botao{flex:none;padding:6px 10px;font-size:12px}
+#modal-presente .premio-acoes .botao{flex:1}
+@media (prefers-reduced-motion:reduce){#presente-especial,#especial-img{animation:none}}
 #presente-barra .hoje i{border-color:var(--tomate);color:var(--tomate);box-shadow:0 0 0 4px rgba(232,80,58,.18)}
 .premio.promo{width:min(580px,100%)}
 #promo-grade{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:4px 0 12px}
@@ -1135,6 +1149,20 @@ button.pill:hover{background:#fff}
     <h2 id="presente-titulo">Presente do dia</h2>
     <ol id="presente-barra"></ol>
     <p id="presente-texto"></p>
+    <div id="presente-especial" hidden>
+      <img id="especial-img" alt="" width="84" height="84"/>
+      <div>
+        <b id="especial-titulo"></b>
+        <p id="especial-texto"></p>
+        <button class="botao principal" id="especial-receber" type="button">Receber o lámen</button>
+        <button class="botao" id="especial-geladeira" type="button" hidden>Ir à geladeira</button>
+      </div>
+    </div>
+    <div id="presente-japao" hidden>
+      <span class="patro-selo" lang="ja" aria-hidden="true">金狸</span>
+      <p><b>Aviso do Japão:</b> neste fim de semana a Kin-Tanuki dobra cada moeda doada para liberar o cenário Japão.</p>
+      <button class="botao mini" id="presente-ver-japao" type="button">Ver a meta</button>
+    </div>
     <div class="premio-acoes">
       <button class="botao principal" id="presente-resgatar" type="button">Resgatar</button>
       <button class="botao" id="presente-ok" type="button">Fechar</button>
@@ -1276,6 +1304,6 @@ button.pill:hover{background:#fff}
   </div>
 </div>
 
-<script type="module" src="pomodoro/app.js?v=60"></script>
+<script type="module" src="pomodoro/app.js?v=61"></script>
 </body>
 </html>

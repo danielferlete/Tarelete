@@ -7,6 +7,7 @@ export const MS_LIVRO = 40 * 60000;  // tempo de pausa para terminar um livro
 // slot: cada personagem usa 1 item de cada slot por vez.
 // gratis: já vem liberado. preco: de 150 a 500 moedas, conforme a raridade.
 // cat: prateleira da geladeira. efeito: vale no pomodoro seguinte a beber.
+// brinde: não se compra; só chega como presente (e não conta no total de recompensas).
 export const ITENS = [
   // Acessórios e chapéus
   { id: 'nenhum', slot: 'acessorio', nome: 'Nenhum', gratis: true, desc: 'Cabeça livre.' },
@@ -173,6 +174,7 @@ export const ITENS = [
   { id: 'donut', slot: 'snack', cat: 'gorduroso', nome: 'Rosquinha', preco: 200, desc: 'Com cobertura e granulado.' },
   { id: 'sorvete', slot: 'snack', cat: 'gorduroso', nome: 'Sorvete', preco: 200, desc: 'Casquinha de duas bolas, com calda e cereja. Coma antes que derreta.' },
   { id: 'pizza', slot: 'snack', cat: 'gorduroso', nome: 'Fatia de pizza', preco: 250, desc: 'Fria também vale.' },
+  { id: 'lamen', slot: 'snack', cat: 'gorduroso', nome: 'Lámen Kin-Tanuki', brinde: true, desc: 'Presente da Kin-Tanuki Lámen: o único lámen instantâneo que fica pronto em 25 minutos. Exatamente um pomodoro.' },
   { id: 'agua', slot: 'snack', cat: 'bebida', nome: 'Água', gratis: true, desc: 'Hidrate-se.' },
   { id: 'suco', slot: 'snack', cat: 'bebida', nome: 'Suco de laranja', preco: 150, desc: 'Vitamina C e nenhum efeito colateral.' },
   { id: 'cafe', slot: 'snack', cat: 'bebida', efeito: 'acelerado', nome: 'Café', preco: 200, desc: 'Beba antes de começar: você fica acelerado no próximo pomodoro.' },
@@ -203,7 +205,7 @@ export const LIVROS = [
 export const ITEM = Object.fromEntries(ITENS.map(i => [i.id, i]));
 export const LIVRO = Object.fromEntries(LIVROS.map(l => [l.id, l]));
 export const doSlot = slot => ITENS.filter(i => i.slot === slot);
-export const TOTAL_RECOMPENSAS = ITENS.filter(i => !i.gratis).length + LIVROS.filter(l => !l.gratis).length;
+export const TOTAL_RECOMPENSAS = ITENS.filter(i => !i.gratis && !i.brinde).length + LIVROS.filter(l => !l.gratis).length;
 
 // Preço de um item ou livro (0 se for grátis ou não existir).
 export function precoDe(id) {
