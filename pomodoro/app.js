@@ -6,21 +6,21 @@ import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import {
   criarPersonagem, normalizarChar, charAleatorio, PRESETS,
   PELES, CORES_CABELO, CORES_ROUPA, CORES_CALCA, CORES_OLHOS, CABELOS, OLHOS, BARBAS, MAQUIAGENS, MARCAS
-} from './personagem.js?v=59';
-import { criarMesa, CENARIOS, CORES_ASSENTO } from './cenarios.js?v=59';
-import { criarBoneco } from './boneco.js?v=59';
-import { criarEmotes, criarPet, criarItem, miniatura, fotoChar, fotoDe, fotoGueixa, fotoNaFila, descartarObjeto } from './itens3d.js?v=59';
+} from './personagem.js?v=60';
+import { criarMesa, CENARIOS, CORES_ASSENTO } from './cenarios.js?v=60';
+import { criarBoneco } from './boneco.js?v=60';
+import { criarEmotes, criarPet, criarItem, miniatura, fotoChar, fotoDe, fotoGueixa, fotoNaFila, descartarObjeto } from './itens3d.js?v=60';
 import {
   ITENS, ITEM, LIVROS, LIVRO, MS_POR_MOEDA, MS_LIVRO, CATEGORIAS_SNACK, EFEITOS,
   EQ_PADRAO, TOTAL_RECOMPENSAS, doSlot, normalizarEq, petsDe, possui, precoDe, raridade
-} from './catalogo.js?v=59';
-import { ATRACOES, atracaoDaVez, criarAtracao } from './atracoes.js?v=59';
-import { criarMusica } from './musica.js?v=59';
-import { criarTelao, lerLink } from './telao.js?v=59';
-import { criarLousa } from './lousa.js?v=59';
-import { HUMORES, HUMOR, REACOES, REACAO, criarEmoji, criarReacao, criarHumores, criarReacoes, PREMIO } from './emojis.js?v=59';
-import { criarBackendFirebase, criarBackendLocal } from './sync.js?v=59';
-import { criarVoz } from './voz.js?v=59';
+} from './catalogo.js?v=60';
+import { ATRACOES, atracaoDaVez, criarAtracao } from './atracoes.js?v=60';
+import { criarMusica } from './musica.js?v=60';
+import { criarTelao, lerLink } from './telao.js?v=60';
+import { criarLousa } from './lousa.js?v=60';
+import { HUMORES, HUMOR, REACOES, REACAO, criarEmoji, criarReacao, criarHumores, criarReacoes, PREMIO } from './emojis.js?v=60';
+import { criarBackendFirebase, criarBackendLocal } from './sync.js?v=60';
+import { criarVoz } from './voz.js?v=60';
 
 const $ = s => document.querySelector(s);
 const LS = {
@@ -1797,6 +1797,13 @@ const METAS = { japao: { nome: 'Japão', custo: 3000 } };
 const DOC_METAS = 'comum.metas';   // tem ponto no nome: nunca coincide com uma sala
 const MAX_DOADORES = 300, MAX_CONTRIB = 60;
 const CORES_PIZZA = ['#c8372d', '#24385b', '#5f8a4e', '#c98a1b', '#8a4a7d', '#2f8f8a', '#6b5d50'];
+// Fim de semana turbinado: no sábado e no domingo cada moeda doada vale por duas. A parte que dobra
+// é "paga" por uma patrocinadora inventada e entra na pizza como uma fatia dela.
+const PATRO = { id: 'patrocinio', nome: 'Kin-Tanuki Lámen', cor: '#e0a526' };
+const fimDeSemana = (t = agora()) => { const d = new Date(t).getDay(); return d === 0 || d === 6; };
+const multDoacao = t => (fimDeSemana(t) ? 2 : 1);
+// O máximo que alguém precisa doar para fechar a meta (no fim de semana, metade do que falta).
+const maxDoavel = (id, t) => Math.ceil(faltaNa(id) / multDoacao(t));
 function normalizarMetas(b) {
   const metas = {};
   for (const id of Object.keys(METAS)) {
@@ -1833,7 +1840,7 @@ function renderMetas() {
     const b = document.querySelector(`.cenario[data-id="${id}"]`), falta = faltaNa(id);
     if (!b) continue;
     b.classList.toggle('bloqueado', falta > 0);
-    b.title = falta > 0 ? `Cenário ${METAS[id].nome}: bloqueado, faltam ${falta} moedas` : `Cenário ${METAS[id].nome}: desbloqueado`;
+    b.title = falta > 0 ? `Cenário ${METAS[id].nome}: bloqueado, faltam ${falta} moedas${fimDeSemana() ? ' · hoje cada moeda doada vale por duas' : ''}` : `Cenário ${METAS[id].nome}: desbloqueado`;
   }
   const id = metaAberta;
   if (!id || $('#modal-doa').hidden) return;
@@ -1841,10 +1848,19 @@ function renderMetas() {
   $('#doa-falta').textContent = falta > 0 ? `Faltam ${falta} moedas` : 'Meta batida!';
   $('#doa-sub').textContent = falta > 0 ? `${doado} de ${meta.custo} moedas doadas` : 'Cenário liberado para todos. Obrigado a quem doou!';
   $('#doa-estado').textContent = falta > 0 ? 'Cenário bloqueado · meta de todos' : 'Cenário desbloqueado por todos';
+  const fds = fimDeSemana(), patro = $('#doa-patro');
+  patro.hidden = falta <= 0;
+  patro.classList.toggle('ativo', fds);
+  $('#patro-titulo').textContent = fds ? 'Fim de semana em dobro!' : 'Sábado e domingo em dobro';
+  $('#patro-texto').textContent = fds
+    ? 'Cada moeda que você doar vale por duas. Patrocínio da Kin-Tanuki Lámen, o único lámen instantâneo que fica pronto em 25 minutos.'
+    : 'No fim de semana, a Kin-Tanuki Lámen dobra cada moeda doada para o Japão.';
   // Pizza: uma fatia por pessoa, do tamanho do que ela doou em relação à meta; o que falta fica em cinza.
-  let fatias = Object.entries(m.d).map(([u, p]) => ({ n: p.n + (u === uid() ? ' (você)' : ''), v: p.v })).sort((a, b) => b.v - a.v);
-  if (fatias.length > 7) fatias = fatias.slice(0, 6).concat({ n: 'Outras pessoas', v: fatias.slice(6).reduce((s, f) => s + f.v, 0) });
+  let fatias = Object.entries(m.d).filter(([u]) => u !== PATRO.id).map(([u, p]) => ({ n: p.n + (u === uid() ? ' (você)' : ''), v: p.v })).sort((a, b) => b.v - a.v);
+  const limite = m.d[PATRO.id] ? 6 : 7;
+  if (fatias.length > limite) fatias = fatias.slice(0, limite - 1).concat({ n: 'Outras pessoas', v: fatias.slice(limite - 1).reduce((s, f) => s + f.v, 0) });
   fatias.forEach((f, i) => { f.cor = CORES_PIZZA[i % CORES_PIZZA.length]; });
+  if (m.d[PATRO.id]) fatias.push({ n: PATRO.nome, v: m.d[PATRO.id].v, cor: PATRO.cor });
   if (falta > 0) fatias.push({ n: 'Falta', v: falta, cor: '#d9d2c4', falta: true });
   const pct = v => (Math.round(v / meta.custo * 1000) / 10).toLocaleString('pt-BR') + '%';
   const NS = 'http://www.w3.org/2000/svg', svg = $('#doa-pizza'), leg = $('#doa-legenda');
@@ -1877,11 +1893,11 @@ function renderMetas() {
   const pode = !!estado.usuario && !!estado.conta && falta > 0, saldo = moedas();
   $('#doa-doar').hidden = falta <= 0;
   $('#doa-saldo').textContent = !estado.usuario ? 'Entre na sua conta para doar.' : `Você tem ${saldo} moedas.`;
-  const campo = $('#doa-valor-doar');
-  campo.max = String(Math.max(1, Math.min(saldo, falta)));
+  const campo = $('#doa-valor-doar'), teto = Math.min(saldo, maxDoavel(id));
+  campo.max = String(Math.max(1, teto));
   campo.disabled = !pode || doando;
   $('#doa-enviar').disabled = !pode || doando || saldo < 1;
-  document.querySelectorAll('#doa-fichas button').forEach(bt => { bt.disabled = !pode || doando || Number(bt.dataset.v) > Math.min(saldo, falta); });
+  document.querySelectorAll('#doa-fichas button').forEach(bt => { bt.disabled = !pode || doando || Number(bt.dataset.v) > teto; });
 }
 function abrirMeta(id) {
   metaAberta = id;
@@ -1903,21 +1919,30 @@ async function doar(id, valor) {
   let aceito = 0;
   try {
     if (valor > moedas()) { toast('Moedas insuficientes: cada minuto de foco vale 1 moeda.'); return false; }
-    const meuUid = uid(), meuNome = estado.conta.nome || 'Convidado', t = agora();
+    const meuUid = uid(), meuNome = estado.conta.nome || 'Convidado', t = agora(), mult = multDoacao(t);
+    let bonus = 0;
     const novo = await estado.backend.transacao(DOC_METAS, bruto => {
       const doc = normalizarMetas(bruto), m = doc.metas[id];
       const falta = METAS[id].custo - Math.min(METAS[id].custo, Object.values(m.d).reduce((s, p) => s + p.v, 0));
-      aceito = Math.min(valor, falta);
+      aceito = Math.min(valor, Math.ceil(falta / mult));
+      bonus = 0;
       if (aceito < 1) return undefined;
+      bonus = Math.min(aceito * (mult - 1), falta - aceito);
       m.d[meuUid] = { n: meuNome, v: ((m.d[meuUid] && m.d[meuUid].v) || 0) + aceito };
-      m.l = m.l.concat({ u: meuUid, n: meuNome, v: aceito, t }).slice(-MAX_CONTRIB);
+      m.l = m.l.concat({ u: meuUid, n: meuNome, v: aceito, t });
+      if (bonus > 0) {
+        m.d[PATRO.id] = { n: PATRO.nome, v: ((m.d[PATRO.id] && m.d[PATRO.id].v) || 0) + bonus };
+        m.l = m.l.concat({ u: PATRO.id, n: PATRO.nome, v: bonus, t });
+      }
+      m.l = m.l.slice(-MAX_CONTRIB);
       return doc;
     });
     if (aceito < 1) { toast('Essa meta já foi batida. Obrigado!'); return false; }
     if (novo) metasDoc = normalizarMetas(novo);
     await mutarConta(c => { c.gasto += aceito; });
     tocar('moeda');
-    toast(aceito < valor ? `Você doou ${aceito} moedas: era o que faltava!` : `Você doou ${aceito} moedas para o cenário ${METAS[id].nome}. Obrigado!`);
+    toast(bonus > 0 ? `Você doou ${aceito} moedas e a Kin-Tanuki ${bonus < aceito ? 'completou' : 'dobrou'}: ${aceito + bonus} para o cenário ${METAS[id].nome}!`
+      : aceito < valor ? `Você doou ${aceito} moedas: era o que faltava!` : `Você doou ${aceito} moedas para o cenário ${METAS[id].nome}. Obrigado!`);
     $('#doa-valor-doar').value = '';
     return true;
   } catch (e) { tratarErro(e); return false; }
@@ -1940,8 +1965,11 @@ function pedirConfirmacao(v) {
   if (!metaAberta || !estado.conta || faltaNa(metaAberta) < 1) return;
   if (v < 1) { toast('Escolha quantas moedas doar.'); return; }
   if (v > moedas()) { toast('Moedas insuficientes: cada minuto de foco vale 1 moeda.'); return; }
-  valorADoar = Math.min(v, faltaNa(metaAberta));
-  $('#doa-confirma-texto').textContent = `Doar ${valorADoar} moedas para o cenário ${METAS[metaAberta].nome}?`;
+  valorADoar = Math.min(v, maxDoavel(metaAberta));
+  const chega = Math.min(valorADoar * multDoacao(), faltaNa(metaAberta));
+  $('#doa-confirma-texto').textContent = chega > valorADoar
+    ? `Doar ${valorADoar} moedas? Com o patrocínio, o cenário ${METAS[metaAberta].nome} recebe ${chega}.`
+    : `Doar ${valorADoar} moedas para o cenário ${METAS[metaAberta].nome}?`;
   $('#doa-escolha').hidden = true;
   $('#doa-confirma').hidden = false;
   $('#doa-confirmar').focus();
