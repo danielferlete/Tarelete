@@ -207,18 +207,19 @@ export const ITENS = [
   { id: 'vitamina', slot: 'snack', cat: 'vitaminas', beber: true, nome: 'Vitamina de morango', preco: 90, desc: 'Batida na hora, com um morango na borda.' }
 ];
 
-export const CATEGORIAS_SNACK = [['proteico', 'Proteicos'], ['gorduroso', 'Gordurosos'], ['bebida', 'Bebidas'],
-  ['frutas', 'Frutas'], ['doces', 'Doces'], ['padaria', 'Padaria'], ['brasil', 'Do Brasil'], ['japonesa', 'Japonesa'], ['mexicana', 'Mexicana'],
-  ['massas', 'Massas'], ['sopas', 'Sopas e caldos'], ['cafeteria', 'Cafeteria'], ['vitaminas', 'Sucos e vitaminas']];
+// Prateleiras da máquina: uma etiqueta e os tipos de comida que enchem a fileira.
+export const PRATELEIRAS_SNACK = [['Proteicos', ['proteico']], ['Gordurosos', ['gorduroso']], ['Frutas e doces', ['frutas', 'doces']],
+  ['Padaria e do Brasil', ['padaria', 'brasil']], ['Massas e sopas', ['massas', 'sopas']], ['Japonesa e mexicana', ['japonesa', 'mexicana']],
+  ['Bebidas', ['bebida']], ['Cafeteria e vitaminas', ['cafeteria', 'vitaminas']]];
 // É de beber (copo, xícara, canudo) ou de comer?
 export const ehBebida = it => !!it && (it.cat === 'bebida' || it.beber === true);
 export const EFEITOS = { acelerado: 'Acelerado pela cafeína', zen: 'Tranquilo demais' };
 
 // Leitor: só os títulos existem. Cada um leva MS_LIVRO de pausa para terminar. cat: prateleira da estante (sem cat: autoajuda).
 export const LIVROS = [
-  { id: 'inimigos', gratis: true, cor: '#c8553d', titulo: 'Como Fazer Inimigos e Desinfluenciar Pessoas', autor: 'Dr. Agripino Ranzinza' },
-  { id: 'atrasadas', gratis: true, cor: '#2a7f8f', titulo: 'Os 7 Hábitos das Pessoas Altamente Atrasadas', autor: 'Profa. Tardia Lemos' },
-  { id: 'depois', gratis: true, cor: '#d99a2b', titulo: 'O Poder do Depois', autor: 'Mestre Adiado' },
+  { id: 'inimigos', gratis: true, cor: '#c8553d', titulo: 'Como Fazer Inimigos e Desinfluenciar Pessoas', autor: 'Dr. Agripino Ranzinza', desc: 'Doze técnicas para esvaziar qualquer roda de conversa.' },
+  { id: 'atrasadas', gratis: true, cor: '#2a7f8f', titulo: 'Os 7 Hábitos das Pessoas Altamente Atrasadas', autor: 'Profa. Tardia Lemos', desc: 'O oitavo hábito chega semana que vem.' },
+  { id: 'depois', gratis: true, cor: '#d99a2b', titulo: 'O Poder do Depois', autor: 'Mestre Adiado', desc: 'Leia hoje. Ou amanhã. Amanhã está ótimo.' },
   { id: 'aviao', preco: 75, cor: '#3b4a6b', titulo: 'A Sutil Arte de Ligar o Modo Avião', autor: 'Offline da Silva', desc: 'Capítulo 1: desligue. Capítulo 2: continue desligado.' },
   { id: 'sofa', preco: 75, cor: '#d9668a', titulo: 'Mindset de Sofá', autor: 'Dra. Almofada Reis', desc: 'Pense grande, levante pouco.' },
   { id: 'manha', preco: 80, cor: '#e07a3f', titulo: 'O Milagre da Manhã Seguinte', autor: 'Hal Soneca', desc: 'Acorde às 5h. De amanhã.' },

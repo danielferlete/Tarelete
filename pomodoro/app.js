@@ -6,27 +6,29 @@ import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import {
   criarPersonagem, normalizarChar, charAleatorio, PRESETS,
   PELES, CORES_CABELO, CORES_ROUPA, CORES_CALCA, CORES_OLHOS, CORES_ACESSORIO, ACESSORIO_COR, CABELOS, OLHOS, BARBAS, MAQUIAGENS, MARCAS
-} from './personagem.js?v=66';
-import { criarMesa, CENARIOS, CORES_ASSENTO } from './cenarios.js?v=66';
-import { criarBoneco } from './boneco.js?v=66';
-import { criarEmotes, criarPet, criarItem, miniatura, fotoChar, fotoDe, fotoGueixa, fotoNaFila, descartarObjeto } from './itens3d.js?v=66';
+} from './personagem.js?v=67';
+import { criarMesa, CENARIOS, CORES_ASSENTO } from './cenarios.js?v=67';
+import { criarBoneco } from './boneco.js?v=67';
+import { criarEmotes, criarPet, criarItem, miniatura, fotoChar, fotoDe, fotoGueixa, fotoNaFila, descartarObjeto } from './itens3d.js?v=67';
 import {
-  ITENS, ITEM, LIVROS, LIVRO, MS_POR_MOEDA, MS_LIVRO, CATEGORIAS_SNACK, CATEGORIAS_LIVRO, catLivro, ehBebida, EFEITOS,
+  ITENS, ITEM, LIVROS, LIVRO, MS_POR_MOEDA, MS_LIVRO, PRATELEIRAS_SNACK, CATEGORIAS_LIVRO, catLivro, ehBebida, EFEITOS,
   EQ_PADRAO, TOTAL_RECOMPENSAS, doSlot, normalizarEq, petsDe, possui, precoDe, raridade
-} from './catalogo.js?v=66';
-import { ATRACOES, atracaoDaVez, criarAtracao } from './atracoes.js?v=66';
-import { criarMusica } from './musica.js?v=66';
-import { criarTelao, lerLink } from './telao.js?v=66';
-import { criarLousa } from './lousa.js?v=66';
-import { HUMORES, HUMOR, REACOES, REACAO, criarEmoji, criarReacao, criarHumores, criarReacoes, PREMIO } from './emojis.js?v=66';
-import { criarBackendFirebase, criarBackendLocal } from './sync.js?v=66';
-import { criarVoz } from './voz.js?v=66';
-import { criarTomate } from './tomate3d.js?v=66';
-import { ehNatal, enfeitarNatal } from './natal.js?v=66';
-import { montarTreino, TREINO } from './treino.js?v=66';
-import { criarRelogio, ESTILOS, CSS_RELOGIO, estiloValido } from './relogio.js?v=66';
-import { criarRadio, ESTACOES, SONS as SONS_RADIO, nomeDe } from './radio.js?v=66';
-import { criarClima } from './clima.js?v=66';
+} from './catalogo.js?v=67';
+import { ATRACOES, atracaoDaVez, criarAtracao } from './atracoes.js?v=67';
+import { criarMusica } from './musica.js?v=67';
+import { criarTelao, lerLink } from './telao.js?v=67';
+import { criarLousa } from './lousa.js?v=67';
+import { HUMORES, HUMOR, REACOES, REACAO, criarEmoji, criarReacao, criarHumores, criarReacoes, PREMIO } from './emojis.js?v=67';
+import { criarBackendFirebase, criarBackendLocal } from './sync.js?v=67';
+import { criarVoz } from './voz.js?v=67';
+import { criarTomate } from './tomate3d.js?v=67';
+import { ehNatal, enfeitarNatal } from './natal.js?v=67';
+import { montarTreino, TREINO } from './treino.js?v=67';
+import { criarRelogio, ESTILOS, CSS_RELOGIO, estiloValido } from './relogio.js?v=67';
+import { criarRadio, ESTACOES, SONS as SONS_RADIO, nomeDe } from './radio.js?v=67';
+import { criarClima } from './clima.js?v=67';
+import { criarMapa, encaixarAtracao } from './navegacao.js?v=67';
+import { abrirJapao } from './abertura.js?v=67';
 
 const $ = s => document.querySelector(s);
 const LS = {
@@ -157,6 +159,7 @@ function normalizarConta(b) {
     focoMs: ate(b.focoMs, TETO_FOCO), pomos: ate(natural(b.pomos), TETO_CONTAGEM), gasto: ate(natural(b.gasto), TETO_MOEDAS), bonus: ate(natural(b.bonus), TETO_MOEDAS),
     livros, pets, dias,
     humor: humorValido(b.humor),
+    japaoVisto: !!b.japaoVisto,                                // já assistiu à abertura do Japão
     treino: !!b.treino,                                        // faz o pomodoro na estação de treino em vez da mesa
     tarefas: (Array.isArray(b.tarefas) ? b.tarefas : []).slice(0, 40)
       .map(t => ({ id: String((t && t.id) || '').slice(0, 12), txt: String((t && t.txt) || '').slice(0, 80).replace(MEIO_EMOJI, ''), ok: !!(t && t.ok), p: !!(t && t.p), n: Math.min(999, natural(t && t.n)) }))
@@ -307,10 +310,10 @@ const temPresente = () => { const c = estado.conta, d = diasDaSemana(c); return 
 // Cada um traz os seus textos; `usar` é o que o segundo botão faz depois de recebido (some quando devolve false em `podeUsar`).
 const PRESENTES_ESPECIAIS = [
   {
-    dias: ['2026-12-19'], item: 'lamen', receber: 'Receber o lámen', titulo: 'Presente da Kin-Tanuki Lámen!', tituloJa: 'Lámen Kin-Tanuki na sua geladeira',
+    dias: ['2026-12-19'], item: 'lamen', receber: 'Receber o lámen', titulo: 'Presente da Kin-Tanuki Lámen!', tituloJa: 'Lámen Kin-Tanuki na sua máquina de snacks',
     texto: 'Quem abriu a Pomotopia hoje ganha um lámen instantâneo. Ele não está à venda: é seu para sempre.',
-    textoJa: 'Abra a geladeira e pegue: seu personagem leva o lámen para a mesa, e ele fica lá até você comer.',
-    aviso: 'Lámen Kin-Tanuki: já está na sua geladeira!', botao: 'Ir à geladeira', usar: () => botoesDoca.geladeira.click()
+    textoJa: 'Abra a máquina de snacks e pegue: seu personagem leva o lámen para a mesa, e ele fica lá até você comer.',
+    aviso: 'Lámen Kin-Tanuki: já está na sua máquina de snacks!', botao: 'Ir à máquina', usar: () => botoesDoca.geladeira.click()
   },
   {
     dias: ['2026-12-22'], item: 'noel', receber: 'Receber o gorro', titulo: 'Presente de Natal da Pomotopia!', tituloJa: 'O gorro do Papai Noel é seu',
@@ -387,6 +390,35 @@ function resgatarPresente() {
   festejarMoedas(total, 300);
   renderPresente();
   if (temEspecial()) $('#especial-receber').focus();
+}
+// Abertura do Japão: 10 segundos de anime na primeira vez que a pessoa entra no cenário.
+// Com ?abertura no endereço ela passa de novo, para rever.
+let naAbertura = false, rever = new URLSearchParams(location.search).has('abertura');
+const aberturaVista = new Set();   // nesta página, por pessoa: se a gravação na conta falhar, não repete sem parar
+function conferirAbertura() {
+  const c = estado.conta;
+  if (naAbertura || document.hidden || !salaCarregada || !estado.sala || !estado.usuario || !c || !c.char) return;
+  if (!rever && (estado.sala.cena !== 'japao' || cenaAtual !== 'japao' || c.japaoVisto || aberturaVista.has(uid()))) return;
+  if (document.querySelector('.fundo-modal:not([hidden])')) return;
+  const deVerdade = !rever || estado.sala.cena === 'japao', quem = uid();
+  rever = false;
+  naAbertura = true;
+  // Rádio e telão se calam durante a cena e voltam como estavam.
+  const vol = radio.volume, t = telao.info, calou = !t.mudo && !t.seguro && !!t.video;
+  radio.volume = 0;
+  if (calou) telao.silenciar(true);
+  abrirJapao({
+    pegarCtx: () => audio, som: estado.som,
+    aoFim() {
+      naAbertura = false;
+      darFolga();
+      radio.volume = vol;
+      if (calou) telao.silenciar(false);
+      if (!deVerdade) return;
+      aberturaVista.add(quem);
+      if (estado.usuario && uid() === quem) mutarConta(x => { x.japaoVisto = true; });
+    }
+  });
 }
 // Abre sozinho na primeira visita do dia, e também quando o dia vira com a página aberta.
 function conferirPresente() {
@@ -690,6 +722,9 @@ function trocarCenario(id) {
   cenario = CENARIOS[id].criar();
   if (ehNatal()) enfeitarNatal(cenario, id);
   montarTreino(cenario, id);
+  // Depois de tudo no lugar: o mapa de por onde dá para passar, para as pessoas, os pets e o bicho do cenário.
+  cenario.mapa = criarMapa(cenario);
+  if (cenario.pet) cenario.pet.usarMapa(cenario.mapa);
   cenaAtual = id;
   clima = criarClima(cenario, id, cena, renderer);
   clima.definir(modoClima, true);
@@ -807,7 +842,7 @@ function sincronizarBoneco(i, o) {
   }
   if (!atual) {
     const b = criarBoneco({
-      pai: cena, mesa, assento: i, emotes, agora, modelo: () => modeloDe(i), petDe: j => (bonecos[j] ? bonecos[j].b.petInfo : null), visitaPet: () => visitaAoPet(i), encontroPet: k => encontroDe(i, k), vez: () => vezNoObjeto(i), cenario: () => cenario, atracao: () => (atracaoAtiva() ? atracao : null), char: o.char, eq: o.eq,
+      pai: cena, mesa, assento: i, emotes, agora, etapaTreino: () => etapasDoTreino()[i], modelo: () => modeloDe(i), petDe: j => (bonecos[j] ? bonecos[j].b.petInfo : null), visitaPet: () => visitaAoPet(i), encontroPet: k => encontroDe(i, k), vez: () => vezNoObjeto(i), cenario: () => cenario, atracao: () => (atracaoAtiva() ? atracao : null), char: o.char, eq: o.eq,
       aoChegar: onde => { if (o.uid === uid()) aoChegar(onde); },
       aoComer: id => { if (o.uid === uid()) aoComer(id); }
     });
@@ -1524,7 +1559,7 @@ function tique() {
       // Quem estava lendo quando o foco começou volta ao mesmo livro no intervalo seguinte.
       leituraGuardada = estado.at && estado.at.k === 'ler' ? estado.at.v : '';
       // Quem escolheu a estação de treino faz o foco lá; os outros voltam para a mesa.
-      if (querTreino()) { pedido = ''; fecharTudo(); if (!estado.at || estado.at.k !== 'treino') definirAt({ k: 'treino', v: '', t }); }
+      if (querTreino()) { pedido = ''; fecharTudo(); if (!estado.at || estado.at.k !== 'treino') definirAt(atTreino(0, t)); }
       else encerrarAtividades();
     } else {
       descarregar();
@@ -1533,14 +1568,15 @@ function tique() {
     renderDoca();
   }
   // Entrou (ou recarregou a página) no meio do foco: o treino continua de onde a pessoa escolheu.
-  if (c.fase === 'foco' && !estado.at && querTreino() && salaCarregada) definirAt({ k: 'treino', v: '', t });
+  if (c.fase === 'foco' && !estado.at && querTreino() && salaCarregada) definirAt(atTreino(0, t));
   if (estado.meu >= 0 && estado.ef) {
     if (c.fase === 'foco' && !estado.ef.a) { estado.ef = { t: estado.ef.t, a: true }; publicarAssento(true); }
     else if (c.fase !== 'foco' && estado.ef.a) { estado.ef = null; publicarAssento(true); }
   }
   creditar(s, c, t);
   conferirSessao(s, c);
-  conferirPresente();
+  conferirAbertura();
+  if (!naAbertura) conferirPresente();
   contarLeitura(c, t);
   tUltimoTique = t;
   if (t - tUltimaDescarga > 60000) { tUltimaDescarga = t; descarregar(); }
@@ -1635,28 +1671,60 @@ let mini = null;
 const CSS_MINI = `
 html,body{margin:0;height:100%;background:#fffaf3}
 body{font-family:Nunito,ui-rounded,system-ui,"Segoe UI",sans-serif;color:#2b2622;overflow:hidden;user-select:none;-webkit-font-smoothing:antialiased}
-main{--cor:#8a7f76;width:120px;height:54px;box-sizing:border-box;display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"pontos botao" "tempo botao" "tarefa tarefa";align-content:center;column-gap:5px;padding:3px 5px 3px 6px;border-left:3px solid var(--cor);transform-origin:0 0}
+/* --u: a unidade da janela (cresce com ela). Deitada, o relógio fica à esquerda e o resto à direita; em pé, um embaixo do outro. */
+main{--u:1px;--cor:#8a7f76;position:fixed;inset:0;display:grid;box-sizing:border-box;gap:calc(var(--u)*5);padding:calc(var(--u)*3) calc(var(--u)*5)}
 main[data-fase=foco]{--cor:#e5533d}
 main[data-fase=pausa]{--cor:#3d9a6d}
-.pontos{grid-area:pontos;display:flex;align-items:center;gap:3px;height:9px;overflow:hidden}
-.ponto{position:relative;flex:none;width:6px;height:6px;border-radius:50%;border:1.5px solid #e5533d;box-sizing:border-box}
+main[data-longa]{--cor:#c98a00}
+main.deitada{grid-template-columns:auto minmax(0,1fr)}
+main.empe{grid-template-rows:minmax(0,1fr) auto}
+.palco{display:grid;place-items:center;min-width:0;min-height:0}
+.tempo{white-space:nowrap;line-height:1;font-weight:900;font-variant-numeric:tabular-nums;font-size:20px}
+main.espera .tempo{opacity:.5}
+/* Os desenhos (ampulheta, tomate, fatia) ocupam a altura toda. */
+.tempo.rel .gr{height:1.5em;width:1.5em}
+.tempo.rel-ampulheta .gr{width:1.06em}
+.tempo.rel-placas .dgs{margin:0 -.04em}
+main.torre .tempo.rel{flex-direction:column;gap:.1em}
+main.torre .tempo.rel .gr{height:2.5em;width:2.5em}
+main.torre .tempo.rel-ampulheta .gr{width:1.76em}
+/* Trilha: aqui o contorno que se apaga é o da própria janela. */
+.volta{display:none;position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+main[data-estilo=trilha] .volta{display:block}
+.volta path{fill:none;stroke-linecap:round;stroke:rgba(0,0,0,.09)}
+.volta path+path{stroke:var(--cor);transition:stroke-dasharray 1s linear}
+main[data-estilo=trilha]{padding:calc(var(--u)*7) calc(var(--u)*9)}
+main .tempo.rel-trilha .dgs{padding:0}
+main .tempo.rel-trilha .dgs::before{display:none}
+main.deitada[data-estilo=trilha] button{width:calc(var(--u)*21);height:calc(var(--u)*21)}
+main.deitada[data-estilo=trilha] .tarefa{-webkit-line-clamp:1}
+/* Visor: a janela inteira vira a tela da calculadora. */
+main[data-estilo=visor]{background:#1e2522;color:#dfe9e2}
+main .tempo.rel-visor .dgs{background:none;box-shadow:none;padding:0 0 .22em}
+main .tempo.rel-visor .dgs::after{left:0;right:0;bottom:0;height:.12em}
+.lado{display:flex;flex-direction:column;justify-content:center;gap:calc(var(--u)*3);min-width:0;overflow:hidden}
+.linha{display:flex;align-items:center;gap:calc(var(--u)*5);min-width:0}
+.pontos{display:flex;flex-wrap:wrap;align-items:center;gap:calc(var(--u)*3);min-width:0}
+.ponto{position:relative;flex:none;width:calc(var(--u)*7);height:calc(var(--u)*7);border-radius:50%;border:calc(var(--u)*1.6) solid #e5533d;box-sizing:border-box}
 .ponto.feito{background:#e5533d}
-.ponto.longa{margin-right:8px}
-.ponto.longa::after{content:"★";position:absolute;left:6px;top:-3px;font-size:8px;line-height:1;color:#e0a100}
+.ponto.longa{margin-right:calc(var(--u)*8)}
+.ponto.longa::after{content:"★";position:absolute;left:calc(var(--u)*6);top:calc(var(--u)*-3);font-size:calc(var(--u)*9);line-height:1;color:#e0a100}
 .ponto.atual{animation:pulso 1.4s ease-in-out infinite}
 @keyframes pulso{50%{background:rgba(229,83,61,.45);transform:scale(1.25)}}
-.tempo{grid-area:tempo;display:flex;min-width:0;overflow:hidden;font-size:20px;line-height:1;font-weight:900;font-variant-numeric:tabular-nums}
-main.espera .tempo{opacity:.5}
-button{grid-area:botao;align-self:center;width:20px;height:20px;border:0;border-radius:50%;background:var(--cor);color:#fff;display:grid;place-items:center;cursor:pointer;padding:0}
-button svg{width:10px;height:10px}
+button{flex:none;width:calc(var(--u)*24);height:calc(var(--u)*24);border:0;border-radius:50%;background:var(--cor);color:#fff;display:grid;place-items:center;cursor:pointer;padding:0}
+button svg{width:52%;height:52%}
+button:hover{filter:brightness(1.08)}
+button:focus-visible{outline:2px solid currentColor;outline-offset:1px}
 button:disabled{opacity:.4;cursor:default}
 button[hidden]{display:none}
-.tarefa{grid-area:tarefa;display:flex;gap:3px;align-items:center;min-width:0;margin-top:2px;padding-top:2px;border-top:1px solid rgba(0,0,0,.08);font-size:10px;line-height:1.2;font-weight:800}
+.tarefa{min-width:0;font-size:calc(var(--u)*10.5);line-height:1.15;font-weight:800;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;overflow-wrap:anywhere}
 .tarefa i{font-style:normal;color:var(--cor)}
-.tarefa span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.tarefa.vazia{color:#9a8f86;font-weight:700}
-@media (prefers-reduced-motion:reduce){.ponto.atual{animation:none}}`;
-const MINI_W = 120, MINI_H = 54;
+.tarefa.vazia{opacity:.62;font-weight:700}
+main.empe .lado{flex-direction:row;align-items:center;justify-content:flex-start;gap:calc(var(--u)*7)}
+main.empe .linha{flex:none;max-width:60%}
+@media (prefers-reduced-motion:reduce){.ponto.atual{animation:none}.volta path{transition:none}}`;
+// O Chrome não abre essas janelas com menos de uns 240 px de largura: pedir isso já evita sobra.
+const MINI_W = 240, MINI_H = 60;
 const ICONE_PAUSAR = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="4" width="5" height="16" rx="1.4" fill="currentColor"/><rect x="14" y="4" width="5" height="16" rx="1.4" fill="currentColor"/></svg>';
 const ICONE_TOCAR = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7.5 4.5v15l12-7.5z" fill="currentColor" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>';
 function montarMini(win) {
@@ -1666,25 +1734,38 @@ function montarMini(win) {
   fonte.href = 'https://fonts.googleapis.com/css2?family=Nunito:wght@700;800;900&display=swap';
   st.textContent = CSS_MINI + CSS_RELOGIO;
   d.head.append(fonte, st);
-  d.body.innerHTML = '<main data-fase="ocioso"><div class="pontos"></div><b class="tempo" role="timer"></b><button type="button"></button><div class="tarefa"><i aria-hidden="true">◎</i><span></span></div></main>';
+  d.body.innerHTML = '<main data-fase="ocioso"><svg class="volta" aria-hidden="true"><path/><path/></svg><div class="palco"><b class="tempo" role="timer"></b></div><div class="lado"><div class="linha"><button type="button"></button><div class="pontos"></div></div><div class="tarefa"><i aria-hidden="true">◎ </i><span></span></div></div></main>';
   const m = d.querySelector('main');
-  mini = { win, m, pontos: m.querySelector('.pontos'), tempo: m.querySelector('.tempo'), botao: m.querySelector('button'), tarefa: m.querySelector('.tarefa'), visto: '' };
+  mini = { win, m, pontos: m.querySelector('.pontos'), tempo: m.querySelector('.tempo'), botao: m.querySelector('button'), tarefa: m.querySelector('.tarefa'), visto: '', medida: '' };
   mini.rel = criarRelogio(mini.tempo, estiloRelogio);
   mini.botao.onclick = () => $('#btn-principal').click();
-  // O Chrome tem uma largura mínima própria para essas janelas (por causa da barra com o endereço) e
-  // pode dar mais espaço que o pedido; a pessoa também pode puxar a borda. O conteúdo cresce até
-  // caber na altura e se estica no que sobra de largura: a tarefa ganha espaço e nada fica em branco.
-  const encaixar = () => {
-    const w = win.innerWidth, h = win.innerHeight;
+  // O relógio cresce até encostar no que a janela tiver (a pessoa pode puxar a borda): nada fica em branco.
+  mini.encaixar = () => {
+    const w = win.innerWidth, h = win.innerHeight, palco = m.querySelector('.palco');
     if (!w || !h) return;
-    const k = Math.max(0.5, Math.min(w / MINI_W, h / MINI_H));
-    m.style.width = w / k + 'px';
-    m.style.height = h / k + 'px';
-    m.style.transform = `scale(${k})`;
+    const prop = w / h, deitada = prop >= 2.1;
+    m.className = (m.classList.contains('espera') ? 'espera ' : '') + (deitada ? 'deitada' : 'empe') + (prop < 1.25 ? ' torre' : '');
+    m.dataset.estilo = estiloRelogio;
+    m.style.setProperty('--u', (deitada ? Math.min(h / 56, w / 200) : Math.max(0.8, Math.min(w / 190, h / 110))) + 'px');
+    const cs = win.getComputedStyle(m), px = parseFloat(cs.paddingLeft) * 2, py = parseFloat(cs.paddingTop) * 2;
+    mini.tempo.style.fontSize = '100px';
+    const tw = mini.tempo.offsetWidth, th = mini.tempo.offsetHeight;
+    // Deitada: sobra para o lado direito pelo menos o botão com as bolinhas e a tarefa.
+    const larg = deitada ? w - px - Math.max(62, w * 0.27) : w - px, alt = deitada ? h - py : palco.clientHeight;
+    if (tw && th) mini.tempo.style.fontSize = Math.max(8, Math.min(larg / tw, alt / th) * 100) + 'px';
+    // Contorno da janela, começando no alto e no meio, no sentido do relógio.
+    const u = parseFloat(m.style.getPropertyValue('--u')), g = 4.2 * u, o = g / 2 + 1.2 * u, r = Math.min(14, h / 4), [a, b, x, y] = [o, o, w - o, h - o], svg = m.querySelector('.volta');
+    svg.setAttribute('viewBox', `0 0 ${w} ${h}`);
+    for (const c of svg.children) {
+      c.setAttribute('d', `M${w / 2} ${b}H${x - r}A${r} ${r} 0 0 1 ${x} ${b + r}V${y - r}A${r} ${r} 0 0 1 ${x - r} ${y}H${a + r}A${r} ${r} 0 0 1 ${a} ${y - r}V${b + r}A${r} ${r} 0 0 1 ${a + r} ${b}Z`);
+      c.setAttribute('pathLength', '1');
+      c.setAttribute('stroke-width', g);
+    }
   };
-  win.addEventListener('resize', encaixar);
-  encaixar();
-  win.requestAnimationFrame(encaixar);
+  win.addEventListener('resize', mini.encaixar);
+  mini.encaixar();
+  win.requestAnimationFrame(() => { if (mini && mini.win === win) mini.encaixar(); });
+  if (d.fonts) d.fonts.ready.then(() => { if (mini && mini.win === win) mini.encaixar(); });
   win.addEventListener('pagehide', () => { if (mini && mini.win === win) mini = null; marcarMini(); });
   marcarMini();
   tique();
@@ -1699,6 +1780,7 @@ function renderMini(s, c, cent, texto) {
   mini.visto = chave;
   const acao = roda ? 'Pausar' : c.fase === 'ocioso' ? 'Iniciar' : 'Retomar';
   mini.m.dataset.fase = c.fase;
+  mini.m.toggleAttribute('data-longa', c.fase === 'pausa' && !!c.longa);
   mini.m.classList.toggle('espera', !!c.pausado);
   mini.m.title = fase + (c.pausado ? ' · em espera' : '');
   // Bolinhas dos pomodoros, como no painel do timer: cheias as feitas, estrela onde vem a pausa longa.
@@ -1708,7 +1790,12 @@ function renderMini(s, c, cent, texto) {
   [...p.children].forEach((b, i) => {
     b.className = 'ponto' + (i < c.feitos ? ' feito' : '') + (pausaLonga(s.cfg, i) ? ' longa' : '') + (c.fase === 'foco' && i === c.indice && !c.pausado ? ' atual' : '');
   });
-  mini.rel.render(dadosRelogio(c, cent, texto));
+  const dados = dadosRelogio(c, cent, texto);
+  mini.rel.render(dados);
+  mini.m.querySelector('.volta path+path').setAttribute('stroke-dasharray', dados.prog >= 1 ? '0 2' : `${(1 - dados.prog).toFixed(4)} 2`);
+  // Mudou o desenho ou o número de algarismos: mede de novo.
+  const medida = estiloRelogio + cent.length;
+  if (medida !== mini.medida) { mini.medida = medida; mini.encaixar(); }
   mini.tempo.setAttribute('aria-label', `${fase}: ${tempo}`);
   mini.botao.hidden = c.fase === 'fim';
   mini.botao.disabled = !estado.usuario;
@@ -1743,7 +1830,7 @@ const SONS = {
 const musica = criarMusica(() => audio), vMusica = new THREE.Vector3(), volumes = {};
 function volumesMusica() {
   for (const k in volumes) volumes[k] = 0;
-  if (!estado.som || document.hidden) return volumes;
+  if (!estado.som || document.hidden || naAbertura) return volumes;
   for (const o of bonecos) {
     const id = o && o.b.tocando;
     if (!id) continue;
@@ -1905,7 +1992,7 @@ function escolherRelogio(id) {
   estiloRelogio = estiloValido(id);
   LS.set('pomo-relogio', estiloRelogio);
   relTimer.trocar(estiloRelogio);
-  if (mini) { mini.rel.trocar(estiloRelogio); mini.visto = ''; }
+  if (mini) { mini.rel.trocar(estiloRelogio); mini.visto = ''; mini.encaixar(); }
   ultimoTexto = '';
   marcarRelogio();
   tique();
@@ -1932,7 +2019,7 @@ const painelTimer = $('#painel-timer');
 // ── Em tela estreita o timer fica no alto e tarefas, chat e menus sobem de baixo. Para nunca se
 // sobreporem: a altura deles é limitada pelo fim do timer (--timer-fim) e, se nem assim couber,
 // quem a pessoa acabou de abrir fica e o outro recolhe.
-const BASE_PAINEL = () => (innerWidth <= 520 ? 224 : innerWidth <= 860 ? 174 : 128);
+const BASE_PAINEL = () => (innerWidth <= 520 ? 238 : innerWidth <= 860 ? 188 : 142);
 const espacoLivre = () => innerHeight - painelTimer.getBoundingClientRect().bottom - BASE_PAINEL();
 let timerFim = 0;
 function medirTimer() {
@@ -2420,21 +2507,61 @@ function vagaLivre() {
   return vagas.length ? vagas[Math.floor(Math.random() * vagas.length)] : String(Math.max(0, estado.meu));
 }
 // Estação de treino: a outra forma de fazer o pomodoro. Um clique nela troca a mesa pelo treino e a escolha
-// fica guardada na conta; outro clique (com a pessoa lá) devolve à mesa. Vale no foco e nos intervalos.
-function alternarTreino() {
+// fica guardada na conta; para voltar, clica-se na mesa. Vale no foco e nos intervalos.
+// Cada pessoa começa sempre no primeiro exercício e segue a ordem; at.v guarda em qual começou e at.t quando.
+// Em que exercício cada assento está agora: por ordem de chegada, quem encontra o seu ocupado passa para o próximo livre.
+function etapasDoTreino(t = agora()) {
+  const tr = cenario && cenario.treino, seats = estado.sala ? estado.sala.seats : {}, r = [-1, -1, -1, -1];
+  if (!tr) return r;
+  const n = tr.etapas, usadas = new Set();
+  const gente = [0, 1, 2, 3].filter(k => bonecos[k] && seats[k] && seats[k].at && seats[k].at.k === 'treino').sort((a, b) => (seats[a].at.t - seats[b].at.t) || a - b);
+  for (const k of gente) {
+    const at = seats[k].at, voltas = tr.rodizio ? Math.max(0, Math.floor((t - at.t) / (TREINO.duracao * 1000))) : 0;
+    let e = TREINO.fixa !== null ? TREINO.fixa % n : (natural(at.v) + voltas) % n;
+    for (let v = 0; v < n && usadas.has(e); v++) e = (e + 1) % n;
+    usadas.add(e);
+    r[k] = e;
+  }
+  return r;
+}
+// Primeiro exercício livre a partir de `de`, sem contar o meu próprio lugar.
+function exercicioLivre(de) {
+  const n = cenario.treino.etapas, et = etapasDoTreino(), ocupados = new Set(et.filter((e, k) => e >= 0 && k !== estado.meu));
+  for (let v = 0; v < n; v++) { const e = (de + v) % n; if (!ocupados.has(e)) return e; }
+  return de % n;
+}
+const atTreino = (de, t = agora()) => ({ k: 'treino', v: String(exercicioLivre(de)), t });
+function usarTreino() {
   if (!estado.usuario || !estado.conta || !estado.conta.char) return;
   if (estado.meu < 0) return void toast('Sente à mesa primeiro.');
   if (!cenario || !cenario.treino) return;
-  const sair = !!estado.at && estado.at.k === 'treino';
   pedido = '';
   fecharTudo();
-  mutarConta(c => { c.treino = !sair; });
-  definirAt(sair ? null : { k: 'treino', v: '', t: agora() });
-  toast(sair ? 'De volta à mesa: seus pomodoros voltam a ser sentados.' : `${cenario.treino.nome}: seus pomodoros agora são aqui. Clique de novo para voltar à mesa.`);
+  if (estado.at && estado.at.k === 'treino') {
+    // Já está lá: cada clique leva ao exercício seguinte (pulando os ocupados). No foco o rodízio segue sozinho.
+    if (!podeBrincar()) return void toast('No foco o rodízio segue sozinho. No intervalo, clique para trocar de exercício.');
+    const atual = etapasDoTreino()[estado.meu], prox = exercicioLivre((atual < 0 ? 0 : atual) + 1);
+    if (prox !== atual) definirAt({ k: 'treino', v: String(prox), t: agora() });
+    return;
+  }
+  if (!estado.conta.treino) mutarConta(c => { c.treino = true; });
+  definirAt(atTreino(0));
+  toast(`${cenario.treino.nome}: seus pomodoros agora são aqui. Para voltar, clique na mesa.`);
 }
+function voltarParaMesa() {
+  if (!estado.conta || estado.meu < 0) return;
+  pedido = '';
+  fecharTudo();
+  if (estado.conta.treino) mutarConta(c => { c.treino = false; });
+  if (estado.at) definirAt(null);
+  toast('De volta à mesa: seus pomodoros voltam a ser sentados.');
+}
+const noTreino = () => !!estado.at && estado.at.k === 'treino' && estado.meu >= 0;
+// No modo treino (lá agora, ou com ele escolhido para o próximo foco) a mesa vira o caminho de volta.
+const modoTreino = () => noTreino() || querTreino();
 const querTreino = () => !!estado.conta && estado.conta.treino && estado.meu >= 0 && !!cenario && !!cenario.treino;
 function usarObjeto(id) {
-  if (id === 'treino') return void alternarTreino();
+  if (id === 'treino') return void usarTreino();
   if (!permitido()) return;
   if (id === 'geladeira' || id === 'guarda') return void pedirJanela(id);
   pedido = '';
@@ -2505,7 +2632,10 @@ function conferirAtracao(s, c) {
     if (estado.at && estado.at.k === 'atracao') definirAt(null);
   }
   if (!atracao && id) {
-    atracao = criarAtracao(id, cenario, cena);
+    atracao = encaixarAtracao(cenario, c => criarAtracao(id, c, cena));
+    atracao.grupo.scale.setScalar(1);
+    cenario.mapa.visita(atracao.grupo);   // ela também ocupa lugar
+    atracao.grupo.scale.setScalar(0.001);
     toast(ATRACOES[id].aviso + ' Clique na atração ou use Passear.');
     tocar('atracao');
   }
@@ -2772,8 +2902,10 @@ function mostrarDetalhe(caixa, it, opc) {
   caixa.hidden = false;
   const meuItem = tem(it.id), preco = precoHoje(it.id), precoCheio = precoDe(it.id);
   caixa.dataset.estado = meuItem ? 'tenho' : 'bloqueado';
-  if (opc.capa) { const c = el('span', 'capa'); c.style.setProperty('--cor', meuItem ? it.cor : '#3a3530'); caixa.appendChild(c); }
-  else { const img = new Image(); img.alt = ''; porFoto(img, so => miniatura(it.id, opc.base, so)); caixa.appendChild(img); }
+  const img = new Image();
+  img.alt = '';
+  porFoto(img, so => miniatura(it.id, opc.base, so));
+  caixa.appendChild(img);
   const txt = el('div');
   txt.append(el('b', '', it.nome || it.titulo), el('p', '', it.desc || (it.autor ? 'de ' + it.autor : '')));
   if (it.efeito) txt.appendChild(el('span', 'efeito', 'Efeito no próximo pomodoro: ' + EFEITOS[it.efeito].toLowerCase()));
@@ -2976,7 +3108,7 @@ function renderGuarda() {
       const b = el('button', 'foto', null, { 'aria-label': `Personagem pronto ${i + 1}` });
       const img = new Image();
       img.alt = '';
-      porFoto(img, so => fotoChar(pronto, 'cabeca', so));
+      porFoto(img, so => fotoChar(pronto, 'avulsa', so));
       b.appendChild(img);
       b.onclick = () => mudarChar(pronto);
       prontos.appendChild(b);
@@ -3003,12 +3135,12 @@ function renderGuarda() {
     corpo.appendChild(cc);
 
     cores('Pele', 'pele', PELES);
-    fotos('Cabelo', 'cabelo', CABELOS, { pele: ch.pele, corCabelo: ch.corCabelo, olhos: ch.olhos, corOlhos: ch.corOlhos, camisa: ch.camisa }, 'cabeca');
+    fotos('Cabelo', 'cabelo', CABELOS, { pele: ch.pele, corCabelo: ch.corCabelo, olhos: ch.olhos, corOlhos: ch.corOlhos }, 'avulsa');
     cores('Cor do cabelo', 'corCabelo', CORES_CABELO);
   } else if (abaGuarda === 'rosto') {
     fotos('Olhos', 'olhos', OLHOS, rosto, 'rosto');
     cores('Cor dos olhos', 'corOlhos', CORES_OLHOS);
-    fotos('Barba, bigode e costeletas', 'barba', BARBAS, Object.assign({}, rosto, { cabelo: ch.cabelo, corCabelo: ch.corCabelo }), 'cabeca');
+    fotos('Barba, bigode e costeletas', 'barba', BARBAS, Object.assign({}, rosto, { cabelo: ch.cabelo, corCabelo: ch.corCabelo }), 'avulsa');
     fotos('Maquiagem', 'maquiagem', MAQUIAGENS, rosto, 'rosto');
     fotos('Sardas e pintas', 'marca', MARCAS, rosto, 'rosto');
   } else if (abaGuarda === 'roupas') {
@@ -3109,38 +3241,164 @@ function pegarSnack(id) {
   else definirAt(null);
   if (it) toast(`${it.nome} vai para a mesa: clique nele para ${ehBebida(it) ? 'beber' : 'comer'}.`);
 }
+// A máquina: cada prateleira tem uma letra e cada mola um número. Os lanches de uma prateleira dividem a largura toda.
+const MOLA = '<svg class="mq-mola" viewBox="0 0 62 28" aria-hidden="true"><path d="M4 26C4 6 24 6 24 26M20 26C20 4 42 4 42 26M38 26C38 6 58 6 58 26"/></svg>';
+let codigoMaquina = '', codigos = {};   // codigos: { A1: id }
+const prateleiras = () => PRATELEIRAS_SNACK.map(([nome, cats]) => ({ nome, itens: cats.flatMap(c => doSlot('snack').filter(i => i.cat === c && (!i.brinde || tem(i.id)))) }));
+function etiquetaPreco(it) {
+  if (tem(it.id)) return el('span', 'meu', it.gratis ? 'grátis' : 'seu');
+  const s = el('span', descontoHoje(it.id) ? 'oferta' : '');
+  s.append(el('i', 'moeda'), String(precoHoje(it.id)));
+  return s;
+}
 function renderGeladeira() {
   if (modalGeladeira.hidden || !estado.conta) return;
-  const corpo = $('#geladeira-corpo'), usado = estado.conta.eq.snack;
-  const rolagem = corpo.scrollTop;
+  const corpo = $('#geladeira-corpo'), usado = estado.conta.eq.snack, filas = prateleiras(), col = Math.max(...filas.map(f => f.itens.length)), rolagem = corpo.scrollTop;
+  const focada = document.activeElement && corpo.contains(document.activeElement) ? document.activeElement.dataset.id : '';
   corpo.textContent = '';
-  corpo.appendChild(el('p', 'vazio', 'Escolha um lanche: seu personagem pega e leva para a mesa. Depois, na pausa ou antes de começar, clique nele na mesa para comer ou beber. Só cabe um por vez.')).style.marginBottom = '4px';
-  if (usado) {
-    const tirar = corpo.appendChild(el('button', 'mini', 'Tirar o lanche da mesa'));
-    tirar.style.marginBottom = '10px';
-    tirar.onclick = () => pegarSnack('');
-  }
-  CATEGORIAS_SNACK.forEach(([cat, nome]) => {
-    const daqui = doSlot('snack').filter(i => i.cat === cat && (!i.brinde || tem(i.id)));
-    if (!daqui.length) return;
-    corpo.appendChild(el('div', 'linha-titulo')).appendChild(el('span', '', nome));
-    const g = el('div', 'itens');
-    g.style.marginTop = '6px';
-    for (const it of daqui) {
-      const b = cartaoItem(it, usado === it.id, itemGeladeira);
-      b.onclick = () => { itemGeladeira = it.id; renderGeladeira(); };
-      g.appendChild(b);
-    }
-    corpo.appendChild(g);
+  codigos = {};
+  filas.forEach((fila, f) => {
+    const letra = String.fromCharCode(65 + f), p = el('div', 'mq-prat', null, { role: 'group', 'aria-label': fila.nome });
+    const placa = el('small', 'mq-cat', null, { 'aria-hidden': 'true' });
+    placa.append(el('b', '', letra), fila.nome);
+    p.appendChild(placa);
+    fila.itens.forEach((it, i) => {
+      const cod = letra + (i + 1), b = el('button', 'mq-slot', null, { type: 'button', 'aria-pressed': String(itemGeladeira === it.id) });
+      codigos[cod] = it.id;
+      b.dataset.id = it.id;
+      b.dataset.usado = String(usado === it.id);
+      const area = el('span', 'foto-lanche');
+      // A mola cheia: dois iguais atrás e um na frente, que é o que cai.
+      for (const cls of ['fundo-lanche', 'fundo-lanche dir', 'frente-lanche']) { const img = new Image(); img.alt = ''; img.className = cls; porFoto(img, so => miniatura(it.id, undefined, so)); area.appendChild(img); }
+      area.insertAdjacentHTML('beforeend', MOLA);
+      const tira = el('span', 'mq-tira');
+      tira.appendChild(etiquetaPreco(it));
+      b.append(area, tira);
+      b.title = `${cod} · ${it.nome}`;
+      b.setAttribute('aria-label', `${cod}, ${it.nome}` + (usado === it.id ? ' (na mesa)' : tem(it.id) ? '' : `, ${precoHoje(it.id)} moedas`));
+      b.onclick = () => escolherLanche(it.id);
+      b.ondblclick = () => { if (tem(it.id)) entregarLanche(); };
+      p.appendChild(b);
+    });
+    corpo.appendChild(p);
   });
   corpo.scrollTop = rolagem;
-  const it = ITEM[itemGeladeira];
-  mostrarDetalhe($('#geladeira-detalhe'), it, { acao: 'Pegar', aoUsar: () => pegarSnack(it.id), aoComprar: () => renderGeladeira() });
+  if (focada) { const b = corpo.querySelector(`[data-id="${focada}"]`); if (b) b.focus({ preventScroll: true }); }
+  // Teclado com as letras das prateleiras e os números das molas.
+  const teclas = $('#mq-teclas'), letras = [...new Set(Object.keys(codigos).map(c => c[0]))];
+  if (teclas.dataset.tem !== letras.join('') + col) {
+    teclas.dataset.tem = letras.join('') + col;
+    teclas.textContent = '';
+    for (const k of [...letras, ...Array.from({ length: col }, (_, i) => String(i + 1)), 'C']) {
+      const b = teclas.appendChild(el('button', /\d/.test(k) ? 'num' : '', k, { type: 'button' }));
+      b.onclick = () => teclarMaquina(k);
+    }
+    const c = teclas.lastChild;
+    c.className = 'limpa';
+    c.textContent = '×';
+    c.setAttribute('aria-label', 'Limpar');
+    c.onclick = () => teclarMaquina('');
+  }
+  $('#mq-tirar').hidden = !usado;
+  renderVisor();
 }
+function renderVisor(aviso) {
+  const visor = $('#mq-visor'), acao = $('#mq-acao'), it = ITEM[itemGeladeira];
+  visor.textContent = '';
+  if (!it) {
+    visor.append(Object.assign(el('div', 'cod'), { textContent: codigoMaquina ? codigoMaquina + '_' : '_ _' }), el('b', '', aviso || 'Escolha um lanche'),
+      el('p', '', aviso ? 'Confira a letra e o número na etiqueta.' : 'Clique nele ou digite o código. Seu personagem leva para a mesa; depois, clique no lanche para comer ou beber.'));
+    acao.hidden = true;
+    return;
+  }
+  const meu = tem(it.id), preco = precoHoje(it.id), cod = el('div', 'cod'), desc = descontoHoje(it.id);
+  cod.append(Object.keys(codigos).find(c => codigos[c] === it.id) || '', etiquetaPreco(it));
+  visor.append(cod, el('b', '', it.nome), el('p', '', it.desc || ''));
+  if (it.efeito) visor.appendChild(el('p', 'ef', 'Efeito no próximo pomodoro: ' + EFEITOS[it.efeito].toLowerCase()));
+  if (!meu && desc) visor.appendChild(el('p', 'ef', `Hoje com ${desc}% de desconto (era ${precoDe(it.id)})`));
+  acao.hidden = false;
+  acao.textContent = '';
+  acao.disabled = false;
+  if (meu) acao.textContent = 'Pegar';
+  else if (preco > moedas()) { acao.textContent = `Faltam ${preco - moedas()} moedas`; acao.disabled = true; acao.title = `Mais ${preco - moedas()} min de foco`; }
+  else acao.append('Comprar ', el('i', 'moeda'), String(preco));
+}
+function escolherLanche(id) {
+  itemGeladeira = id;
+  codigoMaquina = '';
+  for (const b of document.querySelectorAll('.mq-slot')) b.setAttribute('aria-pressed', String(b.dataset.id === id));
+  renderVisor();
+}
+function teclarMaquina(k) {
+  tocar('marca');
+  itemGeladeira = '';
+  codigoMaquina = !k ? '' : /\d/.test(k) ? (codigoMaquina ? codigoMaquina[0] + k : '') : k;
+  if (codigoMaquina.length === 2) {
+    const id = codigos[codigoMaquina];
+    if (id) {
+      escolherLanche(id);
+      const b = document.querySelector(`.mq-slot[data-id="${id}"]`);
+      if (b) b.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+      return;
+    }
+    codigoMaquina = '';
+    escolherLanche('');
+    return void renderVisor('Vazio');
+  }
+  for (const b of document.querySelectorAll('.mq-slot')) b.setAttribute('aria-pressed', 'false');
+  renderVisor();
+}
+// A mola gira, o lanche cai na gaveta e o personagem leva para a mesa.
+async function entregarLanche() {
+  const it = ITEM[itemGeladeira], maq = modalGeladeira.querySelector('.maquina');
+  if (!it || maq.dataset.ocupada === 'true') return;
+  maq.dataset.ocupada = 'true';
+  try {
+    if (!tem(it.id) && !(await comprar(it.id, it.nome))) return;
+    const slot = document.querySelector(`.mq-slot[data-id="${it.id}"]`), saida = $('#mq-saida');
+    if (slot && !modalGeladeira.hidden && !matchMedia('(prefers-reduced-motion:reduce)').matches) {
+      slot.scrollIntoView({ block: 'nearest' });
+      const foto = slot.querySelector('.frente-lanche'), a = foto.getBoundingClientRect(), m = maq.getBoundingClientRect(), g = saida.getBoundingClientRect();
+      const img = new Image();
+      img.src = foto.src; img.alt = ''; img.className = 'mq-caindo';
+      Object.assign(img.style, { left: a.left - m.left + 'px', top: a.top - m.top + 'px', width: a.width + 'px', height: a.height + 'px' });
+      slot.classList.add('girando');
+      tocar('giro');
+      foto.style.visibility = 'hidden';
+      maq.appendChild(img);
+      const dy = g.top + g.height / 2 - (a.top + a.height / 2), dx = (g.left + g.width / 2 - (a.left + a.width / 2)) * 0.35;
+      const anim = img.animate([
+        { transform: 'none', easing: 'ease-in-out' },
+        { transform: 'translateY(4px) scale(1.18)', offset: 0.45, easing: 'cubic-bezier(.5,0,.9,.6)' },
+        { transform: `translate(${dx}px,${dy}px) rotate(70deg) scale(.8)`, offset: 0.8, easing: 'ease-out' },
+        { transform: `translate(${dx}px,${dy - 14}px) rotate(82deg) scale(.8)`, offset: 0.89, easing: 'ease-in' },
+        { transform: `translate(${dx}px,${dy}px) rotate(90deg) scale(.8)` }
+      ], { duration: 1500, fill: 'forwards' });
+      setTimeout(() => { saida.classList.add('aberta'); }, 1050);
+      setTimeout(() => tocar('tac'), 1200);
+      // Aba escondida não anima: o relógio garante a entrega.
+      await Promise.race([anim.finished.catch(() => {}), new Promise(r => setTimeout(r, 1900))]);
+      await new Promise(r => setTimeout(r, 350));
+      img.remove();
+      foto.style.visibility = '';
+      slot.classList.remove('girando');
+      saida.classList.remove('aberta');
+    }
+    if (!modalGeladeira.hidden) pegarSnack(it.id);
+  } finally { maq.dataset.ocupada = 'false'; }
+}
+$('#mq-acao').onclick = () => entregarLanche();
+$('#mq-tirar').onclick = () => pegarSnack('');
+addEventListener('keydown', e => {
+  if (modalGeladeira.hidden || e.ctrlKey || e.metaKey || e.altKey) return;
+  const k = e.key.toUpperCase();
+  if (/^[A-Z1-9]$/.test(k) && [...$('#mq-teclas').children].some(b => b.textContent === k)) teclarMaquina(k);
+  else if (e.key === 'Backspace') teclarMaquina('');
+});
 function abrirGeladeira() {
   if (!estado.conta) return;
-  $('#geladeira-titulo').textContent = cenario && cenario.objetos.geladeira ? cenario.objetos.geladeira.nome : 'Geladeira';
-  itemGeladeira = '';
+  $('#geladeira-titulo').textContent = 'Máquina de snacks';
+  itemGeladeira = codigoMaquina = '';
   modalGeladeira.hidden = false;
   renderGeladeira();
 }
@@ -3153,55 +3411,136 @@ function fecharGeladeira() {
 // ───────────────────────── Leitor ─────────────────────────
 
 const modalLeitor = $('#modal-leitor');
-let livroVisto = '';
+let livroVisto = '', livroSobre = '';   // escolhido com um clique · debaixo do mouse
+const livroLendo = () => (estado.at && estado.at.k === 'ler' ? estado.at.v : '');
 function lerLivro(id) {
   modalLeitor.hidden = true;
   pedido = '';
   if (id) definirAt({ k: 'ler', v: id, t: agora() }); else fimDaAtividade();
 }
+const CADEADO = '<svg viewBox="0 0 10 10" aria-hidden="true"><path d="M2.8 4.6V3.2a2.2 2.2 0 0 1 4.4 0v1.4" fill="none" stroke="currentColor" stroke-width="1.3"/><rect x="1.6" y="4.4" width="6.8" height="5" rx="1" fill="currentColor"/></svg>';
+// Largura de cada livro na prateleira: títulos compridos pedem lombadas mais grossas.
+const naLombada = l => l.titulo.split(/[:(]/)[0].trim();
+const grossura = l => (naLombada(l).length > 34 ? 1.35 : naLombada(l).length > 20 ? 1.1 : 0.9);
+// Assuntos em ordem, um atrás do outro, até encher a prateleira. Assunto grande continua na de baixo.
+function estantes(cabe) {
+  const filas = [[]];
+  let usado = 0, resta = LIVROS.reduce((s, l) => s + grossura(l), 0);
+  for (const [cat, nome] of CATEGORIAS_LIVRO) {
+    let g = null;
+    // Entre um assunto e outro, passa para a de baixo se esta já tem a sua parte: assim nenhuma sobra meio vazia.
+    const total = usado + resta;
+    if (usado && usado >= total / Math.ceil(total / cabe) * 0.95) { filas.push([]); usado = 0; }
+    for (const l of LIVROS.filter(x => catLivro(x) === cat)) {
+      const w = grossura(l);
+      if (usado + w > cabe) { filas.push([]); usado = 0; g = null; }
+      if (!g) filas[filas.length - 1].push(g = { nome, livros: [], larg: 0 });
+      g.livros.push(l);
+      g.larg += w;
+      usado += w;
+      resta -= w;
+    }
+  }
+  return filas;
+}
+// Capa clara pede letra escura.
+const capaClara = cor => { const v = parseInt(cor.slice(1), 16); return (v >> 16) * 0.3 + (v >> 8 & 255) * 0.59 + (v & 255) * 0.11 > 158; };
+function lombada(l, i, lendo) {
+  const meu = tem(l.id), pct = lidoPct(l.id), curto = naLombada(l), n = curto.length, desc = meu ? 0 : descontoHoje(l.id);
+  const b = el('button', 'tomo', null, { type: 'button', 'aria-pressed': String(livroVisto === l.id) }), pe = el('i');
+  b.dataset.id = l.id;
+  b.dataset.estado = !meu ? 'bloqueado' : pct >= 100 ? 'lido' : 'tenho';
+  b.dataset.lendo = String(lendo === l.id);
+  b.style.setProperty('--cor', l.cor);
+  b.dataset.clara = String(capaClara(l.cor));
+  b.style.setProperty('--larg', grossura(l));
+  b.style.setProperty('--alt', (n > 24 ? 95 : 84) + (i * 7) % 6 + '%');
+  b.style.setProperty('--letrinha', n > 34 ? '11px' : n > 20 ? '12px' : '14px');
+  if (!meu) pe.innerHTML = CADEADO; else pe.textContent = pct >= 100 ? '★' : pct + '%';
+  b.append(el('b', '', curto), pe);
+  if (desc) b.appendChild(el('em', '', `-${desc}%`));
+  b.setAttribute('aria-label', `${l.titulo}, ${l.autor}, ` + (!meu ? `${precoHoje(l.id)} moedas` : pct >= 100 ? 'lido' : `${pct}% lido`));
+  b.onclick = () => escolherLivro(l.id);
+  b.ondblclick = () => { if (tem(l.id) && livroLendo() !== l.id) lerLivro(l.id); };
+  b.onpointerenter = e => { if (e.pointerType === 'mouse') { livroSobre = l.id; fichaDoLivro(); } };
+  return b;
+}
 function renderLeitor() {
   if (modalLeitor.hidden || !estado.conta) return;
-  const corpo = $('#leitor-corpo'), lendo = estado.at && estado.at.k === 'ler' ? estado.at.v : '';
-  const rolagem = corpo.scrollTop;
+  const corpo = $('#leitor-corpo'), lendo = livroLendo(), rolagem = corpo.scrollTop;
+  const focado = corpo.contains(document.activeElement) ? document.activeElement.dataset.id : '';
   corpo.textContent = '';
-  corpo.appendChild(el('p', 'vazio', 'Escolha um título: seu personagem lê até a pausa acabar. A leitura só avança durante as pausas, e cada livro leva uns 40 minutos de pausa.')).style.marginBottom = '10px';
-  for (const [cat, nomeCat] of CATEGORIAS_LIVRO) {
-   const lista = el('div', 'livros');
-   corpo.appendChild(el('div', 'linha-titulo')).appendChild(el('span', '', nomeCat));
-   lista.style.margin = '6px 0 12px';
-   for (const l of LIVROS.filter(x => catLivro(x) === cat)) {
-    const meuLivro = tem(l.id), pct = lidoPct(l.id);
-    const b = el('button', 'livro', null, { 'aria-current': String(lendo === l.id) });
-    b.dataset.estado = meuLivro ? 'tenho' : 'bloqueado';
-    const capa = el('span', 'capa');
-    capa.style.setProperty('--cor', l.cor);
-    const txt = el('span', 'txt');
-    txt.append(el('b', '', l.titulo), el('small', '', l.autor));
-    const pr = PREMIO[l.id];
-    if (pr) txt.appendChild(el('small', 'premio-livro', `${pct >= 100 ? '★ Liberou' : '★ Ao terminar, libera'} ${pr.tipo === 'humor' ? 'o humor' : 'a reação'} ${pr.nome}`));
+  let i = 0;
+  for (const fila of estantes(matchMedia('(max-width:700px)').matches ? 7 : 14.3)) {
+    const prat = el('div', 'est-prat'), larg = fila.reduce((s, g) => s + g.larg, 0);
+    for (const g of fila) {
+      const grupo = el('div', 'est-grupo', null, { role: 'group', 'aria-label': g.nome }), linha = el('div', 'est-livros');
+      grupo.style.flex = `${g.larg / larg} 1 0`;
+      // Três ou mais do mesmo assunto: os últimos ficam deitados, empilhados.
+      const emPe = g.livros.length >= 3 ? g.livros.slice(0, -3) : g.livros, deitados = g.livros.slice(emPe.length);
+      for (const l of emPe) linha.appendChild(lombada(l, i++, lendo));
+      if (deitados.length) {
+        const pilha = el('div', 'est-pilha');
+        pilha.style.setProperty('--larg', deitados.reduce((s, l) => s + grossura(l), 0));
+        deitados.forEach((l, k) => { const b = lombada(l, i++, lendo); b.style.setProperty('--comp', [90, 96, 100][k] + '%'); pilha.appendChild(b); });
+        linha.appendChild(pilha);
+      }
+      grupo.append(linha, el('small', 'est-placa', g.nome, { 'aria-hidden': 'true' }));
+      prat.appendChild(grupo);
+    }
+    corpo.appendChild(prat);
+  }
+  corpo.scrollTop = rolagem;
+  if (focado) { const b = corpo.querySelector(`[data-id="${focado}"]`); if (b) b.focus({ preventScroll: true }); }
+  fichaDoLivro();
+}
+function escolherLivro(id) {
+  livroVisto = id;
+  for (const b of document.querySelectorAll('.tomo')) b.setAttribute('aria-pressed', String(b.dataset.id === id));
+  fichaDoLivro();
+}
+// Ficha embaixo da estante: título, resumo, preço e o humor (ou a reação) que o livro libera.
+function fichaDoLivro() {
+  const caixa = $('#leitor-detalhe'), l = LIVRO[livroSobre || livroVisto];
+  caixa.textContent = '';
+  if (!l) {
+    caixa.appendChild(el('p', 'vazio', 'Passe o mouse nos livros para ver do que se trata e clique em um para escolher. A leitura só avança durante as pausas: cada livro leva uns 40 minutos de pausa.'));
+    return;
+  }
+  const meu = tem(l.id), pct = lidoPct(l.id), preco = precoHoje(l.id), desc = descontoHoje(l.id), pr = PREMIO[l.id], lendo = livroLendo() === l.id;
+  const capa = el('span', 'capa'), txt = el('div'), lado = el('div', 'ficha-lado'), b = el('button', 'botao principal', null, { type: 'button' });
+  capa.style.setProperty('--cor', l.cor);
+  txt.append(el('b', '', l.titulo), el('small', '', l.autor), el('p', '', l.desc || ''));
+  if (pr) txt.appendChild(el('small', 'premio-livro', `${pct >= 100 ? '★ Liberou' : '★ Ao terminar, libera'} ${pr.tipo === 'humor' ? 'o humor' : 'a reação'} ${pr.nome}`));
+  if (meu) {
     const barra = el('div', 'barra'), cheio = el('i');
     cheio.style.width = pct + '%';
     barra.appendChild(cheio);
-    if (meuLivro) txt.appendChild(barra);
-    const fim = el('span', 'pct');
-    if (meuLivro) fim.textContent = pct >= 100 ? 'Lido' : lendo === l.id ? `Lendo · ${pct}%` : pct + '%';
+    txt.appendChild(barra);
+    lado.appendChild(el('span', 'ficha-preco', pct >= 100 ? 'Lido' : pct + '%'));
+    b.textContent = lendo ? 'Parar de ler' : pct >= 100 ? 'Ler de novo' : 'Ler';
+    b.onclick = () => lerLivro(lendo ? '' : l.id);
+  } else {
+    const p = el('span', 'ficha-preco');
+    if (desc) p.append(el('em', 'promo-tag', `-${desc}%`), el('s', '', String(precoDe(l.id))));
+    p.append(el('i', 'moeda'), String(preco));
+    lado.appendChild(p);
+    const falta = preco - moedas();
+    if (falta > 0) { b.textContent = `Faltam ${falta} moedas`; b.disabled = true; b.title = `Mais ${falta} min de foco`; }
     else {
-      const desc = descontoHoje(l.id);
-      if (desc) fim.append(el('em', 'promo-tag', `-${desc}%`), el('s', '', String(precoDe(l.id))));
-      fim.append(el('i', 'moeda'), String(precoHoje(l.id)));
+      b.textContent = 'Desbloquear';
+      b.onclick = async () => { b.disabled = true; livroVisto = l.id; if (await comprar(l.id, l.titulo)) renderLeitor(); else b.disabled = false; };
     }
-    b.append(capa, txt, fim);
-    b.onclick = () => { if (meuLivro) lerLivro(lendo === l.id ? '' : l.id); else { livroVisto = l.id; renderLeitor(); } };
-    lista.appendChild(b);
-   }
-   corpo.appendChild(lista);
   }
-  corpo.scrollTop = rolagem;
-  const l = LIVRO[livroVisto];
-  mostrarDetalhe($('#leitor-detalhe'), l && !tem(l.id) ? l : null, { capa: true, aoComprar: () => { livroVisto = ''; renderLeitor(); } });
+  lado.appendChild(b);
+  caixa.append(capa, txt, lado);
 }
+// Fora da estante vale o livro clicado; sem nenhum clicado, fica o último apontado.
+$('#leitor-corpo').onpointerleave = () => { if (livroVisto && livroSobre) { livroSobre = ''; fichaDoLivro(); } };
+matchMedia('(max-width:700px)').addEventListener('change', () => renderLeitor());
 function abrirLeitor() {
-  livroVisto = '';
+  livroVisto = livroLendo();
+  livroSobre = '';
   modalLeitor.hidden = false;
   renderLeitor();
 }
@@ -4419,6 +4758,7 @@ function alvoEm(e) {
   // assim elas não ficam na frente dos objetos do cenário.
   const sentado = estado.meu >= 0, b = meuBoneco();
   const alvos = (sentado ? [] : mesa.alvos).concat(cenario ? cenario.alvos : []);
+  if (modoTreino()) alvos.push(mesa.alvoMesa, ...mesa.alvos);   // do treino, volta-se clicando na mesa (ou numa cadeira)
   if (sentado && b) {
     for (const o of bonecos) if (o) alvos.push(...o.b.alvosPets);   // o meu pet e os dos outros
     if (b.alvoSnack) alvos.push(b.alvoSnack);
@@ -4434,12 +4774,14 @@ function alvoEm(e) {
   if (u.atracao) return { atracao: true };
   if (u.telao) return { telao: true };
   if (u.lousa) return { lousa: true };
+  if (modoTreino() && (u.mesa || u.assento !== undefined)) return { mesa: true };
   return u.objeto ? { objeto: u.objeto } : { assento: u.assento };
 }
 function dicaDe(a) {
   if (!a || !estado.conta) return '';
   if (a.telao) return cenario.telao.nome + (estado.sala.video ? ': vídeo e volume' : ': passar um vídeo do YouTube');
   if (a.lousa) return 'Quadro branco: desenhar, colar post-its e deixar recados';
+  if (a.mesa) return 'Voltar a fazer o pomodoro na mesa';
   if (estado.meu < 0) return '';
   const eq = estado.conta.eq;
   if (a.pet !== undefined) {
@@ -4449,7 +4791,7 @@ function dicaDe(a) {
   }
   if (a.snack) return ITEM[eq.snack] ? (ehBebida(ITEM[eq.snack]) ? 'Beber: ' : 'Comer: ') + ITEM[eq.snack].nome.toLowerCase() : '';
   if (a.atracao) return atracaoAtiva() ? ATRACOES[atracao.id].nome : '';
-  if (a.objeto === 'treino' && cenario.treino) return cenario.treino.nome + (estado.at && estado.at.k === 'treino' ? ': voltar a fazer o pomodoro na mesa' : ': fazer o pomodoro aqui');
+  if (a.objeto === 'treino' && cenario.treino) return cenario.treino.nome + (!noTreino() ? ': fazer o pomodoro aqui' : podeBrincar() ? ': ir para o próximo exercício' : ' · troca de exercício no intervalo');
   return a.objeto && cenario.objetos[a.objeto] ? cenario.objetos[a.objeto].nome : '';
 }
 canvas.addEventListener('pointermove', e => {
@@ -4459,7 +4801,7 @@ canvas.addEventListener('pointermove', e => {
   const txt = dicaDe(a);
   dicaObjeto.hidden = !txt;
   if (txt) {
-    dicaObjeto.textContent = txt + (podeBrincar() || a.telao || a.lousa || a.objeto === 'treino' ? '' : ' · no intervalo');
+    dicaObjeto.textContent = txt + (podeBrincar() || a.telao || a.lousa || a.mesa || a.objeto === 'treino' ? '' : ' · no intervalo');
     dicaObjeto.style.transform = `translate(${e.clientX + 14}px,${e.clientY + 18}px)`;
   }
   canvas.style.cursor = (sobre >= 0 && mesa.assentos[sobre].livre) || txt ? 'pointer' : 'grab';
@@ -4478,6 +4820,7 @@ canvas.addEventListener('pointerup', e => {
   if (a.atracao) return void usarAtracao();
   if (a.telao) return void abrirMenuTelao();
   if (a.lousa) return void lousa.abrir();
+  if (a.mesa) return void voltarParaMesa();
   if (a.objeto) return void usarObjeto(a.objeto);
   const o = vivo(estado.sala.seats[a.assento], agora());
   if (!o) sentar(a.assento);
@@ -4742,7 +5085,7 @@ function simular(dt) {
     participantes.length = 0;
     for (let i = 0; i < 4; i++) if (bonecos[i] && bonecos[i].b.onde === 'atracao') participantes.push(i);
     atracao.atualizar(t, dt, { participantes });
-    if (atracao.acabou) { atracao.descartar(); atracao = null; }
+    if (atracao.acabou) { atracao.descartar(); atracao = null; cenario.mapa.visita(null); }
   }
   emotes.atualizar(dt);
   humores.atualizar(t, dt, camera, (i, v) => (bonecos[i] && bonecos[i].b.astral ? null : topoDe(i, v)));   // na projeção astral, o rosto dá lugar ao fantasma
@@ -4751,6 +5094,7 @@ function simular(dt) {
 }
 function animar() {
   requestAnimationFrame(animar);
+  if (naAbertura) return;   // a abertura cobre a tela inteira: a cena 3D descansa
   const dt = Math.min(relogio.getDelta(), 0.1);
   medirQuadro();
   simular(dt);
@@ -4788,7 +5132,7 @@ async function iniciar() {
   if (new URLSearchParams(location.search).has('local')) {
     estado.backend = criarBackendLocal();
     // Para testar pelo console no modo local.
-    window.pomodoro = { TREINO, usarObjeto, trocarCenario, abrirGeladeira, abrirLeitor, abrirPresente, montarMini, nivel: n => (n === undefined ? nivel : definirNivel(n)), medidor, medirQuadro, mostrarResumo, visitarPet, posarParaFoto, quemFotografa, adiantarVariar: ms => { ultimaAcao -= ms; }, removerPessoa, lousa, reagirMsg, lerLivro, comerSnack, mostrarPremio, abrirTarot, consultarTarot, quemLeTarot, telao, humores, reacoes, reagir, definirHumor, passarVideo, pararVideo, verTelao, estado, bonecos, pend, mutar, mutarConta, acoes, tique, calcular, agora, camera, controles, cenario: () => cenario, clima: () => clima, atracao: () => atracao, etapas, cena, mesa, renderer, usar: usarObjeto, usarDiversao, mudarEq, mudarChar, ITEM, ITENS, musica, volumesMusica, usarAtracao, brincarPet, abrirMenuPet, comerSnack, avancar: s => { for (let i = 0; i < s * 20; i++) simular(0.05); } };
+    window.pomodoro = { TREINO, usarObjeto, voltarParaMesa, etapasDoTreino, trocarCenario, abrirGeladeira, abrirLeitor, abrirPresente, montarMini, nivel: n => (n === undefined ? nivel : definirNivel(n)), medidor, medirQuadro, mostrarResumo, visitarPet, posarParaFoto, quemFotografa, adiantarVariar: ms => { ultimaAcao -= ms; }, removerPessoa, lousa, reagirMsg, lerLivro, comerSnack, mostrarPremio, abrirTarot, consultarTarot, quemLeTarot, telao, humores, reacoes, reagir, definirHumor, passarVideo, pararVideo, verTelao, estado, bonecos, pend, mutar, mutarConta, acoes, tique, calcular, agora, camera, controles, cenario: () => cenario, clima: () => clima, atracao: () => atracao, etapas, cena, mesa, renderer, usar: usarObjeto, usarDiversao, mudarEq, mudarChar, ITEM, ITENS, musica, volumesMusica, usarAtracao, brincarPet, abrirMenuPet, comerSnack, avancar: s => { for (let i = 0; i < s * 20; i++) simular(0.05); } };
   } else {
     try {
       estado.backend = await criarBackendFirebase();

@@ -25,9 +25,9 @@ export const CSS_RELOGIO = `
 /* Trilha: um contorno arredondado em volta dos números que vai se apagando com o tempo. */
 .rel-trilha .dgs{position:relative;padding:.12em .3em .14em;border-radius:.42em}
 .rel-trilha .dgs::before{content:"";position:absolute;inset:0;padding:.075em;border-radius:inherit;background:conic-gradient(var(--rel) calc(var(--resta,1) * 1turn),rgba(0,0,0,.09) 0);-webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask:linear-gradient(#000 0 0) content-box exclude,linear-gradient(#000 0 0)}
-/* Placas: cada número numa plaquinha que vira ao mudar. */
+/* Placas: cada número numa plaquinha que vira ao mudar. A cor dentro delas desce conforme o tempo passa. */
 .rel-placas .dgs{gap:.04em}
-.rel-placas .placa{position:relative;display:inline-block;width:.6em;height:1.06em;line-height:1.06em;font-size:.86em;text-align:center;color:#fff7ea;background:linear-gradient(#3a3330 0 50%,#2b2522 50%);border-radius:.1em;box-shadow:0 .05em .08em rgba(0,0,0,.25);perspective:3em}
+.rel-placas .placa{position:relative;display:inline-block;width:.6em;height:1.06em;line-height:1.06em;font-size:.86em;text-align:center;color:#fff7ea;background:linear-gradient(rgba(255,255,255,.09) 0 50%,rgba(0,0,0,.1) 50%),linear-gradient(to top,var(--rel) calc(var(--resta,1)*100%),#2f2825 0);border-radius:.1em;box-shadow:0 .05em .08em rgba(0,0,0,.25);perspective:3em}
 .rel-placas .placa::after{content:"";position:absolute;left:0;right:0;top:calc(50% - .02em);height:.04em;background:rgba(0,0,0,.55)}
 .rel-placas .folha{position:absolute;left:0;right:0;top:0;height:50%;overflow:hidden;border-radius:.1em .1em 0 0;background:#3a3330;transform-origin:50% 100%;backface-visibility:hidden;opacity:0}
 .rel-placas .folha.vira{animation:virar-placa .32s ease-in forwards}
@@ -35,7 +35,11 @@ export const CSS_RELOGIO = `
 .rel-placas .sep{width:.22em;color:var(--rel)}
 .rel-placas .cent{width:.6em}
 /* Visor: segmentos de calculadora, com os apagados aparecendo de leve. */
-.rel-visor .dgs{gap:.06em;padding:.13em .2em;border-radius:.16em;background:#1e2522;box-shadow:inset 0 0 .2em rgba(0,0,0,.6)}
+.rel-visor .dgs{position:relative;gap:.06em;padding:.13em .2em .31em;border-radius:.16em;background:#1e2522;box-shadow:inset 0 0 .2em rgba(0,0,0,.6)}
+/* Bateria do visor: a fileira de tracinhos se apaga com o tempo. */
+.rel-visor .dgs::after{content:"";position:absolute;left:.2em;right:.2em;bottom:.11em;height:.1em;background:linear-gradient(90deg,var(--luz,#a6ffc4) calc(var(--resta,1)*100%),rgba(150,255,190,.13) 0);-webkit-mask:repeating-linear-gradient(90deg,#000 0 .09em,transparent .09em .13em);mask:repeating-linear-gradient(90deg,#000 0 .09em,transparent .09em .13em)}
+.rel-visor[data-fase=foco]{--luz:#ffb09a}
+.rel-visor[data-fase=longa]{--luz:#ffe08a}
 .rel-visor svg.seg{width:.5em;height:.84em;overflow:visible}
 .rel-visor .seg rect{fill:rgba(150,255,190,.09)}
 .rel-visor .seg rect.on{fill:#a6ffc4;filter:drop-shadow(0 0 .6px #6dff9c)}
@@ -129,12 +133,12 @@ export function criarRelogio(el, estiloInicial = 'numeros') {
     } else if (estilo === 'tomate') {
       let marcas = '';
       for (let i = 0; i < 12; i++) marcas += `<rect x="19.4" y="${i % 3 ? 9.6 : 8.6}" width="1.2" height="${i % 3 ? 2.2 : 3.4}" rx=".5" fill="#fff" transform="rotate(${i * 30} 20 22)"/>`;
-      const g = svg(doc, `<ellipse cx="20" cy="22.5" rx="17" ry="15" fill="#e5533d"/><ellipse cx="13" cy="16" rx="4.5" ry="2.6" fill="#fff" opacity=".35" transform="rotate(-30 13 16)"/>
+      const g = svg(doc, `<defs><clipPath id="${id2}t"><rect class="nivel" x="0" y="7" width="40" height="31"/></clipPath></defs><ellipse cx="20" cy="22.5" rx="17" ry="15" fill="#f1d3c6" stroke="#d99a86" stroke-width=".7"/><ellipse cx="20" cy="22.5" rx="17" ry="15" fill="#e5533d" clip-path="url(#${id2}t)"/><ellipse cx="13" cy="16" rx="4.5" ry="2.6" fill="#fff" opacity=".35" transform="rotate(-30 13 16)"/>
 <g class="disco">${marcas}<circle cx="20" cy="22" r="1.6" fill="#fff" opacity=".7"/></g>
 <path d="M20 9.2l2.2-3.4 1 3.8 3.9-1.3-2.2 3.4M20 9.2l-2.2-3.4-1 3.8-3.9-1.3 2.2 3.4" fill="#4fa646" stroke="#3a8a37" stroke-width=".9" stroke-linejoin="round"/><rect x="19.2" y="3.4" width="1.8" height="5.4" rx=".9" fill="#3a8a37"/>
 <path d="M20 37.3l-1.8-2.6h3.6z" fill="#fff"/>`);
       el.append(g, dgs);
-      partes.extra = { disco: g.querySelector('.disco') };
+      partes.extra = { disco: g.querySelector('.disco'), nivel: g.querySelector('.nivel') };
     } else if (estilo === 'fatia') {
       let marcas = '';
       for (let i = 0; i < 12; i++) marcas += `<rect x="19.5" y="2.2" width="1" height="${i % 3 ? 1.8 : 2.8}" rx=".4" fill="rgba(60,40,30,.45)" transform="rotate(${i * 30} 20 20)"/>`;
@@ -155,12 +159,13 @@ export function criarRelogio(el, estiloInicial = 'numeros') {
     if (o.cent) partes.cent.set(o.cent);
     for (let i = 0; i < 4; i++) partes.d[i].set(o.texto[i]);
     const resta = Math.max(0, Math.min(1, 1 - o.prog));
-    if (estilo === 'trilha') partes.dgs.style.setProperty('--resta', resta.toFixed(4));
-    else if (estilo === 'ampulheta') {
+    el.style.setProperty('--resta', resta.toFixed(4));   // trilha, placas e visor leem daqui
+    if (estilo === 'ampulheta') {
       partes.extra.a1.setAttribute('y', (5 + (1 - resta) * 12).toFixed(2));
       partes.extra.a2.setAttribute('y', (29.5 - (1 - resta) * 9).toFixed(2));
     } else if (estilo === 'tomate') {
-      // Como um timer de cozinha: o disco volta para o zero conforme os minutos acabam.
+      // Como um timer de cozinha: o disco volta para o zero conforme os minutos acabam, e o tomate vai se esvaziando.
+      partes.extra.nivel.setAttribute('y', (37.6 - 30.2 * resta).toFixed(2));
       partes.extra.disco.style.transform = `rotate(${-((o.restante || 0) / 60000) * 6}deg)`;
       partes.extra.disco.style.transformOrigin = '20px 22px';
     } else if (estilo === 'fatia') partes.extra.pedaco.setAttribute('d', fatia(resta));

@@ -1,9 +1,9 @@
 // Modelos 3D dos itens do catálogo (snacks, diversões, plantas, computadores, pets e seus mimos),
 // as miniaturas usadas no guarda-roupa e na geladeira, e os "emotes" que flutuam sobre os personagens.
 import * as THREE from 'three';
-import { quadrupede } from './bichos.js?v=66';
-import { ITEM } from './catalogo.js?v=66';
-import { criarPersonagem } from './personagem.js?v=66';
+import { quadrupede } from './bichos.js?v=67';
+import { ITEM } from './catalogo.js?v=67';
+import { criarPersonagem } from './personagem.js?v=67';
 
 const TAU = Math.PI * 2;
 const suave = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
@@ -1785,7 +1785,7 @@ function fotografar(obj, centro, raio, dir) {
   return url;
 }
 
-// Retrato de um personagem. quadro: 'cabeca' | 'rosto' | 'tronco' | 'pernas' | 'corpo' | 'braco' | 'pulso'
+// Retrato de um personagem. quadro: 'avulsa' (só a cabeça, sem corpo) | 'cabeca' | 'rosto' | 'tronco' | 'pernas' | 'corpo' | 'braco' | 'pulso'
 // soCache: devolve '' se a imagem ainda não foi feita (quem chama põe na fila).
 export function fotoChar(cfg, quadro = 'cabeca', soCache = false) {
   const chave = quadro + JSON.stringify(cfg);
@@ -1799,7 +1799,20 @@ export function fotoChar(cfg, quadro = 'cabeca', soCache = false) {
     p.grupo.updateMatrixWorld(true);
     const c = new THREE.Vector3(), cx = new THREE.Box3();
     let raio, dir;
-    if (quadro === 'cabeca') {
+    if (quadro === 'avulsa') {
+      // Só a cabeça, sem o corpo: para escolher cabelo e barba. Cabelo comprido entra quase todo.
+      const daCabeca = new Set();
+      p.cabeca.traverse(o => daCabeca.add(o));
+      p.grupo.traverse(o => { if ((o.isMesh || o.isSprite || o.isLine) && !daCabeca.has(o)) o.visible = false; });
+      cx.setFromObject(p.cabeca);
+      const cr = new THREE.Box3().setFromObject(p.cabeca.children[0]), alto = cr.max.y - cr.min.y;
+      cx.min.y = Math.max(cx.min.y, cr.min.y - alto * 0.55);
+      cx.min.z = Math.max(cx.min.z, cr.min.z - alto * 0.12);
+      cx.getCenter(c);
+      cx.getSize(V3);
+      raio = Math.max(V3.x, V3.y) / 2 * 1.16; dir = [0.35, 0.1, 1];
+    }
+    else if (quadro === 'cabeca') {
       // Cabelo comprido e rabo não podem afastar o retrato: corta a caixa pouco abaixo do queixo e atrás da nuca.
       cx.setFromObject(p.cabeca);
       const cr = new THREE.Box3().setFromObject(p.cabeca.children[0]), alto = cr.max.y - cr.min.y;

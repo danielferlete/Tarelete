@@ -3,7 +3,8 @@
 // Tudo é gerado por código: nenhuma imagem ou modelo externo.
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
-import { criarPet } from './itens3d.js?v=66';
+import { criarPet } from './itens3d.js?v=67';
+import { criarGuia } from './navegacao.js?v=67';
 
 // Gira um ângulo até outro pelo lado mais curto.
 const giraPara = (a, b, k) => { let d = (b - a) % (Math.PI * 2); if (d > Math.PI) d -= Math.PI * 2; if (d < -Math.PI) d += Math.PI * 2; return a + d * Math.min(1, k); };
@@ -11,57 +12,83 @@ const giraPara = (a, b, k) => { let d = (b - a) % (Math.PI * 2); if (d > Math.PI
 // Bicho do cenário: segue uma rota pelo relógio (igual para todo mundo na sala), para aqui e ali,
 // vem quando alguém clica nele e vai brincar com os pets da mesa quando é chamado.
 // rota: [x, z, pausa em s, modo parado, altura acima do chão]. Um ponto só = fica sempre nele.
-// o: { vel, desvios [[x, z, raio]], lateral (anda de lado), voa, brinca: { pos, pet, y } }
+// o: { vel, lateral (anda de lado), voa, brinca: { pos, pet, y } }
 function bichoCenario(g, altura, id, rota, o) {
   const pet = criarPet(id), G = new THREE.Group();
   G.add(pet.grupo);
   if (o.escala) pet.grupo.scale.multiplyScalar(o.escala);
+  G.userData.passa = true;   // não é obstáculo no mapa de caminhos
   g.add(G);
-  const vel = o.vel || 0.75, desvios = o.desvios || [], trechos = [];
-  let volta = 0;
-  rota.forEach((p, i) => {
-    const q = rota[(i + 1) % rota.length], anda = Math.hypot(q[0] - p[0], q[1] - p[1], (q[4] || 0) - (p[4] || 0)) / vel;
-    trechos.push({ t0: volta, para: p[2], anda });
-    volta += p[2] + anda;
-  });
+  const paradas = rota, vel = o.vel || 0.75, trechos = [], guia = criarGuia(), pousos = o.brinca ? [o.brinca.pet] : [];
+  let volta = 0, mapa = null, camada = null;
+  // Cada trecho guarda os pontos por onde passa; com o mapa do cenário, eles contornam os objetos.
+  function tracar() {
+    trechos.length = 0;
+    volta = 0;
+    rota.forEach((p, i) => {
+      const q = rota[(i + 1) % rota.length], pts = [p, ...(camada ? camada.rota(p[0], p[1], q[0], q[1]) : [q])], ac = [0];
+      for (let k = 1; k < pts.length; k++) ac.push(ac[k - 1] + Math.hypot(pts[k][0] - pts[k - 1][0], pts[k][1] - pts[k - 1][1]));
+      const longe = ac[ac.length - 1], anda = Math.hypot(longe, (q[4] || 0) - (p[4] || 0)) / vel;
+      trechos.push({ t0: volta, para: p[2], anda, pts, ac, longe });
+      volta += p[2] + anda;
+    });
+  }
+  tracar();
   const fantasma = seg => {
     if (rota.length < 2) return { pos: rota[0], y: rota[0][4] || 0, modo: rota[0][3] || 'parado' };
     const f = seg % volta;
     let i = trechos.length - 1;
     while (trechos[i].t0 > f) i--;
-    const tr = trechos[i], p = rota[i], q = rota[(i + 1) % rota.length], k = Math.max(0, f - tr.t0 - tr.para) / tr.anda;
-    return { pos: [p[0] + (q[0] - p[0]) * k, p[1] + (q[1] - p[1]) * k], y: k > 0 ? (q[4] || 0) : p[4] || 0, modo: k > 0 ? 'parado' : p[3] || 'parado' };
+    const tr = trechos[i], p = rota[i], q = rota[(i + 1) % rota.length], k = tr.anda ? Math.max(0, f - tr.t0 - tr.para) / tr.anda : 0;
+    const s = Math.min(1, k) * tr.longe;
+    let n = 1;
+    while (n < tr.pts.length - 1 && tr.ac[n] < s) n++;
+    const a = tr.pts[n - 1], b = tr.pts[n], u = tr.ac[n] > tr.ac[n - 1] ? (s - tr.ac[n - 1]) / (tr.ac[n] - tr.ac[n - 1]) : 0;
+    return { pos: [a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u], y: k > 0 ? (q[4] || 0) : p[4] || 0, modo: k > 0 ? 'parado' : p[3] || 'parado' };
   };
   const ini = fantasma(Date.now() / 1000), pos = ini.pos.slice(0, 2);
   let y = ini.y, rot = o.rot || 0, chamado = null, tZ = 0, parado = false;
   return {
     pet, grupo: G, pos,
     get parado() { return parado; },
+    // m: o mapa do cenário já pronto. Paradas que caem em cima de alguma coisa vão para o lado (menos os pousos de quem voa).
+    // Chamado de novo quando o mapa muda (uma atração chegou ou foi embora): refaz a rota e vai andando até ela.
+    usarMapa(m) {
+      const primeira = !mapa;
+      mapa = m;
+      camada = o.voa ? m.ar : m.pet;
+      if (paradas.length > 1) rota = paradas.map(p => (o.voa && p[4] ? p : [...m.pet.livrar([p[0], p[1]]), ...p.slice(2)]));
+      if (!o.voa) for (const p of pousos) { const q = m.pet.livrar(p); p[0] = q[0]; p[1] = q[1]; }
+      tracar();
+      if (!primeira) return;
+      const f = fantasma(Date.now() / 1000);
+      pos[0] = f.pos[0]; pos[1] = f.pos[1]; y = f.y;
+    },
     chamar(c) { chamado = c; },
     animar(t, dt, brincam, emotes) {
-      let alvo, alvoY = 0, olhar = null, modoParado = 'parado', v = vel * 1.15;
+      let alvo, alvoY = 0, olhar = null, modoParado = 'parado', v = vel * 1.15, seguindo = false;
       if (brincam) { alvo = o.brinca.pet; alvoY = o.brinca.y || 0; olhar = o.brinca.pos; modoParado = 'brincando'; v = Math.max(2.4, vel * 2); }
-      else if (chamado) { alvo = chamado.alvo; olhar = chamado.olhar; modoParado = 'brincando'; v = Math.max(2.0, vel * 2); }
+      else if (chamado) { alvo = mapa ? mapa.pet.livrar(chamado.alvo) : chamado.alvo; olhar = chamado.olhar; modoParado = 'brincando'; v = Math.max(2.0, vel * 2); }
       else {
         const f = fantasma(Date.now() / 1000);
         alvo = f.pos; alvoY = f.y; modoParado = f.modo;
-        if (rota.length < 2) olhar = null;
-        if (Math.hypot(alvo[0] - pos[0], alvo[1] - pos[1]) > 1.2) v = Math.max(1.8, vel * 2);
+        seguindo = Math.hypot(alvo[0] - pos[0], alvo[1] - pos[1]) < 0.3;   // em cima da própria rota: ela já contorna tudo
+        if (!seguindo) v = Math.max(1.8, vel * 2);
       }
-      const dx = alvo[0] - pos[0], dz = alvo[1] - pos[1], d = Math.hypot(dx, dz);
+      const d = Math.hypot(alvo[0] - pos[0], alvo[1] - pos[1]);
       // Quem voa sobe antes de atravessar e só desce perto do pouso.
       const yQuer = o.voa && d > 0.35 ? Math.max(alvoY, y, Math.min(1.5, 0.5 + d * 0.4)) : alvoY;
       const vy = (o.voa ? 1.6 : o.vy || 0.5) * dt;
       y += Math.max(-vy, Math.min(vy, yQuer - y));
       let anda = false;
       if (d > 0.03) {
-        const k = Math.min(1, v * dt / d), x0 = pos[0], z0 = pos[1];
-        pos[0] += dx * k; pos[1] += dz * k;
-        if (y < 0.5) for (const [ox, oz, raio] of desvios) {
-          const ex = pos[0] - ox, ez = pos[1] - oz, e = Math.hypot(ex, ez);
-          if (e < raio && Math.hypot(alvo[0] - ox, alvo[1] - oz) > raio) { pos[0] = ox + ex / (e || 1) * raio; pos[1] = oz + ez / (e || 1) * raio; }
-        }
-        const mx = pos[0] - x0, mz = pos[1] - z0;
+        let mx, mz;
+        if (seguindo || !mapa) {
+          const k = Math.min(1, v * dt / d);
+          mx = (alvo[0] - pos[0]) * k; mz = (alvo[1] - pos[1]) * k;
+          pos[0] += mx; pos[1] += mz;
+          guia.esquecer();
+        } else { const m = guia.passo(camada, mapa, pos, alvo, v * dt, t); mx = m.dx; mz = m.dz; }
         if (Math.hypot(mx, mz) > 1e-5) { rot = giraPara(rot, Math.atan2(mx, mz) + (o.lateral ? Math.PI / 2 : 0), dt * 10); anda = true; }
       } else if (olhar) rot = giraPara(rot, Math.atan2(olhar[0] - pos[0], olhar[1] - pos[1]), dt * 8);
       else if (rota.length < 2 && !brincam && !chamado) rot = giraPara(rot, o.rot || 0, dt * 6);
@@ -211,9 +238,14 @@ export function criarMesa() {
     assentos.push({ i, grupo: cad, ancoraPC, ancoraPlanta, ancoraSnack, marcador, angulo: ang, pos, rot, livre: true, escalaMarca: 1 });
   }
 
+  // O tampo também é clicável: quem está na estação de treino volta para a mesa clicando nela.
+  const alvoMesa = new THREE.Mesh(new THREE.CylinderGeometry(1.08, 1.08, 0.9, 20), B('#ffffff', { transparent: true, opacity: 0, depthWrite: false }));
+  alvoMesa.position.y = 0.45;
+  alvoMesa.userData.mesa = true;
+  grupo.add(alvoMesa);
   const quatInv = new THREE.Quaternion();
   return {
-    grupo, assentos, alvos,
+    grupo, assentos, alvos, alvoMesa,
     tema(t) {
       mTampo.color.set(t.tampo);
       mPe.color.set(t.pe);
@@ -402,6 +434,7 @@ function planta(r, altura = 1) {
 function marcador() {
   const m = new THREE.Mesh(new THREE.OctahedronGeometry(0.075, 0), B('#fff3c4', { transparent: true, opacity: 0.92, fog: false }));
   m.scale.y = 1.35;
+  m.userData.passa = true;
   return m;
 }
 
@@ -1105,7 +1138,7 @@ function casa() {
   g.add(malha(esf(0.075), B('#fff1cf'), 0, 2.6, 0, false));
 
   // Gato da casa: dorme no tapete, e só acorda para brincar com alguém ou com outro pet.
-  const gato = bichoCenario(g, () => 0.012, 'gato', [[-3.2, 1.75, 1, 'dormindo']], { rot: 2.2, brinca: { pos: [-2.75, 1.42], pet: [-3.2, 1.75] }, desvios: [[0, 0, 2.8]] });
+  const gato = bichoCenario(g, () => 0.012, 'gato', [[-3.2, 1.75, 1, 'dormindo']], { rot: 2.2, brinca: { pos: [-2.75, 1.42], pet: [-3.2, 1.75] } });
 
   // ── Parede norte: janela, cortinas, sofá, plantas
   const jan = new THREE.Group();
@@ -1557,7 +1590,7 @@ function praia() {
 
   // Caranguejo: anda de lado pela areia molhada, para lá e para cá, sem pressa.
   const siri = bichoCenario(g, altura, 'caranguejo', [[-5.0, -7.3, 5, 'parado'], [-2.2, -7.5, 3, 'comendo'], [1.5, -7.3, 0], [4.2, -7.4, 6, 'parado'], [1.5, -7.3, 3, 'parado'], [-2.2, -7.5, 0]],
-    { vel: 0.32, lateral: true, escala: 1.5, brinca: { pos: [3.65, -6.8], pet: [3.0, -6.95] }, desvios: [[0, 0, 2.8]] });
+    { vel: 0.32, lateral: true, escala: 1.5, brinca: { pos: [3.65, -6.8], pet: [3.0, -6.95] } });
   reg.add({ id: 'caranguejo', nome: 'Brincar com o caranguejo', pos: [3.65, -6.8], olhar: [3.0, -6.95], base: 'joelhos', gesto: 'carinho', emote: ['♥', '#ff8fab', 1.1],
     redor: [[0, 0], [0.75, -0.55], [-0.75, -0.55], [0, -1.3]], pai: siri.grupo, caixa: [0.5, 0.4, 0.5, 0, 0.2, 0], marca: [0, 0.55, 0] });
 
@@ -1849,7 +1882,7 @@ function montanha() {
   g.add(malha(cil(0.035, 0.045, 1.0, 8), M('#6b4a30', { roughness: 0.9 }), POLEIRO[0], altura(POLEIRO[0], POLEIRO[1]) + 0.5, POLEIRO[1]));
   { const tr = malha(cil(0.025, 0.025, 0.5, 8), M('#7a5533', { roughness: 0.9 }), POLEIRO[0], altura(POLEIRO[0], POLEIRO[1]) + 1.0, POLEIRO[1]); tr.rotation.z = Math.PI / 2; g.add(tr); }
   const coruja = bichoCenario(g, altura, 'coruja', [[POLEIRO[0], POLEIRO[1], 12, 'parado', 1.03], [0.7, 0, 7, 'parado', 0.75], [-4.0, -1.9, 9, 'parado', 2.12], [-4.6, -3.5, 14, 'dormindo', 1.56], [-5.8, 2.5, 5, 'comendo', 0]],
-    { vel: 2.0, voa: true, escala: 1.35, rot: Math.PI, brinca: { pos: [-0.5, 4.4], pet: POLEIRO, y: 1.03 }, desvios: [[0, 0, 2.8]] });
+    { vel: 2.0, voa: true, escala: 1.35, rot: Math.PI, brinca: { pos: [-0.5, 4.4], pet: POLEIRO, y: 1.03 } });
   reg.add({ id: 'coruja', nome: 'Brincar com a coruja', pos: [-0.5, 4.4], olhar: POLEIRO, gesto: 'aquecer', emote: ['♥', '#ff8fab', 1.1],
     redor: [[0, 0], [0.75, 0.2], [-0.75, -0.9], [0.2, -1.5]], pai: coruja.grupo, caixa: [0.45, 0.5, 0.45, 0, 0.22, 0], marca: [0, 0.62, 0] });
 
@@ -2140,7 +2173,7 @@ function lua() {
 
   // Laika: passeia de capacete pela superfície e, de vez em quando, sai flutuando para o espaço.
   const laika = bichoCenario(g, altura, 'laika', [[-1.2, 4.6, 6, 'parado'], [1.5, 4.8, 0], [5.8, 2.8, 5, 'comendo'], [2.5, 6.5, 0], [0, 6.2, 10, 'parado', 3.2], [-2.0, 6.5, 0], [-3.4, 4.2, 6, 'parado']],
-    { vel: 0.8, vy: 0.7, flutua: true, escala: 1.15, brinca: { pos: [0.3, 4.3], pet: [-0.6, 4.5] }, desvios: [[0, 0, 2.8]] });
+    { vel: 0.8, vy: 0.7, flutua: true, escala: 1.15, brinca: { pos: [0.3, 4.3], pet: [-0.6, 4.5] } });
   reg.add({ id: 'laika', nome: 'Brincar com a Laika', pos: [0.3, 4.3], olhar: [-0.6, 4.5], base: 'joelhos', gesto: 'carinho', emote: ['♥', '#ff8fab', 1.1],
     redor: [[0, 0], [0.75, -0.55], [-0.75, -0.55], [0, -1.3]], pai: laika.grupo, caixa: [0.5, 0.5, 0.5, 0, 0.25, 0], marca: [0, 0.7, 0] });
 
@@ -2606,10 +2639,7 @@ function japao() {
   const P_BRINCA = [4.0, -2.1], P_NEKO = [4.22, -1.6];
   const neko = bichoCenario(g, altura, 'neko', [[4.22, -1.6, 9, 'parado'], [6.3, -5.3, 7, 'parado'], [7.4, -1.6, 0], [6.0, 2.8, 14, 'dormindo'], [3.0, 6.0, 0], [1.7, 5.6, 6, 'brincando'],
     [-1.3, 5.0, 0], [-3.2, 4.4, 8, 'comendo'], [-5.6, 3.0, 0], [-6.3, -0.6, 14, 'dormindo'], [-5.7, -3.6, 5, 'parado'], [-4.0, -6.6, 0], [-1.0, -7.7, 6, 'parado'], [-0.4, -9.4, 0], [1.4, -9.8, 0], [2.9, -9.3, 0], [5.2, -8.5, 6, 'parado'], [5.7, -6.4, 0]], {
-    brinca: { pos: P_BRINCA, pet: P_NEKO },
-    // Móveis que o gato contorna quando corta caminho: [x, z, raio].
-    desvios: [[0, 0, 2.8], [-1.75, 2.8, 0.95], [1.11, 4.15, 1.05], [-3.26, -3.38, 0.75], [1.11, -4.15, 0.6], [-4.45, 0.1, 0.95], [4.5, 1.3, 0.9], [-4.0, -1.85, 0.8],
-      [-1.0, -5.3, 1.9], [-3.3, 2.75, 0.6], [-4.55, 1.75, 0.6], [TELAO[0], TELAO[1], 1.7], [6.2, -1.2, 0.45], [-6.4, 3.6, 0.45], [-2.9, -8.0, 0.45], [2.6, 6.6, 0.45]]
+    brinca: { pos: P_BRINCA, pet: P_NEKO }
   });
   {
     const coleira = malha(new THREE.TorusGeometry(0.047, 0.011, 6, 14), M('#d83a3a', { roughness: 0.6 }), 0, 0.153, 0.083, false);

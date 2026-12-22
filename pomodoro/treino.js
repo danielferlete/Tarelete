@@ -1,10 +1,10 @@
 // Estação de treino: a segunda forma de fazer o pomodoro. Quem clica nela troca a mesa pelo treino (e a escolha
 // fica guardada); cada cenário tem a sua, com lugar para quatro pessoas. Onde há mais de um aparelho, as pessoas
-// fazem um rodízio: a cada TREINO.duracao segundos todo mundo passa para o aparelho seguinte, e o relógio da sala
-// garante que nunca duas pessoas caiam no mesmo.
+// fazem um rodízio: cada uma começa no primeiro e, a cada TREINO.duracao segundos, passa para o seguinte
+// (quem encontra o seu ocupado vai para o próximo livre: a conta é feita em app.js, etapasDoTreino).
 
 import * as THREE from 'three';
-import { PECAS } from './cenarios.js?v=66';
+import { PECAS } from './cenarios.js?v=67';
 
 const { M, B, malha, caixa, cil, esf, cone, gira, haste, suave, mover, marcador } = PECAS;
 
@@ -658,8 +658,7 @@ export function montarTreino(cenario, id) {
   cenario.treino = {
     nome: est.nome,
     etapas: lugares.length,
-    // Em que aparelho o assento está agora. Com quatro aparelhos e quatro assentos, nunca dois no mesmo.
-    etapaDe(assento, ms) { return est.fixo ? assento % lugares.length : ((TREINO.fixa === null ? Math.floor(ms / (TREINO.duracao * 1000)) : TREINO.fixa) + assento) % lugares.length; },
+    rodizio: !est.fixo,   // na câmara da Lua cada um fica na sua poltrona: não há troca com o tempo
     lugar(n) { return lugares[n] || null; }
   };
   const antes = cenario.atualizar;

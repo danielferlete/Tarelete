@@ -1,0 +1,199 @@
+/* Aconchego: a interface em três materiais lisos. Carregado depois do estilo da página.
+   Madeira clara pintada: painéis, menus e janelas (miolo creme, moldura cor de mel).
+   Cerâmica esmaltada: tudo que se clica (brilho em cima, base mais escura; afunda ao clicar).
+   Feltro com costura: o que está escolhido e os avisos. */
+:root{
+  --creme:#fcf3e0;--carta:#fffaf0;--clara:#fffefa;--linho:#f5e9d1;
+  --mel1:#ecc596;--mel2:#d9a56d;--mel3:#a87443;
+  --tinta:#46312a;--suave:#765c4d;--tomate:#b93c29;--folha:#37805b;--borda:rgba(140,96,56,.24);
+  --base:#dfc39b;--brilho:.75;
+  --sombra:0 1px 0 var(--mel3),0 8px 22px rgba(56,32,14,.24);
+  --peca:inset 0 0 0 1px rgba(150,104,60,.16),0 3px 0 var(--base),0 5px 9px rgba(70,42,18,.14);
+  --peca-funda:inset 0 0 0 1px rgba(150,104,60,.2),inset 0 2px 4px rgba(90,54,22,.18),0 1px 0 var(--base);
+  --rebaixo:inset 0 1px 3px rgba(120,78,36,.22),inset 0 0 0 1px rgba(140,96,56,.14);
+  --trama:repeating-linear-gradient(0deg,rgba(150,104,52,.032) 0 1px,transparent 1px 3px),repeating-linear-gradient(90deg,rgba(150,104,52,.032) 0 1px,transparent 1px 3px);
+  --letra:Nunito,ui-rounded,system-ui,"Segoe UI",sans-serif; /* só letra reta: nada de fonte torta ou manuscrita */
+}
+#painel-timer{--destaque:var(--tomate)}
+:focus-visible{outline:2.5px solid #2f6f9f!important;outline-offset:2px!important}
+.vidro,.vidro *,.doa-jp,#painel-livro *{scrollbar-color:#cda274 transparent}
+
+/* ── Madeira: painéis, janelas e menus ── */
+.vidro,.maquina{
+  -webkit-backdrop-filter:none!important;backdrop-filter:none!important;
+  border:4px solid transparent;border-bottom-width:7px;
+  background:linear-gradient(var(--creme),var(--creme)) padding-box,
+    linear-gradient(var(--mel1),var(--mel2) 70%,var(--mel2) calc(100% - 5px),#c18b55 calc(100% - 4px)) border-box!important;
+  box-shadow:inset 0 0 0 1px rgba(150,100,54,.26),0 1px 0 var(--mel3),0 8px 22px rgba(56,32,14,.24);
+}
+#painel-timer,#painel-montar,#menu-relogio,.menu,#cenarios,.painel,#doca,#assentos,.premio,.cartao{border-radius:20px}
+.janela,.tarot-janela,.maquina{border-radius:24px}
+.tarot-janela{--creme:#3b2c60;--mel1:#8a74bd;--mel2:#6d569f;--mel3:#2c2148}
+.premio{--creme:#fff1cd}
+.tarot-janela .fechar{color:var(--tinta)!important}
+.fundo-modal{-webkit-backdrop-filter:none;backdrop-filter:none;background:rgba(58,36,26,.5)}
+
+/* ── Cerâmica: tudo que se clica ── */
+.botao,.mini,.pill,.aba,.item,.foto,.opcao,.op-relogio,.predef-escolher,.chip-cfg,.chip-longa,.sala-item,.re-chip,
+.acao,.menu button,.assento,.fechar,.fechar-x,#btn-centralizar,#btn-foto,#telao-fechar,#aviso-versao button,
+#tarefa-foco,#btn-som-chat,.msg-opcoes button,#doa-fichas button,.livro-abas button,.rank-topo button,.liga,.mini-abrir,.lousa-barra button,
+#cenarios .cenario,#foto-sair{
+  /* repetidas aqui para usarem a --base de cada peça */
+  --peca:inset 0 0 0 1px rgba(150,104,60,.16),0 3px 0 var(--base),0 5px 9px rgba(70,42,18,.14);
+  --peca-funda:inset 0 0 0 1px rgba(150,104,60,.2),inset 0 2px 4px rgba(90,54,22,.18),0 1px 0 var(--base);
+  border:0;background-color:var(--carta)!important;
+  background-image:linear-gradient(rgba(255,255,255,var(--brilho)),rgba(255,255,255,0) 60%)!important;background-clip:border-box!important;background-origin:border-box!important;
+  box-shadow:var(--peca);transition:translate .12s ease,box-shadow .12s ease,background-color .12s ease;
+}
+.botao,.predef-escolher,.chip-cfg,.assento,.acao,.pill,.menu button,#aviso-versao button{border-radius:13px}
+.mini,.aba,.opcao,.op-relogio,.chip-longa,.re-chip,.menu .menu-chips button,.menu .radio-agora button,.livro-abas button,.rank-topo button,.abas-login button{border-radius:11px}
+.item,.foto,.sala-item,.detalhe,.reguas,.radio-agora{border-radius:15px}
+.fechar,.fechar-x,#btn-centralizar,#btn-foto{border-radius:50%}
+
+@media (hover:hover){
+  .botao:hover:not(:disabled),.mini:hover:not(:disabled),a.pill:hover,button.pill:hover,.aba:hover,.item:hover,.foto:hover,.opcao:hover,
+  .op-relogio:hover,.predef-escolher:hover:not(:disabled),.chip-cfg:hover:not(:disabled),.sala-item:hover,.re-chip:hover,.acao:hover:not(:disabled),
+  .menu button:hover,.assento:hover:not(:disabled),.fechar:hover,.fechar-x:hover,#btn-centralizar:hover,#btn-foto:hover,#tarefa-foco:hover,
+  .liga:hover,.mini-abrir:hover,.livro-abas button:hover,.rank-topo button:hover,.lousa-barra button:hover,#cenarios .cenario:hover{background-color:var(--clara)!important;translate:0 -1px}
+}
+.botao:active:not(:disabled),.mini:active:not(:disabled),a.pill:active,button.pill:active,.aba:active,.item:active,.foto:active,.opcao:active,
+.op-relogio:active,.predef-escolher:active,.chip-cfg:active,.sala-item:active,.re-chip:active,.acao:active:not(:disabled),.menu button:active,.assento:active:not(:disabled),
+.fechar:active,.fechar-x:active,#btn-centralizar:active,#btn-foto:active,.liga:active,.mini-abrir:active,.livro-abas button:active,.rank-topo button:active{translate:0 2px!important;box-shadow:var(--peca-funda)!important}
+
+/* Esmalte colorido: a ação principal e as especiais. */
+.botao.principal,#aviso-versao button,.acao.voltar,.acao.mic,.acao.tarot,.chip-longa,.tarot-acoes .botao{--brilho:.24}
+.botao.principal,#aviso-versao button,.acao.voltar{--base:#96301f;background-color:#c4442f!important;color:#fff}
+.botao.principal:hover:not(:disabled),#aviso-versao button:hover,.acao.voltar:hover:not(:disabled){background-color:#cd4c37!important;filter:none}
+#painel-timer[data-fase=pausa] .botao.principal{--base:#286246;background-color:#3a8761!important}
+.tarot-acoes .botao.principal,.chip-longa{--base:#d29f38;background-color:#f8cf6b!important;color:#523805}
+.tarot-acoes .botao:not(.principal){--base:#46357a;background-color:#6a55a6!important;color:#fff}
+.chip-longa[data-estado=agora]{background-color:#ffd766!important}
+.acao.tarot{--base:#483883;background-color:#6c57b0!important;color:#fff}
+.acao.mic{--base:#215e40;background-color:#328056!important;color:#fff}
+.acao.mic.mudo{--base:#96301f;background-color:#c4442f!important}
+.doa-jp .botao.principal{background-color:#b8322a!important}
+.menu button.destaque{--base:#e2bd62;background-color:#ffedb8!important}
+.mini:disabled,.acao:disabled{opacity:.6}
+.botao:disabled,.botao.principal:disabled{--base:#d6c1a0;--brilho:.3;background-color:#ecdcc1!important;color:#6b5243;opacity:1}
+
+/* ── Feltro com costura: o escolhido ── */
+.aba[aria-selected=true],.opcao[aria-pressed=true],.acao[aria-pressed=true]:not(.mic),.menu button[aria-pressed=true],.menu button.cheio,
+.menu .menu-chips button[aria-pressed=true],.livro-abas button[aria-pressed=true],.rank-topo button[aria-pressed=true],.abas-login button[aria-selected=true]{
+  background-color:#3f7f60!important;background-image:none!important;color:#fff;translate:0 1px;
+  box-shadow:inset 0 1px 3px rgba(18,50,34,.35);outline:1.5px dashed rgba(255,255,255,.55);outline-offset:-4px}
+.foto[aria-pressed=true],.op-relogio[aria-pressed=true],.predef-escolher[aria-pressed=true],.item[aria-current=true],.assento[data-estado=meu],#cenarios .cenario[aria-pressed=true]{
+  background-color:var(--clara)!important;box-shadow:inset 0 0 0 2.5px var(--tomate),0 3px 0 var(--base),0 5px 9px rgba(70,42,18,.14)}
+.item[data-estado=equipado]{background-color:#f1faf0!important;box-shadow:inset 0 0 0 2.5px var(--folha),0 3px 0 var(--base),0 5px 9px rgba(70,42,18,.14)}
+.item,.foto,.op-relogio{margin-bottom:3px}
+
+/* Interruptores */
+.chave,.rodape-timer .liga::before{box-shadow:inset 0 1px 3px rgba(60,34,14,.3)}
+.chave::after,.rodape-timer .liga::after{background:#fff!important;box-shadow:0 1px 3px rgba(60,34,14,.4)!important}
+.liga,.mini-abrir,#btn-som-chat{padding:5px 8px}
+.rodape-timer .liga{padding-left:6px}
+.rodape-timer .ligas{gap:6px}
+.rodape-timer .ligas .mini-abrir{padding:5px 7px}
+
+/* ── Linho: onde se escreve, se regula ou se lê um dado ── */
+.campo input:not([type=range]),#nome,.entrada input,.sala-linha input,#form-login input[type=text],#form-login input[type=password],.doa-linha input,.passo .linha,.sessoes,#horas,.abas-login,
+.radio-agora,.reguas,#resumo-dados,.livro-meta,.livro-nums div,#livro-conq li,.predefinidos,.tomate-area,#previa,#presente-especial,.saldo,.detalhe,.ficha{
+  border:0;background:var(--trama),var(--linho);box-shadow:var(--rebaixo)}
+.campo input:not([type=range]),#nome,.entrada input,.sala-linha input,#form-login input[type=text],#form-login input[type=password],.doa-linha input{background:#fffdf7}
+.abas-login button{border:0;background:none}
+.passo button:hover:not(:disabled),.sessoes button:hover:not(:disabled){background:rgba(150,104,60,.14)}
+input::placeholder{color:#8b7160}
+
+/* Avisos: feltro escuro. Nomes em cima das pessoas: lisos. */
+#toast,#aviso-versao,#dica-objeto{background:#51392f;color:#fff8ea;border-radius:15px;outline:1.5px dashed rgba(255,236,206,.38);outline-offset:-5px;box-shadow:0 6px 16px rgba(40,22,10,.32)}
+.rotulo{background:rgba(70,49,42,.9);border-radius:10px;box-shadow:0 2px 5px rgba(40,22,10,.25)}
+.rotulo.eu{background:#bf402c}
+.balao,.msg-opcoes{background-color:var(--clara)}
+
+/* ── Barra do topo, doca e cenários ── */
+.pill.vidro{border:0;background-color:var(--creme)!important;border-radius:15px;box-shadow:var(--peca),0 0 0 1px rgba(150,104,60,.12)}
+.topo .pill .mini{box-shadow:inset 0 0 0 1px rgba(150,104,60,.18),0 2px 0 var(--base)}
+#doca{gap:7px;padding:7px 9px 9px}
+.acao{min-height:38px}
+.acao:not([aria-pressed=true]):not(.voltar):not(.mic):not(.tarot){
+  --base:color-mix(in srgb,var(--tom,#a87443) 34%,#f0dfc2);background-color:color-mix(in srgb,var(--tom,#a87443) 15%,#fffaf0)!important}
+.acao:not([aria-pressed=true]):not(.voltar):not(.mic):not(.tarot):hover:not(:disabled){background-color:color-mix(in srgb,var(--tom,#a87443) 8%,#fffdf8)!important}
+.cenario i{box-shadow:inset 0 1px 3px rgba(60,34,14,.3)}
+.menu button{margin-bottom:5px}
+.menu .menu-chips button{margin-bottom:3px}
+.painel[data-aberto=false]{border:0;background:linear-gradient(#fff,var(--carta) 60%)!important;box-shadow:var(--peca)}
+
+/* Ícones: traço cheio e limpo, cada atividade com a sua cor. */
+.acao svg,.pill svg,.mini svg,.fechar svg,#btn-centralizar svg,#btn-foto svg,.cabecalho svg,.liga svg,.mini-abrir svg,.chip-cfg svg,.cen-rotulo svg,.menu button svg,.lousa-barra svg{stroke-width:2.3}
+.acao:not([aria-pressed=true]):not(.voltar):not(.mic):not(.tarot) svg{color:color-mix(in srgb,var(--tom,var(--tinta)) 88%,#2a1a10)}
+[data-acao=voz],[data-acao=guarda]{--tom:#cf4a35}
+[data-acao=geladeira],[data-acao=humor]{--tom:#c98312}
+[data-acao=ler],[data-acao=passear]{--tom:#2f8a5e}
+[data-acao=div],[data-acao=radio]{--tom:#3277b3}
+[data-acao=pet],[data-acao=telao]{--tom:#96602f}
+[data-acao=foto]{--tom:#2b8a92}
+[data-acao=lousa]{--tom:#7b55b5}
+[data-acao=reagir]{--tom:#cc4570}
+
+/* ── Letras ── */
+.janela-topo h2,.premio h2,.tarot-janela h2,.mq-topo h2,.marca,.marca-topo b,#painel-montar h3,#menu-relogio h3,.linha-titulo>span,.campo>span,
+#fase,.botao,.aba,.cen-rotulo,#cen-atual,.nome-painel,.montar-rotulo,.predef-escolher b,.abas-login button,.mq-cat,#premio-nome,
+.vidro h3,.cartao h1,#conta-nome,.menu-titulo,.menu-rotulo{font-family:var(--letra);font-weight:900;letter-spacing:0}
+.janela-topo h2,.premio h2,.tarot-janela h2,.mq-topo h2{font-size:22px;line-height:1.15}
+.marca-topo b{font-size:18px}
+.marca,.marca-topo b{color:var(--tomate)}
+.vidro h3,.cartao h1,#conta-nome,.menu-titulo,#painel-montar h3,#menu-relogio h3{font-size:17px}
+.botao{font-size:14.5px}.botao.principal{font-size:15.5px}
+.aba,.abas-login button{font-size:13.5px}
+.nome-painel{font-size:15px}
+#fase{font-size:13.5px;letter-spacing:.03em}
+.linha-titulo>span,.campo>span,.montar-rotulo,.cen-rotulo,.menu-rotulo{font-size:12px;letter-spacing:.03em}
+
+/* Números do relógio */
+#tempo.rel:not(.rel-visor) .dgs,.op-relogio .rel:not(.rel-visor) .dgs{font-family:Nunito,ui-rounded,system-ui,sans-serif;font-weight:900}
+#tempo:hover{background:rgba(150,104,60,.09)}
+
+/* ── Máquina de snacks: lataria esmaltada verde-água ── */
+.maquina{--creme:#3b7a75;--mel1:#8cc4bc;--mel2:#63a29b;--mel3:#2d5c59;color:#fdfaf0}
+.mq-topo h2{color:#fff2c9}
+.mq-vidro{background:#20302f;box-shadow:inset 0 0 0 4px #2f615e,inset 0 8px 30px rgba(0,0,0,.5)}
+.mq-prat{background:linear-gradient(#223433,#32504d 60%,#4a736e)}
+.mq-slot+.mq-slot{box-shadow:inset 1px 0 0 rgba(170,214,206,.2)}
+.mq-tira{background:#8cc4bc;border-top-color:#b9e0d9;box-shadow:0 2px 3px rgba(0,0,0,.3)}
+.mq-tira span{border-radius:4px}
+.mq-slot[data-usado=true] .mq-tira{background:#f8cf6b;border-color:#ffe4a0}
+.mq-cat{font-size:10.5px;padding-top:1px;border-radius:0 0 9px 0;background:#fff2c9;color:#3a4a3c}
+.mq-tira .oferta,.tomo em{background:#b93c29}
+.mq-cat b{background:#b93c29;color:#fff}
+.mq-painel{background:#326763}
+.mq-visor{background:#1f3a34;box-shadow:inset 0 0 0 2px #2a544d;color:#c6f3dc;border-radius:13px}
+.mq-teclas button{border-radius:11px;background:#a9d6cf;color:#1f3d3a;box-shadow:0 3px 0 #5f9d96}
+.mq-teclas button:hover{background:#bfe3dd}
+.mq-teclas .num{background:#fff6de;box-shadow:0 3px 0 #d9c59b}
+.mq-teclas .num:hover{background:#fffdf3}
+.mq-teclas .limpa{background:#c4442f;color:#fff;box-shadow:0 3px 0 #96301f}
+.mq-teclas .limpa:hover{background:#cd4c37}
+.mq-fenda{background:#2f615e;box-shadow:inset 0 0 0 2px #8cc4bc}
+.mq-tirar{color:#e6f5f1}
+.mq-saida{background:#1c2f2d;box-shadow:inset 0 0 0 4px #8cc4bc}
+.mq-saida span{background:#326763;color:#e6f5f1}
+.maquina .fechar{--base:#26514e;color:var(--tinta)}
+
+/* ── Estante: madeira cor de mel ── */
+.estante{border-radius:16px;background:linear-gradient(90deg,#6d4526,#83552f 3%,#754a29 50%,#83552f 97%,#6d4526);box-shadow:inset 0 0 0 4px var(--mel2),inset 0 10px 20px rgba(50,26,8,.4);padding:0 13px}
+.est-prat{background:linear-gradient(transparent calc(100% - 23px),#f0cd9f calc(100% - 23px),var(--mel1) calc(100% - 20px),var(--mel2))}
+.est-prat+.est-prat{box-shadow:inset 0 9px 12px -8px rgba(40,20,6,.5)}
+.est-placa{height:16px;border-radius:5px;background:#fff8e8;color:var(--tinta);font-size:10.5px;line-height:17px;letter-spacing:0;box-shadow:0 1px 1px rgba(90,54,22,.35)}
+.tomo b{font-family:"Barlow Condensed",var(--letra);font-weight:700;letter-spacing:.01em}
+.est-pilha .tomo b{line-height:1;font-size:min(var(--letrinha,12px),12px)}
+.est-pilha .tomo:has(b){height:auto;min-height:36px}
+.tomo:not([data-clara=true]){color:#fffaf0;background-color:color-mix(in srgb,var(--cor) 72%,#1c0f06)!important}
+
+@media (prefers-reduced-motion:reduce){.vidro *,.botao{transition:none!important}}
+@media (max-width:1140px){
+  .botao{font-size:14px}.botao.principal{font-size:15px}
+  #fase{font-size:13px}
+}
+@media (max-width:600px){
+  .rodape-timer .ligas{flex-wrap:nowrap;gap:5px}
+  .rodape-timer .resumo{padding:3px 0;font-size:11.5px;line-height:1.2}
+}

@@ -1,8 +1,8 @@
 // Personagem "chibi" (cabeça grande, corpo curto), montado só com primitivas do three.js.
 // Origem do grupo = ponto do chão onde ele está; o personagem olha para +Z.
 import * as THREE from 'three';
-import { ITENS } from './catalogo.js?v=66';
-import { resolverRoupa, texturaRoupa, texturaTatuagem, VOLTA_INTEIRA, misturar } from './roupas.js?v=66';
+import { ITENS } from './catalogo.js?v=67';
+import { resolverRoupa, texturaRoupa, texturaTatuagem, VOLTA_INTEIRA, misturar } from './roupas.js?v=67';
 
 export const PELES = ['#ffe3cc', '#f7cba4', '#e3ab7e', '#c98a5a', '#9c623c', '#6d4329'];
 export const CORES_CABELO = ['#1f1b1b', '#4b2e1f', '#8b5a2b', '#d6a544', '#b8402a', '#e9e5dd', '#7b61ff', '#ff7eb6', '#27a69a'];
@@ -1268,6 +1268,7 @@ export function criarPersonagem(cfgInicial, opcoes) {
     // Boca aberta (bocejo): só aparece nessa hora.
     const bocejo = new THREE.Mesh(esferaGeo(), mat('#5a2622', { roughness: 0.85 }));
     bocejo.position.set(0, -0.094, 0.226);
+    bocejo.scale.setScalar(0.02);   // do tamanho da boca mesmo escondida: os retratos medem a cabeça pelo que há nela
     bocejo.visible = false;
     cabeca.add(bocejo);
 

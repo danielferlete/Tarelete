@@ -11,13 +11,14 @@ export function ehNatal(d = new Date()) {
 }
 
 // Onde cada coisa fica: arvore [x, z, escala] · canto [x, z, giro, tipo do boneco, escala].
+// O canto fica longe do palco das atrações (cenario.palco), para uma coisa não cair em cima da outra.
 // Na casa não há canto: quem se enfeita é a lareira (meias, luzes e um bonequinho em cima).
 const ONDE = {
   casa: { arvore: [2.35, -4.25, 1], lareira: true },
   praia: { arvore: [2.3, -5.7, 1.05], canto: [-1.7, 4.3, 0.35, 'areia', 1] },
-  montanha: { arvore: [6.1, -2.6, 1.1], canto: [3.4, 3.9, -0.45, 'neve', 1] },
-  lua: { arvore: [2.7, -5.0, 1.05], canto: [2.9, 3.2, -0.5, 'lua', 1] },
-  japao: { arvore: [3.5, -2.3, 1], canto: [3.2, 3.6, -0.5, 'neve', 1] }
+  montanha: { arvore: [6.1, -2.6, 1.1], canto: [0.9, 4.8, -0.15, 'neve', 1] },
+  lua: { arvore: [2.7, -5.0, 1.05], canto: [-1.8, 3.2, 0.35, 'lua', 1] },
+  japao: { arvore: [3.5, -2.3, 1], canto: [-1.6, 5.2, 0.3, 'neve', 1] }
 };
 const CORES_LUZ = ['#ff4d4d', '#ffd23f', '#4ddc6a', '#5fb4ff'];
 
