@@ -2,9 +2,9 @@
 // busca o snack na geladeira e come quando clicam nele, marca o quadro de pomodoros, descansa
 // no cantinho, brinca com o pet e participa da atração do intervalo longo.
 import * as THREE from 'three';
-import { criarPersonagem } from './personagem.js?v=64';
-import { criarItem, criarPet, criarLivro, criarProp, criarTarot, descartarObjeto, PAPEL } from './itens3d.js?v=64';
-import { ITEM, LIVRO, normalizarEq } from './catalogo.js?v=64';
+import { criarPersonagem } from './personagem.js?v=65';
+import { criarItem, criarPet, criarLivro, criarProp, criarTarot, descartarObjeto, PAPEL } from './itens3d.js?v=65';
+import { ITEM, LIVRO, normalizarEq } from './catalogo.js?v=65';
 
 const ANEL = 2.05;    // raio do caminho em volta da mesa
 const OBST = 1.9;     // mesa + cadeiras: ninguém atravessa
@@ -743,12 +743,13 @@ export function criarBoneco(o) {
     if (trabalhando) st.maos = alvosDasMaos(st.gesto);
     else if (estado === 'lugar' && st.gesto === 'carinho') st.maos = maoNoBicho(t);
     else st.maos = null;
+    st.lanche = trabalhando && !!mesa.snack && !snackPendente();   // tem lanche na mesa: ele entra no rodízio dos gestos
     pers.atualizar(t, dt, st);
 
     // Mão: livro, diversão ou o objeto da interação
     let chave = '';
     if (estado === 'lugar') {
-      if (aqui.id === 'assento') { if (st.gesto === 'ler') chave = 'livro:' + at.v; else if (st.gesto === 'papel') chave = 'prop:marcatexto'; else if (st.gesto === 'papelLer') chave = 'prop:folha'; }
+      if (aqui.id === 'assento') { if (st.gesto === 'ler') chave = 'livro:' + at.v; else if (st.gesto === 'papel') chave = pers.gole > 0.02 ? '' : 'prop:marcatexto'; else if (st.gesto === 'papelLer') chave = 'prop:folha'; }
       else if (aqui.ref === 'descanso') { if (st.gesto === 'ler') chave = 'livro:' + at.v; else if (at && at.k === 'div') chave = comFone() ? 'prop:fone' : 'item:' + divId(); }
       else if (aqui.foto) { if (aqui.gesto === 'camera') chave = 'item:' + divId(); }
       else if (aqui.prop) chave = 'prop:' + aqui.prop;
@@ -763,7 +764,7 @@ export function criarBoneco(o) {
     // A cada clique nele a pessoa dá uma mordida (ou gole); ele não diminui nem some: fica na mesa até trocarem na geladeira.
     const sn = mesa.snack;
     if (sn) {
-      const mordendo = estado === 'lugar' && st.gesto === 'comer' && sentadoAqui();
+      const mordendo = estado === 'lugar' && sentadoAqui() && (st.gesto === 'comer' || pers.gole > 0.02);   // lanchando, ou na mordida entre um gesto e outro do trabalho
       // No sofá não tem mesa para apoiar: o lanche fica na mão do começo ao fim.
       const mordida = mordendo && (pers.gole > 0.3 || aqui.id !== 'assento');
       const u = sn.userData;

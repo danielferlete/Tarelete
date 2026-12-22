@@ -273,6 +273,11 @@ a.pill:hover{background:#fff}
 
 #toast{position:fixed;left:50%;bottom:118px;transform:translate(-50%,12px);padding:9px 16px;border-radius:12px;background:rgba(28,24,22,.9);color:#fff;font-size:13px;font-weight:700;opacity:0;pointer-events:none;transition:opacity .25s,transform .25s;z-index:40;max-width:calc(100vw - 32px);text-align:center}
 #toast.visivel{opacity:1;transform:translate(-50%,0)}
+#aviso-versao{position:fixed;left:50%;top:calc(var(--timer-fim,210px) + 10px);transform:translateX(-50%);width:max-content;display:flex;align-items:center;gap:10px;padding:7px 8px 7px 14px;border-radius:22px;background:rgba(28,24,22,.92);color:#fff;font-size:13px;font-weight:700;line-height:1.25;z-index:39;max-width:calc(100vw - 24px);box-shadow:0 8px 22px rgba(30,20,10,.28)}
+#aviso-versao[hidden]{display:none}
+#aviso-versao small{display:block;font-size:11.5px;font-weight:600;opacity:.78}
+#aviso-versao button{flex:none;border:0;border-radius:999px;padding:7px 14px;background:var(--tomate,#e5533d);color:#fff;font:inherit;font-weight:800;cursor:pointer}
+#aviso-versao button:hover{filter:brightness(1.08)}
 
 /* Login e avisos */
 .fundo-modal{position:fixed;inset:0;display:grid;place-items:center;padding:16px;background:rgba(24,20,18,.38);-webkit-backdrop-filter:blur(3px);backdrop-filter:blur(3px);z-index:50}
@@ -1194,6 +1199,10 @@ button.pill:hover{background:#fff}
 <div class="vidro menu" id="menu-reagir" hidden></div>
 <div class="vidro" id="assentos" aria-label="Assentos da mesa"></div>
 <div id="toast" role="status"></div>
+<div id="aviso-versao" role="status" hidden>
+  <span>Saiu uma versão nova da Pomotopia<small>Seu lugar na mesa e o timer continuam.</small></span>
+  <button type="button" id="versao-atualizar">Atualizar</button>
+</div>
 
 <div id="foto-barra" hidden>
   <button class="vidro" id="foto-sair" type="button">Sair</button>
@@ -1442,6 +1451,6 @@ button.pill:hover{background:#fff}
   </div>
 </div>
 
-<script type="module" src="pomodoro/app.js?v=64"></script>
+<script type="module" src="pomodoro/app.js?v=65"></script>
 </body>
 </html>

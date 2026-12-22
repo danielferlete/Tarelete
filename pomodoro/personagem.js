@@ -1,8 +1,8 @@
 // Personagem "chibi" (cabeça grande, corpo curto), montado só com primitivas do three.js.
 // Origem do grupo = ponto do chão onde ele está; o personagem olha para +Z.
 import * as THREE from 'three';
-import { ITENS } from './catalogo.js?v=64';
-import { resolverRoupa, texturaRoupa, texturaTatuagem, VOLTA_INTEIRA, misturar } from './roupas.js?v=64';
+import { ITENS } from './catalogo.js?v=65';
+import { resolverRoupa, texturaRoupa, texturaTatuagem, VOLTA_INTEIRA, misturar } from './roupas.js?v=65';
 
 export const PELES = ['#ffe3cc', '#f7cba4', '#e3ab7e', '#c98a5a', '#9c623c', '#6d4329'];
 export const CORES_CABELO = ['#1f1b1b', '#4b2e1f', '#8b5a2b', '#d6a544', '#b8402a', '#e9e5dd', '#7b61ff', '#ff7eb6', '#27a69a'];
@@ -147,7 +147,7 @@ const saltar = x => { const c = 1.70158; return 1 + (c + 1) * Math.pow(x - 1, 3)
 // Sobe e desce uma vez dentro de cada ciclo de `periodo` segundos (0..1).
 // Gestos que quebram a rotina de quem está trabalhando (bocejar, espreguiçar, coçar a cabeça...):
 // um a cada `periodo` segundos do relógio do personagem. Só os testes mexem neste número.
-export const GESTOS = { periodo: 300, duracao: 5.5, total: 6, teste: null };
+export const GESTOS = { periodo: 300, duracao: 5.5, total: 7, teste: null };
 // Ponta dos dedos no braço direito, a partir do ombro: gira o ombro (oX, zr), dobra o cotovelo (c) e vira o antebraço (g).
 // f é a ponta medida no antebraço. O braço esquerdo usa a mesma conta com o x espelhado.
 const BRACO_L1 = 0.15, PONTA_DEDOS = [0, -0.214, 0.006];
@@ -1361,12 +1361,14 @@ export function criarPersonagem(cfgInicial, opcoes) {
   // Nesses gestos a mão vai até um ponto do rosto: [x, y, z] medido a partir do centro da cabeça (x para fora, no lado do braço).
   const alvoG = { d: null, e: null }, ikGD = [-1.4, 0.3, -1.8], ikGE = [-1.4, 0.3, -1.8], PALMA = [0, -0.175, 0.03];
   // De tempos em tempos, quem trabalha para um instante: boceja, espreguiça, coça a cabeça, alonga o pescoço,
-  // pensa com a mão no queixo ou estica os braços para a frente. Cada vez é um, em rodízio.
-  function variar(a, s) {
+  // pensa com a mão no queixo, estica os braços para a frente ou dá uma mordida no lanche da mesa. Cada vez é um, em rodízio.
+  function variar(a, s, st) {
     const P = GESTOS.periodo, D = Math.min(GESTOS.duracao, P * 0.5), tt = s + fase * 7, u = tt % P;
     const teste = GESTOS.teste;          // só nos testes: segura um gesto parado no meio
     if (teste == null && u < P - D) return;
-    const x = teste != null ? 0.5 : (u - (P - D)) / D, w = teste != null ? 1 : suave(0, 0.16, x) * (1 - suave(0.84, 1, x)), qual = teste != null ? teste : Math.floor(tt / P) % GESTOS.total;
+    const x = teste != null ? 0.5 : (u - (P - D)) / D, w = teste != null ? 1 : suave(0, 0.16, x) * (1 - suave(0.84, 1, x));
+    let qual = teste != null ? teste : Math.floor(tt / P) % GESTOS.total;
+    if (qual === 6 && !st.lanche) qual = Math.floor(tt / P) % 6;   // sem lanche na mesa, a vez vai para outro gesto
     const b = {}, meio = Math.sin(Math.min(1, Math.max(0, (x - 0.12) / 0.76)) * Math.PI);
     let soltaD = 1, soltaE = 1;
     switch (qual) {
@@ -1390,6 +1392,13 @@ export function criarPersonagem(cfgInicial, opcoes) {
         alvoG.d = [0.07, -0.25, 0.2];
         soltaE = 0;
         break;
+      case 6: {   // pega o lanche da mesa e dá uma mordida (ou um gole), sem tirar a outra mão do trabalho
+        const g = suave(0.2, 0.44, x) * (1 - suave(0.62, 0.86, x));
+        Object.assign(b, { incl: 0.02, cabX: 0.02 + g * 0.12, cabY: 0.12 * (1 - g), oDx: mistura(-0.75, -1.35, g), cD: mistura(-0.9, -1.8, g), gD: mistura(0.25, 0.9, g), oDz: mistura(0.1, 0.32, g), boc: suave(0.5, 0.9, g) * 0.35 });
+        gole = g * w;
+        soltaE = 0;
+        break;
+      }
       default:  // dedos entrelaçados, braços esticados para a frente
         Object.assign(b, { incl: 0.2, cabX: -0.12, cabY: 0, torZ: Math.sin(x * TAU) * 0.04, oDx: -1.45 - meio * 0.06, oEx: -1.45 - meio * 0.06, cD: -0.08, cE: -0.08, gD: 0.72, gE: 0.72, oDz: -0.04, oEz: -0.04, fecha: meio > 0.5 ? 1 : 0 });
     }
@@ -1445,14 +1454,14 @@ export function criarPersonagem(cfgInicial, opcoes) {
         a.oDx = -0.92 + w * 0.04; a.cD = -0.72 + w * 0.07; a.oEx = -0.92 + w2 * 0.04; a.cE = -0.72 + w2 * 0.07;
         a.gD = a.gE = 0.3; a.oDz = a.oEz = 0.1;
         a.mD = a.mE = 1;   // as mãos vão para as teclas (st.maos)
-        variar(a, s);
+        variar(a, s, st);
         break;
       }
       case 'papel': {      // papel e caneta: debruçado sobre a folha, a mão que grifa segue a linha e a outra segura o papel
         a.incl = 0.2; a.cabX = 0.3 + Math.sin(s * 0.6) * 0.02; a.cabY = Math.sin(s * 0.4) * 0.05;
         a.oDx = a.oEx = -0.9; a.cD = a.cE = -0.8; a.gD = a.gE = 0.35; a.oDz = a.oEz = 0.1;
         a.mD = a.mE = 1;
-        variar(a, s);
+        variar(a, s, st);
         break;
       }
       case 'papelLer': {   // levanta a folha com as duas mãos e lê, acompanhando as linhas com a cabeça

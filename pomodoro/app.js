@@ -6,26 +6,26 @@ import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import {
   criarPersonagem, normalizarChar, charAleatorio, PRESETS,
   PELES, CORES_CABELO, CORES_ROUPA, CORES_CALCA, CORES_OLHOS, CORES_ACESSORIO, ACESSORIO_COR, CABELOS, OLHOS, BARBAS, MAQUIAGENS, MARCAS
-} from './personagem.js?v=64';
-import { criarMesa, CENARIOS, CORES_ASSENTO } from './cenarios.js?v=64';
-import { criarBoneco } from './boneco.js?v=64';
-import { criarEmotes, criarPet, criarItem, miniatura, fotoChar, fotoDe, fotoGueixa, fotoNaFila, descartarObjeto } from './itens3d.js?v=64';
+} from './personagem.js?v=65';
+import { criarMesa, CENARIOS, CORES_ASSENTO } from './cenarios.js?v=65';
+import { criarBoneco } from './boneco.js?v=65';
+import { criarEmotes, criarPet, criarItem, miniatura, fotoChar, fotoDe, fotoGueixa, fotoNaFila, descartarObjeto } from './itens3d.js?v=65';
 import {
   ITENS, ITEM, LIVROS, LIVRO, MS_POR_MOEDA, MS_LIVRO, CATEGORIAS_SNACK, CATEGORIAS_LIVRO, catLivro, ehBebida, EFEITOS,
   EQ_PADRAO, TOTAL_RECOMPENSAS, doSlot, normalizarEq, petsDe, possui, precoDe, raridade
-} from './catalogo.js?v=64';
-import { ATRACOES, atracaoDaVez, criarAtracao } from './atracoes.js?v=64';
-import { criarMusica } from './musica.js?v=64';
-import { criarTelao, lerLink } from './telao.js?v=64';
-import { criarLousa } from './lousa.js?v=64';
-import { HUMORES, HUMOR, REACOES, REACAO, criarEmoji, criarReacao, criarHumores, criarReacoes, PREMIO } from './emojis.js?v=64';
-import { criarBackendFirebase, criarBackendLocal } from './sync.js?v=64';
-import { criarVoz } from './voz.js?v=64';
-import { criarTomate } from './tomate3d.js?v=64';
-import { ehNatal, enfeitarNatal } from './natal.js?v=64';
-import { criarRelogio, ESTILOS, CSS_RELOGIO, estiloValido } from './relogio.js?v=64';
-import { criarRadio, ESTACOES, SONS as SONS_RADIO, nomeDe } from './radio.js?v=64';
-import { criarClima } from './clima.js?v=64';
+} from './catalogo.js?v=65';
+import { ATRACOES, atracaoDaVez, criarAtracao } from './atracoes.js?v=65';
+import { criarMusica } from './musica.js?v=65';
+import { criarTelao, lerLink } from './telao.js?v=65';
+import { criarLousa } from './lousa.js?v=65';
+import { HUMORES, HUMOR, REACOES, REACAO, criarEmoji, criarReacao, criarHumores, criarReacoes, PREMIO } from './emojis.js?v=65';
+import { criarBackendFirebase, criarBackendLocal } from './sync.js?v=65';
+import { criarVoz } from './voz.js?v=65';
+import { criarTomate } from './tomate3d.js?v=65';
+import { ehNatal, enfeitarNatal } from './natal.js?v=65';
+import { criarRelogio, ESTILOS, CSS_RELOGIO, estiloValido } from './relogio.js?v=65';
+import { criarRadio, ESTACOES, SONS as SONS_RADIO, nomeDe } from './radio.js?v=65';
+import { criarClima } from './clima.js?v=65';
 
 const $ = s => document.querySelector(s);
 const LS = {
@@ -101,7 +101,7 @@ const CONQUISTAS = [
   ['seq30', 'Trinta dias seguidos', 'Foque 30 dias seguidos.', 200, (c, x) => [x.seq, 30]],
   ['meta', 'Meta do dia', 'Bata a sua meta diária de foco.', 10, (c, x) => [x.hojeMs >= c.meta * 60000 ? 1 : 0, 1]],
   ['tarefas10', 'Dez tarefas feitas', 'Conclua 10 tarefas.', 20, c => [c.feitas, 10]],
-  ['leitor', 'Leitor', 'Leia um livro até o fim.', 30, c => [Object.keys(c.livros).filter(k => c.livros[k] >= MS_LIVRO).length, 1]],
+  ['leitor', 'Leitor', 'Leia um livro até o fim.', 30, c => [Object.keys(c.livros).filter(k => LIVRO[k] && c.livros[k] >= MS_LIVRO).length, 1]],
   // A última: todas as outras concluídas. Paga uma vez só, mesmo que entrem conquistas novas depois.
   ['todas', 'Lenda da Pomotopia', 'Conclua todas as outras conquistas.', 1000, c => [CONQUISTAS.filter(q => q.id !== 'todas' && c.conq[q.id]).length, CONQUISTAS.length - 1]]
 ].map(([id, nome, desc, moedas, p]) => ({ id, nome, desc, moedas, p }));
@@ -110,6 +110,22 @@ const metaValida = v => Math.min(META_MAX, Math.max(META_MIN, Math.round((Number
 
 // Peças do personagem que precisam estar no inventário (as grátis sempre estão).
 const SLOTS_CHAR = ['acessorio', 'tatuagem', 'pulso', 'top', 'baixo', 'traje'];
+const ID_FUTURO = /^[a-z][a-z0-9_]{1,23}$/;   // cara de id do catálogo
+// Número desta versão: o ?v= do endereço deste arquivo. Cada gravação na sala e na conta leva o maior número que já
+// passou por ali; quem ficou com a página antiga aberta vê que existe uma mais nova e ganha o aviso para recarregar
+// (a página antiga não conhece o que foi lançado depois e, ao gravar, apagaria isso dos outros).
+const VERSAO = natural(new URL(import.meta.url).searchParams.get('v'));
+let versaoNova = false;
+function conferirVersao(v) {
+  if (versaoNova || !VERSAO || natural(v) <= VERSAO) return;
+  versaoNova = true;
+  $('#aviso-versao').hidden = false;
+}
+$('#versao-atualizar').onclick = () => {
+  const ir = () => location.reload();
+  setTimeout(ir, 1500);                       // não fica esperando a gravação para sempre
+  Promise.resolve(descarregar()).then(ir, ir);   // antes, grava o foco e a leitura que ainda não foram para a conta
+};
 const VAZIO_CHAR = { acessorio: 'nenhum', tatuagem: '', pulso: '', top: 'top_lisa', baixo: 'bx_calca', traje: '' };
 function limparChar(char, inv) {
   for (const s of SLOTS_CHAR) if (char[s] && char[s] !== VAZIO_CHAR[s] && !possui(inv, char[s])) char[s] = VAZIO_CHAR[s];
@@ -119,8 +135,10 @@ function limparChar(char, inv) {
 function normalizarConta(b) {
   b = b && typeof b === 'object' ? b : {};
   const inv = {}, livros = {};
-  if (b.inv && typeof b.inv === 'object') for (const k of Object.keys(b.inv)) if (b.inv[k] === true && (ITEM[k] || LIVRO[k])) inv[k] = true;
-  if (b.livros && typeof b.livros === 'object') for (const k of Object.keys(b.livros)) if (LIVRO[k]) livros[k] = Math.min(MS_LIVRO, Math.max(0, Number(b.livros[k]) || 0));
+  // Fica guardado também o que esta versão ainda não conhece (item ou livro lançado depois): quem deixou a página antiga
+  // aberta em outro aparelho regrava a conta inteira, e apagaria a compra e a leitura feitas na versão nova.
+  if (b.inv && typeof b.inv === 'object') for (const k of Object.keys(b.inv).slice(0, 800)) if (b.inv[k] === true && (ITEM[k] || LIVRO[k] || ID_FUTURO.test(k))) inv[k] = true;
+  if (b.livros && typeof b.livros === 'object') for (const k of Object.keys(b.livros).slice(0, 400)) if (LIVRO[k] || ID_FUTURO.test(k)) livros[k] = Math.min(MS_LIVRO, Math.max(0, Number(b.livros[k]) || 0));
   const char = b.char ? normalizarChar(b.char) : null;
   if (char) limparChar(char, inv);
   const eq = normalizarEq(b.eq);
@@ -134,7 +152,7 @@ function normalizarConta(b) {
   const pets = {};   // nome que a pessoa deu a cada pet
   if (b.pets && typeof b.pets === 'object') for (const k of Object.keys(b.pets)) { const n = String(b.pets[k] || '').trim().slice(0, 14).replace(MEIO_EMOJI, ''); if (n && ITEM[k] && ITEM[k].slot === 'pet') pets[k] = n; }
   return {
-    v: 2, criado: Number(b.criado) || 0, nome: String(b.nome || '').slice(0, 20).replace(MEIO_EMOJI, ''), char, inv, eq,
+    v: 2, ver: natural(b.ver), criado: Number(b.criado) || 0, nome: String(b.nome || '').slice(0, 20).replace(MEIO_EMOJI, ''), char, inv, eq,
     focoMs: ate(b.focoMs, TETO_FOCO), pomos: ate(natural(b.pomos), TETO_CONTAGEM), gasto: ate(natural(b.gasto), TETO_MOEDAS), bonus: ate(natural(b.bonus), TETO_MOEDAS),
     livros, pets, dias,
     humor: humorValido(b.humor),
@@ -176,6 +194,7 @@ function aplicarConta() {
 }
 function aoConta(bruto) {
   contaBruta = bruto;
+  conferirVersao(bruto && bruto.ver);
   if (contaPend === 0 || !estado.conta) aplicarConta();
   tentarVoltar();
 }
@@ -186,7 +205,7 @@ function mutarConta(fn) {
   renderConta();
   const id = 'u-' + uid();
   contaPend++;
-  const p = contaFila.then(() => estado.backend.transacao(id, bruto => { const c = normalizarConta(bruto); fn(c); return c; }))
+  const p = contaFila.then(() => estado.backend.transacao(id, bruto => { const c = normalizarConta(bruto); fn(c); c.ver = Math.max(c.ver, VERSAO); return c; }))
     .then(() => true, e => { tratarErro(e); return false; })
     .then(ok => { contaPend--; if (!ok && contaPend === 0) aplicarConta(); return ok; });
   contaFila = p;
@@ -433,7 +452,7 @@ const cfgPredef = (id, n) => { const m = PREDEF[id]; return { qtd: m.por * n, fo
 function salaNova() {
   const cena = LS.get('pomo-cena', 'casa');
   return {
-    v: 2, rev: 0, cena: CENAS.includes(cena) ? cena : 'casa', cfg: normalizarCfg(LS.get('pomo-cfg', null)),
+    v: 2, ver: 0, rev: 0, cena: CENAS.includes(cena) ? cena : 'casa', cfg: normalizarCfg(LS.get('pomo-cfg', null)),
     timer: { status: 'idle', inicio: 0, acum: 0, seed: 0 }, seats: {}, fora: {}, chat: [], video: null
   };
 }
@@ -458,6 +477,7 @@ function normalizarSala(b) {
   const t = b.timer || {};
   const s = {
     v: 2,
+    ver: natural(b.ver),
     rev: Math.max(0, Math.floor(Number(b.rev) || 0)),
     cena: CENAS.includes(b.cena) ? b.cena : 'casa',
     cfg: normalizarCfg(b.cfg),
@@ -904,7 +924,10 @@ let primeiroSnapshot = true, salaCarregada = false;
 function gravarSala(salaId, fn) {
   return estado.backend.transacao(salaId, bruto => {
     const r = fn(bruto);
-    if (r !== undefined) r.rev = Math.max(0, Math.floor(Number(bruto && bruto.rev) || 0)) + 1;
+    if (r !== undefined) {
+      r.rev = Math.max(0, Math.floor(Number(bruto && bruto.rev) || 0)) + 1;
+      r.ver = Math.max(natural(bruto && bruto.ver), VERSAO);
+    }
     return r;
   });
 }
@@ -924,9 +947,31 @@ function rebasear() {
   estado.sala = s;
 }
 
+// Toda gravação na sala regrava a sala inteira. Quem ficou com a página antiga aberta não conhece o que foi lançado
+// depois (o gorro de Natal, um lanche, um humor) e grava o assento dos outros sem isso. Se o meu assento chegou
+// diferente da minha conta, devolvo o que é meu na hora, sem esperar o próximo sinal de presença.
+let consertos = [], consertoTimer = 0;
+function conferirAssento() {
+  const c = estado.conta, eu = uid(), i = estado.meu, o = i >= 0 && estado.sala ? estado.sala.seats[i] : null;
+  if (!c || !c.char || !eu || !o || o.uid !== eu) return;
+  const igual = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+  if (igual(o.char, normalizarChar(c.char)) && igual(o.eq, normalizarEq(c.eq)) && o.hu === humorValido(c.humor)) return;
+  // No máximo um conserto a cada 2 s e vinte em dois minutos; além disso, fica para o sinal de presença.
+  const t = Date.now();
+  consertos = consertos.filter(x => t - x < 120000);
+  if (consertos.length >= 20) return;
+  const espera = consertos.length ? 2000 - (t - consertos[consertos.length - 1]) : 0;
+  clearTimeout(consertoTimer);
+  if (espera > 0) { consertoTimer = setTimeout(conferirAssento, espera); return; }
+  consertos.push(t);
+  publicarAssento(true);
+}
+
 function aoSnapshot(bruto) {
+  conferirVersao(bruto && bruto.ver);
   estado.servidor = bruto ? normalizarSala(bruto) : null;
   rebasear();
+  conferirAssento();
   salaCarregada = true;
   renderSala();
   anunciarSala();
@@ -1137,6 +1182,7 @@ function definirAt(at) {
 // são interrompidos.
 const VARIAR = 300000;
 let ultimaAcao = 0;
+let leituraGuardada = '';   // livro que eu lia quando o foco começou
 function variarSozinho() {
   const t = agora(), at = estado.at;
   const ocupado = estado.meu < 0 || !podeBrincar() || !cenario || !estado.conta || !estado.conta.char
@@ -1471,8 +1517,14 @@ function tique() {
   faseAtual = c.fase;
   pausadoAtual = c.pausado;
   if (mudouFase) {
-    if (c.fase === 'foco') encerrarAtividades();
-    else descarregar();
+    if (c.fase === 'foco') {
+      // Quem estava lendo quando o foco começou volta ao mesmo livro no intervalo seguinte.
+      leituraGuardada = estado.at && estado.at.k === 'ler' ? estado.at.v : '';
+      encerrarAtividades();
+    } else {
+      descarregar();
+      if (c.fase === 'pausa' && leituraGuardada && estado.meu >= 0 && !estado.at && LIVRO[leituraGuardada] && tem(leituraGuardada)) definirAt({ k: 'ler', v: leituraGuardada, t });
+    }
     renderDoca();
   }
   if (estado.meu >= 0 && estado.ef) {
@@ -3318,7 +3370,7 @@ function renderStats() {
     ['Pomodoros concluídos', String(c.pomos + pend.pomos)],
     ['Tempo de foco', tempoLongo(c.focoMs + pend.ms)],
     ['Hoje', `${hoje.p + pend.pomos} pomodoro${hoje.p + pend.pomos === 1 ? '' : 's'} · ${tempoLongo(hoje.ms + pend.ms)}`],
-    ['Recompensas', `${Object.keys(c.inv).filter(k => !(ITEM[k] && ITEM[k].brinde)).length} de ${TOTAL_RECOMPENSAS}`],
+    ['Recompensas', `${Object.keys(c.inv).filter(k => (ITEM[k] || LIVRO[k]) && !(ITEM[k] && ITEM[k].brinde)).length} de ${TOTAL_RECOMPENSAS}`],
     ['Livros lidos', `${lidos} de ${LIVROS.length}`]
   ];
   for (const [k, v] of linhas) dl.append(el('dt', '', k), el('dd', '', v));
