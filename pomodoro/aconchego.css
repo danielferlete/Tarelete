@@ -23,12 +23,12 @@
   -webkit-backdrop-filter:none!important;backdrop-filter:none!important;
   border:4px solid transparent;border-bottom-width:7px;
   background:linear-gradient(var(--creme),var(--creme)) padding-box,
-    linear-gradient(var(--mel1),var(--mel2) 70%,var(--mel2) calc(100% - 5px),#c18b55 calc(100% - 4px)) border-box!important;
+    linear-gradient(var(--mel1),var(--mel2) 70%,var(--mel2) calc(100% - 5px),var(--mel4,#c18b55) calc(100% - 4px)) border-box!important;
   box-shadow:inset 0 0 0 1px rgba(150,100,54,.26),0 1px 0 var(--mel3),0 8px 22px rgba(56,32,14,.24);
 }
 #painel-timer,#painel-montar,#menu-relogio,.menu,#cenarios,.painel,#doca,#assentos,.premio,.cartao{border-radius:20px}
 .janela,.tarot-janela,.maquina{border-radius:24px}
-.tarot-janela{--creme:#3b2c60;--mel1:#8a74bd;--mel2:#6d569f;--mel3:#2c2148}
+.tarot-janela{--creme:#3b2c60;--mel1:#8a74bd;--mel2:#6d569f;--mel4:#57438a;--mel3:#2c2148}
 .premio{--creme:#fff1cd}
 .tarot-janela .fechar{color:var(--tinta)!important}
 .fundo-modal{-webkit-backdrop-filter:none;backdrop-filter:none;background:rgba(58,36,26,.5)}
@@ -153,13 +153,14 @@ input::placeholder{color:#8b7160}
 #tempo:hover{background:rgba(150,104,60,.09)}
 
 /* ── Máquina de snacks: lataria esmaltada verde-água ── */
-.maquina{--creme:#3b7a75;--mel1:#8cc4bc;--mel2:#63a29b;--mel3:#2d5c59;color:#fdfaf0}
+.maquina{--creme:#3b7a75;--mel1:#8cc4bc;--mel2:#63a29b;--mel4:#4b8781;--mel3:#2d5c59;color:#fdfaf0}
 .mq-topo h2{color:#fff2c9}
 .mq-vidro{background:#20302f;box-shadow:inset 0 0 0 4px #2f615e,inset 0 8px 30px rgba(0,0,0,.5)}
 .mq-prat{background:linear-gradient(#223433,#32504d 60%,#4a736e)}
 .mq-slot+.mq-slot{box-shadow:inset 1px 0 0 rgba(170,214,206,.2)}
 .mq-tira{background:#8cc4bc;border-top-color:#b9e0d9;box-shadow:0 2px 3px rgba(0,0,0,.3)}
 .mq-tira span{border-radius:4px}
+.mq-tira .mq-cod{color:#16302d}
 .mq-slot[data-usado=true] .mq-tira{background:#f8cf6b;border-color:#ffe4a0}
 .mq-cat{font-size:10.5px;padding-top:1px;border-radius:0 0 9px 0;background:#fff2c9;color:#3a4a3c}
 .mq-tira .oferta,.tomo em{background:#b93c29}

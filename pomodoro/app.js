@@ -6,29 +6,29 @@ import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import {
   criarPersonagem, normalizarChar, charAleatorio, PRESETS,
   PELES, CORES_CABELO, CORES_ROUPA, CORES_CALCA, CORES_OLHOS, CORES_ACESSORIO, ACESSORIO_COR, CABELOS, OLHOS, BARBAS, MAQUIAGENS, MARCAS
-} from './personagem.js?v=67';
-import { criarMesa, CENARIOS, CORES_ASSENTO } from './cenarios.js?v=67';
-import { criarBoneco } from './boneco.js?v=67';
-import { criarEmotes, criarPet, criarItem, miniatura, fotoChar, fotoDe, fotoGueixa, fotoNaFila, descartarObjeto } from './itens3d.js?v=67';
+} from './personagem.js?v=68';
+import { criarMesa, CENARIOS, CORES_ASSENTO } from './cenarios.js?v=68';
+import { criarBoneco } from './boneco.js?v=68';
+import { criarEmotes, criarPet, criarItem, miniatura, fotoChar, fotoDe, fotoGueixa, fotoNaFila, descartarObjeto } from './itens3d.js?v=68';
 import {
   ITENS, ITEM, LIVROS, LIVRO, MS_POR_MOEDA, MS_LIVRO, PRATELEIRAS_SNACK, CATEGORIAS_LIVRO, catLivro, ehBebida, EFEITOS,
   EQ_PADRAO, TOTAL_RECOMPENSAS, doSlot, normalizarEq, petsDe, possui, precoDe, raridade
-} from './catalogo.js?v=67';
-import { ATRACOES, atracaoDaVez, criarAtracao } from './atracoes.js?v=67';
-import { criarMusica } from './musica.js?v=67';
-import { criarTelao, lerLink } from './telao.js?v=67';
-import { criarLousa } from './lousa.js?v=67';
-import { HUMORES, HUMOR, REACOES, REACAO, criarEmoji, criarReacao, criarHumores, criarReacoes, PREMIO } from './emojis.js?v=67';
-import { criarBackendFirebase, criarBackendLocal } from './sync.js?v=67';
-import { criarVoz } from './voz.js?v=67';
-import { criarTomate } from './tomate3d.js?v=67';
-import { ehNatal, enfeitarNatal } from './natal.js?v=67';
-import { montarTreino, TREINO } from './treino.js?v=67';
-import { criarRelogio, ESTILOS, CSS_RELOGIO, estiloValido } from './relogio.js?v=67';
-import { criarRadio, ESTACOES, SONS as SONS_RADIO, nomeDe } from './radio.js?v=67';
-import { criarClima } from './clima.js?v=67';
-import { criarMapa, encaixarAtracao } from './navegacao.js?v=67';
-import { abrirJapao } from './abertura.js?v=67';
+} from './catalogo.js?v=68';
+import { ATRACOES, atracaoDaVez, criarAtracao } from './atracoes.js?v=68';
+import { criarMusica } from './musica.js?v=68';
+import { criarTelao, lerLink } from './telao.js?v=68';
+import { criarLousa } from './lousa.js?v=68';
+import { HUMORES, HUMOR, REACOES, REACAO, criarEmoji, criarReacao, criarHumores, criarReacoes, PREMIO } from './emojis.js?v=68';
+import { criarBackendFirebase, criarBackendLocal } from './sync.js?v=68';
+import { criarVoz } from './voz.js?v=68';
+import { criarTomate } from './tomate3d.js?v=68';
+import { ehNatal, enfeitarNatal } from './natal.js?v=68';
+import { montarTreino, TREINO } from './treino.js?v=68';
+import { criarRelogio, ESTILOS, CSS_RELOGIO, estiloValido } from './relogio.js?v=68';
+import { criarRadio, ESTACOES, SONS as SONS_RADIO, nomeDe } from './radio.js?v=68';
+import { criarClima } from './clima.js?v=68';
+import { criarMapa, encaixarAtracao } from './navegacao.js?v=68';
+import { abrirJapao } from './abertura.js?v=68';
 
 const $ = s => document.querySelector(s);
 const LS = {
@@ -1723,8 +1723,8 @@ button[hidden]{display:none}
 main.empe .lado{flex-direction:row;align-items:center;justify-content:flex-start;gap:calc(var(--u)*7)}
 main.empe .linha{flex:none;max-width:60%}
 @media (prefers-reduced-motion:reduce){.ponto.atual{animation:none}.volta path{transition:none}}`;
-// O Chrome não abre essas janelas com menos de uns 240 px de largura: pedir isso já evita sobra.
-const MINI_W = 240, MINI_H = 60;
+// Sempre no menor tamanho: pede menos do que o navegador aceita e ele ajusta para o mínimo dele (uns 240 px de largura).
+const MINI_W = 160, MINI_H = 40;
 const ICONE_PAUSAR = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="4" width="5" height="16" rx="1.4" fill="currentColor"/><rect x="14" y="4" width="5" height="16" rx="1.4" fill="currentColor"/></svg>';
 const ICONE_TOCAR = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7.5 4.5v15l12-7.5z" fill="currentColor" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>';
 function montarMini(win) {
@@ -1806,9 +1806,10 @@ function renderMini(s, c, cent, texto) {
   mini.tarefa.lastChild.textContent = tf ? tf.txt : 'Sem tarefa em foco';
 }
 function marcarMini() { $('#btn-mini').setAttribute('aria-pressed', String(!!mini)); }
+// preferInitialWindowPlacement: sem isso o Chrome reabre no tamanho em que a pessoa deixou a janela da última vez.
 async function abrirMini() {
   if (mini) return void mini.win.close();
-  try { montarMini(await documentPictureInPicture.requestWindow({ width: MINI_W, height: MINI_H })); }
+  try { montarMini(await documentPictureInPicture.requestWindow({ width: MINI_W, height: MINI_H, preferInitialWindowPlacement: true })); }
   catch (e) { console.error(e); toast('Não deu para abrir o mini timer neste navegador.'); }
 }
 $('#btn-mini').hidden = !('documentPictureInPicture' in window) || !matchMedia('(pointer: fine)').matches;
@@ -3272,7 +3273,7 @@ function renderGeladeira() {
       for (const cls of ['fundo-lanche', 'fundo-lanche dir', 'frente-lanche']) { const img = new Image(); img.alt = ''; img.className = cls; porFoto(img, so => miniatura(it.id, undefined, so)); area.appendChild(img); }
       area.insertAdjacentHTML('beforeend', MOLA);
       const tira = el('span', 'mq-tira');
-      tira.appendChild(etiquetaPreco(it));
+      tira.append(el('b', 'mq-cod', cod), etiquetaPreco(it));   // o que se digita no teclado, ao lado do preço
       b.append(area, tira);
       b.title = `${cod} · ${it.nome}`;
       b.setAttribute('aria-label', `${cod}, ${it.nome}` + (usado === it.id ? ' (na mesa)' : tem(it.id) ? '' : `, ${precoHoje(it.id)} moedas`));
