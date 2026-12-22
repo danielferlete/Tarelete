@@ -1,9 +1,9 @@
 // Modelos 3D dos itens do catálogo (snacks, diversões, plantas, computadores, pets e seus mimos),
 // as miniaturas usadas no guarda-roupa e na geladeira, e os "emotes" que flutuam sobre os personagens.
 import * as THREE from 'three';
-import { quadrupede } from './bichos.js?v=65';
-import { ITEM } from './catalogo.js?v=65';
-import { criarPersonagem } from './personagem.js?v=65';
+import { quadrupede } from './bichos.js?v=66';
+import { ITEM } from './catalogo.js?v=66';
+import { criarPersonagem } from './personagem.js?v=66';
 
 const TAU = Math.PI * 2;
 const suave = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
@@ -1318,6 +1318,33 @@ const PROPS = {
     for (let i = 0; i < 4; i++) g.add(bola(tomate, 0.0065, 0.0055, 0.0065, (i % 2 ? 1 : -1) * 0.006, 0.007, -0.03 + i * 0.02));
     g.scale.setScalar(1.3);
     g.userData = { onde: 'mao', pos: [0, 0.012, 0.05], firme: 0 };
+    return g;
+  },
+  // ── Estação de treino. O cabo sai da mão para a frente; `incl` deita a ferramenta na direção do antebraço.
+  machado() {
+    const g = grupo(
+      girar(malha(cil(0.013, 0.017, 0.56, 8), M('#b98a52', { roughness: 0.8 }), 0, 0, 0.2), Math.PI / 2),
+      malha(caixa(0.03, 0.15, 0.1), M('#aeb4bd', { roughness: 0.3, metalness: 0.7 }), 0, -0.045, 0.44),
+      malha(caixa(0.034, 0.06, 0.11), M('#e5533d', { roughness: 0.5 }), 0, 0.01, 0.44)
+    );
+    g.userData = { onde: 'mao', pos: [0, 0, 0.02], incl: 1.15 };
+    return g;
+  },
+  bokken() {
+    const g = grupo(
+      girar(malha(cil(0.011, 0.016, 0.66, 8), M('#8a5a3c', { roughness: 0.7 }), 0, 0, 0.4), Math.PI / 2),
+      girar(malha(cil(0.018, 0.018, 0.22, 8), M('#5b3a26', { roughness: 0.8 }), 0, 0, -0.02), Math.PI / 2),
+      girar(malha(cil(0.03, 0.03, 0.012, 12), M('#2b2622'), 0, 0, 0.085), Math.PI / 2)
+    );
+    g.userData = { onde: 'mao', pos: [0, 0, 0.02], incl: 1.0 };
+    return g;
+  },
+  // Máscara de oxigênio da câmara hiperbárica, com o tubo descendo.
+  mascara() {
+    const copo = new THREE.Mesh(new THREE.SphereGeometry(0.075, 14, 10, 0, TAU, 0, Math.PI / 2), M('#bfeaff', { roughness: 0.2, transparent: true, opacity: 0.6, side: THREE.DoubleSide }));
+    copo.rotation.x = Math.PI / 2;
+    const g = grupo(copo, girar(malha(cil(0.02, 0.02, 0.03, 10), M('#2f80c2'), 0, 0, 0.078), Math.PI / 2), girar(malha(cil(0.01, 0.01, 0.22, 6), M('#8fd0f5', { roughness: 0.4 }), 0, -0.1, 0.07), 0.25));
+    g.userData = { onde: 'cabeca', pos: [0, -0.085, 0.2] };
     return g;
   },
   // Saquinho listrado de pipoca, transbordando.

@@ -6,26 +6,27 @@ import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import {
   criarPersonagem, normalizarChar, charAleatorio, PRESETS,
   PELES, CORES_CABELO, CORES_ROUPA, CORES_CALCA, CORES_OLHOS, CORES_ACESSORIO, ACESSORIO_COR, CABELOS, OLHOS, BARBAS, MAQUIAGENS, MARCAS
-} from './personagem.js?v=65';
-import { criarMesa, CENARIOS, CORES_ASSENTO } from './cenarios.js?v=65';
-import { criarBoneco } from './boneco.js?v=65';
-import { criarEmotes, criarPet, criarItem, miniatura, fotoChar, fotoDe, fotoGueixa, fotoNaFila, descartarObjeto } from './itens3d.js?v=65';
+} from './personagem.js?v=66';
+import { criarMesa, CENARIOS, CORES_ASSENTO } from './cenarios.js?v=66';
+import { criarBoneco } from './boneco.js?v=66';
+import { criarEmotes, criarPet, criarItem, miniatura, fotoChar, fotoDe, fotoGueixa, fotoNaFila, descartarObjeto } from './itens3d.js?v=66';
 import {
   ITENS, ITEM, LIVROS, LIVRO, MS_POR_MOEDA, MS_LIVRO, CATEGORIAS_SNACK, CATEGORIAS_LIVRO, catLivro, ehBebida, EFEITOS,
   EQ_PADRAO, TOTAL_RECOMPENSAS, doSlot, normalizarEq, petsDe, possui, precoDe, raridade
-} from './catalogo.js?v=65';
-import { ATRACOES, atracaoDaVez, criarAtracao } from './atracoes.js?v=65';
-import { criarMusica } from './musica.js?v=65';
-import { criarTelao, lerLink } from './telao.js?v=65';
-import { criarLousa } from './lousa.js?v=65';
-import { HUMORES, HUMOR, REACOES, REACAO, criarEmoji, criarReacao, criarHumores, criarReacoes, PREMIO } from './emojis.js?v=65';
-import { criarBackendFirebase, criarBackendLocal } from './sync.js?v=65';
-import { criarVoz } from './voz.js?v=65';
-import { criarTomate } from './tomate3d.js?v=65';
-import { ehNatal, enfeitarNatal } from './natal.js?v=65';
-import { criarRelogio, ESTILOS, CSS_RELOGIO, estiloValido } from './relogio.js?v=65';
-import { criarRadio, ESTACOES, SONS as SONS_RADIO, nomeDe } from './radio.js?v=65';
-import { criarClima } from './clima.js?v=65';
+} from './catalogo.js?v=66';
+import { ATRACOES, atracaoDaVez, criarAtracao } from './atracoes.js?v=66';
+import { criarMusica } from './musica.js?v=66';
+import { criarTelao, lerLink } from './telao.js?v=66';
+import { criarLousa } from './lousa.js?v=66';
+import { HUMORES, HUMOR, REACOES, REACAO, criarEmoji, criarReacao, criarHumores, criarReacoes, PREMIO } from './emojis.js?v=66';
+import { criarBackendFirebase, criarBackendLocal } from './sync.js?v=66';
+import { criarVoz } from './voz.js?v=66';
+import { criarTomate } from './tomate3d.js?v=66';
+import { ehNatal, enfeitarNatal } from './natal.js?v=66';
+import { montarTreino, TREINO } from './treino.js?v=66';
+import { criarRelogio, ESTILOS, CSS_RELOGIO, estiloValido } from './relogio.js?v=66';
+import { criarRadio, ESTACOES, SONS as SONS_RADIO, nomeDe } from './radio.js?v=66';
+import { criarClima } from './clima.js?v=66';
 
 const $ = s => document.querySelector(s);
 const LS = {
@@ -156,6 +157,7 @@ function normalizarConta(b) {
     focoMs: ate(b.focoMs, TETO_FOCO), pomos: ate(natural(b.pomos), TETO_CONTAGEM), gasto: ate(natural(b.gasto), TETO_MOEDAS), bonus: ate(natural(b.bonus), TETO_MOEDAS),
     livros, pets, dias,
     humor: humorValido(b.humor),
+    treino: !!b.treino,                                        // faz o pomodoro na estação de treino em vez da mesa
     tarefas: (Array.isArray(b.tarefas) ? b.tarefas : []).slice(0, 40)
       .map(t => ({ id: String((t && t.id) || '').slice(0, 12), txt: String((t && t.txt) || '').slice(0, 80).replace(MEIO_EMOJI, ''), ok: !!(t && t.ok), p: !!(t && t.p), n: Math.min(999, natural(t && t.n)) }))
       .filter(t => t.id && t.txt),
@@ -687,6 +689,7 @@ function trocarCenario(id) {
   if (cenario) { cena.remove(cenario.grupo); descartarObjeto(cenario.grupo); }
   cenario = CENARIOS[id].criar();
   if (ehNatal()) enfeitarNatal(cenario, id);
+  montarTreino(cenario, id);
   cenaAtual = id;
   clima = criarClima(cenario, id, cena, renderer);
   clima.definir(modoClima, true);
@@ -705,7 +708,7 @@ function trocarCenario(id) {
   fecharMenuPet();
   fecharMenuDiv();
   // O objeto em que eu estava ficou no cenário antigo.
-  if (estado.at && !['ler', 'comer'].includes(estado.at.k)) queueMicrotask(() => { pedido = ''; definirAt(null); });
+  if (estado.at && !['ler', 'comer', 'treino'].includes(estado.at.k)) queueMicrotask(() => { pedido = ''; definirAt(null); });
   if (!primeira) {
     const veu = $('#veu');
     veu.style.transition = 'none';
@@ -1186,12 +1189,12 @@ let leituraGuardada = '';   // livro que eu lia quando o foco começou
 function variarSozinho() {
   const t = agora(), at = estado.at;
   const ocupado = estado.meu < 0 || !podeBrincar() || !cenario || !estado.conta || !estado.conta.char
-    || (at && ['ler', 'comer', 'tarot', 'foto', 'geladeira', 'guarda', 'atracao'].includes(at.k))
+    || (at && ['ler', 'comer', 'tarot', 'foto', 'geladeira', 'guarda', 'atracao', 'treino'].includes(at.k))
     || (at && at.k === 'div' && !!ITEM[estado.conta.eq.diversao] && !!ITEM[estado.conta.eq.diversao].passeia)
     || !!document.querySelector('.fundo-modal:not([hidden])');
   if (ocupado || !ultimaAcao || t < ultimaAcao) { ultimaAcao = t; return; }
   if (t - ultimaAcao < VARIAR) return;
-  const ids = Object.keys(cenario.objetos).filter(id => id !== 'geladeira' && id !== 'guarda' && !(at && at.k === id));
+  const ids = Object.keys(cenario.objetos).filter(id => id !== 'geladeira' && id !== 'guarda' && id !== 'treino' && !(at && at.k === id));
   if (at) ids.push('');   // de vez em quando, de volta para a mesa
   const id = ids[Math.floor(Math.random() * ids.length)];
   pedido = '';
@@ -1520,13 +1523,17 @@ function tique() {
     if (c.fase === 'foco') {
       // Quem estava lendo quando o foco começou volta ao mesmo livro no intervalo seguinte.
       leituraGuardada = estado.at && estado.at.k === 'ler' ? estado.at.v : '';
-      encerrarAtividades();
+      // Quem escolheu a estação de treino faz o foco lá; os outros voltam para a mesa.
+      if (querTreino()) { pedido = ''; fecharTudo(); if (!estado.at || estado.at.k !== 'treino') definirAt({ k: 'treino', v: '', t }); }
+      else encerrarAtividades();
     } else {
       descarregar();
       if (c.fase === 'pausa' && leituraGuardada && estado.meu >= 0 && !estado.at && LIVRO[leituraGuardada] && tem(leituraGuardada)) definirAt({ k: 'ler', v: leituraGuardada, t });
     }
     renderDoca();
   }
+  // Entrou (ou recarregou a página) no meio do foco: o treino continua de onde a pessoa escolheu.
+  if (c.fase === 'foco' && !estado.at && querTreino() && salaCarregada) definirAt({ k: 'treino', v: '', t });
   if (estado.meu >= 0 && estado.ef) {
     if (c.fase === 'foco' && !estado.ef.a) { estado.ef = { t: estado.ef.t, a: true }; publicarAssento(true); }
     else if (c.fase !== 'foco' && estado.ef.a) { estado.ef = null; publicarAssento(true); }
@@ -2412,7 +2419,22 @@ function vagaLivre() {
   const vagas = ['0', '1', '2', '3'].filter(v => !ocupadas.has(v));
   return vagas.length ? vagas[Math.floor(Math.random() * vagas.length)] : String(Math.max(0, estado.meu));
 }
+// Estação de treino: a outra forma de fazer o pomodoro. Um clique nela troca a mesa pelo treino e a escolha
+// fica guardada na conta; outro clique (com a pessoa lá) devolve à mesa. Vale no foco e nos intervalos.
+function alternarTreino() {
+  if (!estado.usuario || !estado.conta || !estado.conta.char) return;
+  if (estado.meu < 0) return void toast('Sente à mesa primeiro.');
+  if (!cenario || !cenario.treino) return;
+  const sair = !!estado.at && estado.at.k === 'treino';
+  pedido = '';
+  fecharTudo();
+  mutarConta(c => { c.treino = !sair; });
+  definirAt(sair ? null : { k: 'treino', v: '', t: agora() });
+  toast(sair ? 'De volta à mesa: seus pomodoros voltam a ser sentados.' : `${cenario.treino.nome}: seus pomodoros agora são aqui. Clique de novo para voltar à mesa.`);
+}
+const querTreino = () => !!estado.conta && estado.conta.treino && estado.meu >= 0 && !!cenario && !!cenario.treino;
 function usarObjeto(id) {
+  if (id === 'treino') return void alternarTreino();
   if (!permitido()) return;
   if (id === 'geladeira' || id === 'guarda') return void pedirJanela(id);
   pedido = '';
@@ -4427,6 +4449,7 @@ function dicaDe(a) {
   }
   if (a.snack) return ITEM[eq.snack] ? (ehBebida(ITEM[eq.snack]) ? 'Beber: ' : 'Comer: ') + ITEM[eq.snack].nome.toLowerCase() : '';
   if (a.atracao) return atracaoAtiva() ? ATRACOES[atracao.id].nome : '';
+  if (a.objeto === 'treino' && cenario.treino) return cenario.treino.nome + (estado.at && estado.at.k === 'treino' ? ': voltar a fazer o pomodoro na mesa' : ': fazer o pomodoro aqui');
   return a.objeto && cenario.objetos[a.objeto] ? cenario.objetos[a.objeto].nome : '';
 }
 canvas.addEventListener('pointermove', e => {
@@ -4436,7 +4459,7 @@ canvas.addEventListener('pointermove', e => {
   const txt = dicaDe(a);
   dicaObjeto.hidden = !txt;
   if (txt) {
-    dicaObjeto.textContent = txt + (podeBrincar() || a.telao || a.lousa ? '' : ' · no intervalo');
+    dicaObjeto.textContent = txt + (podeBrincar() || a.telao || a.lousa || a.objeto === 'treino' ? '' : ' · no intervalo');
     dicaObjeto.style.transform = `translate(${e.clientX + 14}px,${e.clientY + 18}px)`;
   }
   canvas.style.cursor = (sobre >= 0 && mesa.assentos[sobre].livre) || txt ? 'pointer' : 'grab';
@@ -4651,7 +4674,7 @@ document.addEventListener('visibilitychange', () => {
 
 // ───────────────────────── Laços ─────────────────────────
 
-const relogio = new THREE.Clock(), ativos = new Set(), participantes = [];
+const relogio = new THREE.Clock(), ativos = new Set(), participantes = [], treinando = [], passantes = [];
 let tCena = 0;
 // Avança a cena (câmera, cenário, personagens) em dt segundos.
 // ── Encontro de pets: de tempos em tempos, dois bichos à toa se juntam para brincar.
@@ -4707,7 +4730,10 @@ function simular(dt) {
   const pronto = !!estado.usuario && !!estado.conta && !!estado.conta.char;
   ativos.clear();
   for (const o of bonecos) if (o && o.b.onde && o.b.onde !== 'assento') ativos.add(o.b.onde);
-  if (cenario) cenario.atualizar(t, dt, camera, { ativos, emotes, marcas: pronto && estado.meu >= 0 && podeBrincar() });
+  treinando.length = 0;
+  passantes.length = 0;
+  for (const o of bonecos) { const tr = o && o.b.treino; if (tr) treinando.push(tr); else if (o && o.b.emMovimento) passantes.push(o.b.pos); }
+  if (cenario) cenario.atualizar(t, dt, camera, { ativos, emotes, marcas: pronto && estado.meu >= 0 && podeBrincar(), sentado: pronto && estado.meu >= 0, treinando, passantes });
   if (clima) clima.atualizar(dt, t);
   mesa.atualizar(t, dt, camera, { fase: pausadoAtual ? 'espera' : faseAtual, marcadores: pronto && estado.meu < 0, sobre });
   planejarEncontros(dt);
@@ -4762,7 +4788,7 @@ async function iniciar() {
   if (new URLSearchParams(location.search).has('local')) {
     estado.backend = criarBackendLocal();
     // Para testar pelo console no modo local.
-    window.pomodoro = { trocarCenario, abrirGeladeira, abrirLeitor, abrirPresente, montarMini, nivel: n => (n === undefined ? nivel : definirNivel(n)), medidor, medirQuadro, mostrarResumo, visitarPet, posarParaFoto, quemFotografa, adiantarVariar: ms => { ultimaAcao -= ms; }, removerPessoa, lousa, reagirMsg, lerLivro, comerSnack, mostrarPremio, abrirTarot, consultarTarot, quemLeTarot, telao, humores, reacoes, reagir, definirHumor, passarVideo, pararVideo, verTelao, estado, bonecos, pend, mutar, mutarConta, acoes, tique, calcular, agora, camera, controles, cenario: () => cenario, clima: () => clima, atracao: () => atracao, etapas, cena, mesa, renderer, usar: usarObjeto, usarDiversao, mudarEq, mudarChar, ITEM, ITENS, musica, volumesMusica, usarAtracao, brincarPet, abrirMenuPet, comerSnack, avancar: s => { for (let i = 0; i < s * 20; i++) simular(0.05); } };
+    window.pomodoro = { TREINO, usarObjeto, trocarCenario, abrirGeladeira, abrirLeitor, abrirPresente, montarMini, nivel: n => (n === undefined ? nivel : definirNivel(n)), medidor, medirQuadro, mostrarResumo, visitarPet, posarParaFoto, quemFotografa, adiantarVariar: ms => { ultimaAcao -= ms; }, removerPessoa, lousa, reagirMsg, lerLivro, comerSnack, mostrarPremio, abrirTarot, consultarTarot, quemLeTarot, telao, humores, reacoes, reagir, definirHumor, passarVideo, pararVideo, verTelao, estado, bonecos, pend, mutar, mutarConta, acoes, tique, calcular, agora, camera, controles, cenario: () => cenario, clima: () => clima, atracao: () => atracao, etapas, cena, mesa, renderer, usar: usarObjeto, usarDiversao, mudarEq, mudarChar, ITEM, ITENS, musica, volumesMusica, usarAtracao, brincarPet, abrirMenuPet, comerSnack, avancar: s => { for (let i = 0; i < s * 20; i++) simular(0.05); } };
   } else {
     try {
       estado.backend = await criarBackendFirebase();

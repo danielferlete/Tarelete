@@ -2,9 +2,9 @@
 // busca o snack na geladeira e come quando clicam nele, marca o quadro de pomodoros, descansa
 // no cantinho, brinca com o pet e participa da atração do intervalo longo.
 import * as THREE from 'three';
-import { criarPersonagem } from './personagem.js?v=65';
-import { criarItem, criarPet, criarLivro, criarProp, criarTarot, descartarObjeto, PAPEL } from './itens3d.js?v=65';
-import { ITEM, LIVRO, normalizarEq } from './catalogo.js?v=65';
+import { criarPersonagem } from './personagem.js?v=66';
+import { criarItem, criarPet, criarLivro, criarProp, criarTarot, descartarObjeto, PAPEL } from './itens3d.js?v=66';
+import { ITEM, LIVRO, normalizarEq } from './catalogo.js?v=66';
 
 const ANEL = 2.05;    // raio do caminho em volta da mesa
 const OBST = 1.9;     // mesa + cadeiras: ninguém atravessa
@@ -175,6 +175,10 @@ export function criarBoneco(o) {
       const pts = pontosFoto(), [pos, alvo] = pts[Number(id.slice(4)) % pts.length];
       return { id, foto: true, pos, rot: olharDe(pos, alvo), base: 'pe', gesto: 'camera', elev: 0 };
     }
+    if (id.startsWith('treino')) {   // estação de treino: cada etapa do rodízio é um lugar
+      const l = c.treino ? c.treino.lugar(Number(id.slice(6)), o.assento) : null;
+      return l ? Object.assign({ id, ref: 'treino', base: 'pe', hip: 0, elev: 0 }, l) : null;
+    }
     if (id === 'atracao') {
       const atr = o.atracao && o.atracao();
       if (!atr) return null;
@@ -223,13 +227,18 @@ export function criarBoneco(o) {
   }
   aqui = lugar('assento');
 
+  let iCirc = 0, saida = null, kSobe = 0, pressa = false;
+  const INFO_TREINO = { n: 0, sinal: 0, maoD: null, maoE: null, assento: o.assento, x: 0, z: 0, passo: 0 };
   const chaveAt = () => (at ? at.k + ':' + (at.v || '') + ':' + (at.t || 0) : '');
+  // Quem escolheu a estação de treino faz o pomodoro nela: é a única atividade que continua durante o foco.
+  const idTreino = c => (c.treino ? 'treino' + c.treino.etapaDe(o.assento, relogio()) : 'assento');
   function idDestino() {
-    if (fase === 'foco') return 'assento';
+    if (fase === 'foco') return at && at.k === 'treino' ? idTreino(o.cenario()) : 'assento';
     if (tarefa) return 'quadro';
     if (!at) return 'assento';
     const c = o.cenario();
     switch (at.k) {
+      case 'treino': return idTreino(c);
       case 'geladeira': return (at.v && pegou === chaveAt()) || !c.objetos.geladeira ? 'assento' : 'geladeira';
       case 'foto': return 'fotoPose';
       case 'div':
@@ -260,7 +269,9 @@ export function criarBoneco(o) {
     estado = 'lugar';
     aqui = l;
     busca = null;
+    pressa = false;
     if (l.volta) voltaAng = Math.atan2(z, x);
+    if (l.circuito) iCirc = 1;
     if (l.id === 'assento') { carregando = false; petDescanso = NINHO; }
     else petDescanso = l.chegada ? [l.chegada[0] + Math.cos(l.rot) * 0.35, l.chegada[1] - Math.sin(l.rot) * 0.35] : [l.pos[0] + Math.cos(l.rot) * 0.45, l.pos[1] - Math.sin(l.rot) * 0.45];
     if (o.aoChegar) o.aoChegar(l.ref || l.id);
@@ -268,7 +279,12 @@ export function criarBoneco(o) {
   function planejar(id) {
     destino = lugar(id) || lugar('assento');
     const entrada = destino.chegada === 'lado' ? ladoPerto([x, z]) : destino.chegada || destino.pos;
-    rota = tracarRota(x, z, entrada[0], entrada[1]);
+    // Lugar com porta (a câmara da Lua): entra e sai por ela, nunca atravessando a parede.
+    const de = saida || [x, z], ate = destino.porta || entrada;
+    rota = tracarRota(de[0], de[1], ate[0], ate[1]);
+    if (saida) rota.unshift(saida);
+    if (destino.porta) rota.push(entrada);
+    saida = null;
     estado = 'andando';
   }
 
@@ -647,6 +663,9 @@ export function criarBoneco(o) {
 
     if (estado === 'lugar') {
       if (aqui.id !== dId) {
+        pressa = !!aqui.circuito && dId.startsWith('treino');   // sai da corrida correndo até o próximo aparelho
+        const prox = aqui.porta ? lugar(dId) : null;
+        saida = aqui.porta && !(prox && prox.porta && prox.porta[0] === aqui.porta[0] && prox.porta[1] === aqui.porta[1]) ? aqui.porta : null;
         if (aqui.chegada) {
           const ref = (lugar(dId) || aqui).pos;
           const p = aqui.chegada === 'lado' ? ladoPerto(ref) : aqui.chegada;
@@ -663,6 +682,24 @@ export function criarBoneco(o) {
         z = Math.sin(voltaAng) * VOLTA;
         rot = aprox(rot, Math.atan2(-Math.sin(voltaAng), Math.cos(voltaAng)), dt * 12);
         passo += dt * velAgora * (grav < 1 ? 2.6 : 5);
+      } else if (aqui.circuito) {
+        // Corrida do treino: voltas pelo cenário, de ponto em ponto.
+        correndo = true;
+        velAgora = vel * 1.75;
+        const pts = aqui.circuito;
+        let resta = velAgora * dt;
+        for (let i = 0; i < 12 && resta > 0; i++) {
+          const q = pts[iCirc % pts.length], dx = q[0] - x, dz = q[1] - z, d = Math.hypot(dx, dz);
+          if (d <= resta) { x = q[0]; z = q[1]; resta -= d; iCirc++; }
+          else { x += dx / d * resta; z += dz / d * resta; rotAlvo = Math.atan2(dx, dz); resta = 0; }
+        }
+        rot = aprox(rot, rotAlvo, dt * 9);
+        passo += dt * velAgora * (grav < 1 ? 2.6 : 5);
+      } else if (aqui.esteira) {
+        // Esteira: corre sem sair do lugar.
+        correndo = true;
+        rot = aprox(rot, aqui.rot, dt * 10);
+        passo += dt * vel * 1.75 * (grav < 1 ? 2.6 : 5);
       } else {
         if (aqui.id === 'petbuscar') atualizarBusca(dt);
         rot = aprox(rot, aqui.rot, dt * 10);
@@ -689,13 +726,14 @@ export function criarBoneco(o) {
     if (estado === 'livre') planejar(dId);
     if (estado === 'andando') {
       if (destino.id !== dId) planejar(dId);
-      let resta = vel * dt;
+      if (pressa) velAgora = vel * 1.75;
+      let resta = velAgora * dt;
       while (resta > 0 && rota.length) {
         const dx = rota[0][0] - x, dz = rota[0][1] - z, d = Math.hypot(dx, dz);
         if (d <= resta) { x = rota[0][0]; z = rota[0][1]; resta -= d; rota.shift(); }
         else { x += dx / d * resta; z += dz / d * resta; rotAlvo = Math.atan2(dx, dz); resta = 0; }
       }
-      passo += dt * vel * (grav < 1 ? 3.4 : 6.6);
+      passo += pressa ? dt * velAgora * (grav < 1 ? 2.6 : 5) : dt * vel * (grav < 1 ? 3.4 : 6.6);
       rot = aprox(rot, rotAlvo, dt * 12);
       if (!rota.length) {
         const l = destino;
@@ -717,7 +755,7 @@ export function criarBoneco(o) {
 
     // Postura e gesto
     const st = { base: 'pe', gesto: 'emPe', hip: 0, passo, grav, efeito, carregando: false, dormindo: false };
-    if (estado === 'andando') { st.base = 'andar'; st.gesto = ''; st.carregando = carregando; }
+    if (estado === 'andando') { st.base = 'andar'; st.gesto = ''; st.carregando = carregando; st.correr = pressa; }
     else if (estado === 'pulando') {
       const meio = salto.k < 0.5;
       st.base = meio ? salto.base0 : salto.base1;
@@ -737,11 +775,21 @@ export function criarBoneco(o) {
 
     const alvoY = cen.altura(x, z) + (estado === 'lugar' ? aqui.elev || 0 : 0);
     y += (alvoY - y) * Math.min(1, dt * 12);
+    // Barra, paralelas e paredão: o corpo sobe e desce junto com o movimento.
+    const impulso = estado === 'lugar' && aqui.sobe ? aqui.sobe * pers.sinal : 0;
+    kSobe += (impulso - kSobe) * Math.min(1, dt * 14);
+    subida += kSobe;
     grupo.position.set(x, y + subida, z);
     grupo.rotation.y = rot;
     const trabalhando = estado === 'lugar' && aqui.id === 'assento' && (st.gesto === 'foco' || st.gesto === 'papel' || st.gesto === 'papelLer');
     if (trabalhando) st.maos = alvosDasMaos(st.gesto);
     else if (estado === 'lugar' && st.gesto === 'carinho') st.maos = maoNoBicho(t);
+    else if (estado === 'lugar' && aqui.maos && !correndo) {   // mãos presas ao aparelho (barra fixa, paralelas)
+      MAOS.d.set(aqui.maos[0][0], aqui.maos[0][1], aqui.maos[0][2]);
+      MAOS.e.set(aqui.maos[1][0], aqui.maos[1][1], aqui.maos[1][2]);
+      MAOS.pontaD = MAOS.pontaE = null;
+      st.maos = MAOS;
+    }
     else st.maos = null;
     st.lanche = trabalhando && !!mesa.snack && !snackPendente();   // tem lanche na mesa: ele entra no rodízio dos gestos
     pers.atualizar(t, dt, st);
@@ -752,6 +800,7 @@ export function criarBoneco(o) {
       if (aqui.id === 'assento') { if (st.gesto === 'ler') chave = 'livro:' + at.v; else if (st.gesto === 'papel') chave = pers.gole > 0.02 ? '' : 'prop:marcatexto'; else if (st.gesto === 'papelLer') chave = 'prop:folha'; }
       else if (aqui.ref === 'descanso') { if (st.gesto === 'ler') chave = 'livro:' + at.v; else if (at && at.k === 'div') chave = comFone() ? 'prop:fone' : 'item:' + divId(); }
       else if (aqui.foto) { if (aqui.gesto === 'camera') chave = 'item:' + divId(); }
+      else if (aqui.mao) chave = aqui.mao;
       else if (aqui.prop) chave = 'prop:' + aqui.prop;
     }
     if (chave !== chaveMao) segurar(chave);
@@ -792,7 +841,7 @@ export function criarBoneco(o) {
       // Lendo, o computador sai da frente para dar para ver o livro.
       const u = pc.userData;
       if (u.escala0 === undefined) { u.escala0 = pc.scale.x; u.aberto = 1; }
-      const guardar = (fase !== 'foco' && !!at && at.k === 'ler' && !!LIVRO[at.v]) || divNaMesa();
+      const guardar = (fase !== 'foco' && !!at && at.k === 'ler' && !!LIVRO[at.v]) || divNaMesa() || (!!at && at.k === 'treino' && !!cen.treino);   // no treino, o trabalho fica guardado
       u.aberto += ((guardar ? 0 : 1) - u.aberto) * Math.min(1, dt * 9);
       pc.visible = u.aberto > 0.03;
       pc.scale.setScalar(u.escala0 * Math.max(u.aberto, 0.001));
@@ -834,7 +883,7 @@ export function criarBoneco(o) {
   function reiniciar() {
     concluirTarefa();
     x = SENTADO[0]; z = SENTADO[1]; rot = a.rot; y = 0;
-    estado = 'lugar'; aqui = lugar('assento'); rota = []; salto = null; destino = null; busca = null;
+    estado = 'lugar'; aqui = lugar('assento'); rota = []; pressa = false; saida = null; kSobe = 0; salto = null; destino = null; busca = null;
     carregando = false; tPegar = 0; pegou = chaveAt();
     trilha = []; ultimaMigalha = SENTADO.slice(); petPos = NINHO.slice(); petDescanso = NINHO;
     for (const [slot, pos] of [['brinquedo', P_BRINQUEDO], ['petisco', P_PETISCO]]) if (chao[slot]) chao[slot].position.y = o.cenario().altura(pos[0], pos[1]);
@@ -863,7 +912,14 @@ export function criarBoneco(o) {
     get x() { return x; },
     get z() { return z; },
     get emMovimento() { return estado !== 'lugar'; },
-    get voltas() { return estado === 'lugar' && !!aqui.volta; },
+    get voltas() { return estado === 'lugar' && (!!aqui.volta || !!aqui.circuito); },
+    // No treino: em que etapa está, o ponto do movimento (0..1) e as mãos, para os aparelhos acompanharem.
+    get treino() {
+      if (estado !== 'lugar' || aqui.ref !== 'treino') return null;
+      INFO_TREINO.n = aqui.n; INFO_TREINO.sinal = pers.sinal; INFO_TREINO.maoD = pers.maoD; INFO_TREINO.maoE = pers.maoE; INFO_TREINO.assento = o.assento;
+      INFO_TREINO.x = x; INFO_TREINO.z = z; INFO_TREINO.passo = passo;
+      return INFO_TREINO;
+    },
     // O que está tocando agora ('sax', 'bateria', 'ukulele', 'fone'...), para a música da sala.
     get tocando() {
       if (estado !== 'lugar' || aqui.ref !== 'descanso' || !at || at.k !== 'div') return '';
@@ -872,7 +928,7 @@ export function criarBoneco(o) {
     // Onde está: 'assento', 'quadro', 'descanso', 'pet', 'atracao' ou o id de um objeto do cenário.
     get onde() { return estado === 'lugar' ? aqui.ref || aqui.id : ''; },
     // Para onde está indo (ou onde está): usado pela câmera
-    get alvo() { const l = estado === 'lugar' ? aqui : destino; return l && !l.volta ? l.pos : [x, z]; },
+    get alvo() { const l = estado === 'lugar' ? aqui : destino; return l && l.centro ? l.centro : l && !l.volta ? l.pos : [x, z]; },
     // Áreas de clique: o pet e o lanche que está na mesa.
     // Pets no chão e à toa (0 = o principal, 1 e 2 = companheiros), com o canto e a posição de cada um.
     get petsLivres() { const l = petLivre() ? [0] : []; if (livreAgora()) for (const c of comp) if (!c.pet.noOmbro) l.push(c.k); return l; },

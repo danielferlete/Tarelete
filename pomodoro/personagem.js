@@ -1,8 +1,8 @@
 // Personagem "chibi" (cabeça grande, corpo curto), montado só com primitivas do three.js.
 // Origem do grupo = ponto do chão onde ele está; o personagem olha para +Z.
 import * as THREE from 'three';
-import { ITENS } from './catalogo.js?v=65';
-import { resolverRoupa, texturaRoupa, texturaTatuagem, VOLTA_INTEIRA, misturar } from './roupas.js?v=65';
+import { ITENS } from './catalogo.js?v=66';
+import { resolverRoupa, texturaRoupa, texturaTatuagem, VOLTA_INTEIRA, misturar } from './roupas.js?v=66';
 
 export const PELES = ['#ffe3cc', '#f7cba4', '#e3ab7e', '#c98a5a', '#9c623c', '#6d4329'];
 export const CORES_CABELO = ['#1f1b1b', '#4b2e1f', '#8b5a2b', '#d6a544', '#b8402a', '#e9e5dd', '#7b61ff', '#ff7eb6', '#27a69a'];
@@ -1779,6 +1779,101 @@ export function criarPersonagem(cfgInicial, opcoes) {
         a.salto = tira * 0.02;
         break;
       }
+      // ── Estação de treino. `sinal` (0..1) diz em que ponto do movimento a pessoa está: é ele que sobe o corpo na barra,
+      // e o que a pessoa segura com as duas mãos (barra do supino, tora, elástico) acompanha as mãos sozinho.
+      case 'supino': {      // deitado no banco, empurra a barra para cima
+        const u = sinal = 0.5 - 0.5 * Math.cos(s * 2.3);
+        a.incl = -1.46; a.cabX = 0.16; a.ab = 0.2;
+        a.oDx = a.oEx = mistura(-0.75, -1.56, u); a.oDz = a.oEz = mistura(0.95, 0.2, u);
+        a.cD = a.cE = mistura(-1.75, -0.12, u); a.gD = a.gE = mistura(0.2, 0, u);
+        break;
+      }
+      case 'barra': {       // pendurado na barra fixa: sobe até o queixo passar e desce
+        const u = sinal = 0.5 - 0.5 * Math.cos(s * 2.1);
+        a.cabX = -0.22 + u * 0.1; a.incl = -0.04; a.pD = a.pE = 0.12; a.jD = a.jE = 0.55 + u * 0.25; a.ab = 0.02;
+        a.oDx = a.oEx = -2.95; a.oDz = a.oEz = mistura(0.2, 0.75, u); a.cD = a.cE = mistura(-0.1, -2.0, u);
+        a.mD = a.mE = st.maos ? 1 : 0;
+        break;
+      }
+      case 'paralelas': {   // apoiado nas barras paralelas: desce dobrando os cotovelos e empurra de volta
+        const u = sinal = 0.5 - 0.5 * Math.cos(s * 2.4);
+        a.incl = 0.1 + (1 - u) * 0.16; a.cabX = -0.08; a.pD = a.pE = 0.05; a.jD = a.jE = 1.25; a.ab = 0.03;
+        a.oDx = a.oEx = mistura(0.5, 0.05, u); a.oDz = a.oEz = 0.22; a.cD = a.cE = mistura(-1.5, -0.1, u);
+        a.mD = a.mE = st.maos ? 1 : 0;
+        break;
+      }
+      case 'abdominal': {   // no colchonete: joelhos dobrados, mãos atrás da cabeça, sobe e desce o tronco
+        const u = sinal = 0.5 - 0.5 * Math.cos(s * 2.0);
+        a.incl = mistura(-1.36, -0.32, u); a.cabX = 0.2; a.pD = a.pE = -0.98; a.jD = a.jE = 1.5; a.ab = 0.08;
+        bracos(-2.75, -1.9, 0.5, 0.5);
+        break;
+      }
+      case 'elastico': {    // estica o elástico na altura do peito, abrindo os braços
+        const u = sinal = 0.5 - 0.5 * Math.cos(s * 2.6);
+        a.ab = 0.13; a.y -= 0.012; a.jD = a.jE = 0.16; a.pD = a.pE = -0.08; a.incl = -0.03 * u; a.cabX = -0.03;
+        a.oDx = a.oEx = -1.42; a.oDz = a.oEz = mistura(0.05, 1.15, u); a.cD = a.cE = mistura(-0.5, -0.1, u);
+        break;
+      }
+      case 'machado': {     // racha lenha: ergue o machado devagar e desce de uma vez
+        const u = (s % 2.6) / 2.6, alto = suave(0.05, 0.55, u) * (1 - suave(0.62, 0.72, u));
+        sinal = suave(0.62, 0.72, u) * (1 - suave(0.8, 0.95, u));          // 1 no instante do golpe
+        a.incl = mistura(0.5, -0.14, alto); a.cabX = mistura(0.2, -0.1, alto); a.ab = 0.16; a.y -= (1 - alto) * 0.035;
+        a.pD = a.pE = -(1 - alto) * 0.3; a.jD = a.jE = (1 - alto) * 0.5;
+        a.oDx = mistura(-0.75, -2.9, alto); a.oEx = a.oDx; a.cD = a.cE = mistura(-0.35, -1.0, alto); a.oDz = a.oEz = -0.3;
+        break;
+      }
+      case 'tora': {        // levanta a tora do chão até o peito e depois acima da cabeça
+        const u = (s % 4.4) / 4.4, chao = 1 - suave(0.08, 0.3, u) + suave(0.86, 1, u), alto = suave(0.42, 0.56, u) * (1 - suave(0.68, 0.8, u));
+        sinal = alto;
+        a.ab = 0.17; a.y -= chao * 0.15; a.pD = a.pE = -chao * 1.15; a.jD = a.jE = chao * 1.95; a.incl = chao * 0.5 - alto * 0.06; a.cabX = chao * -0.3;
+        a.oDx = a.oEx = mistura(mistura(-1.05, -0.55, chao), -2.85, alto); a.cD = a.cE = mistura(mistura(-1.75, -0.12, chao), -0.25, alto);
+        a.oDz = a.oEz = 0.3; a.gD = a.gE = 0.1;
+        break;
+      }
+      case 'escalar': {     // no paredão: um braço e a perna oposta de cada vez
+        const w = Math.sin(s * 3.1);
+        sinal = 0.5 - 0.5 * Math.cos(s * 0.55);
+        a.incl = 0.1; a.cabX = -0.28; a.ab = 0.22; a.torZ = w * 0.07;
+        a.oDx = -2.45 - w * 0.4; a.oEx = -2.45 + w * 0.4; a.cD = -0.75 + w * 0.5; a.cE = -0.75 - w * 0.5; a.oDz = a.oEz = 0.4;
+        a.pD = -0.75 + w * 0.5; a.jD = 1.2 - w * 0.6; a.pE = -0.75 - w * 0.5; a.jE = 1.2 + w * 0.6;
+        break;
+      }
+      case 'kata': {        // dois socos e um chute para a frente, de base firme
+        const u = (s % 3.3) / 3.3, soco = k => suave(k, k + 0.07, u) * (1 - suave(k + 0.16, k + 0.27, u));
+        const d = soco(0.05), e = soco(0.33), chute = suave(0.62, 0.72, u) * (1 - suave(0.78, 0.92, u));
+        sinal = Math.max(d, e, chute);
+        a.ab = 0.24; a.y -= 0.045 * (1 - chute); a.jD = 0.5 * (1 - chute); a.jE = 0.5; a.pD = -0.25 * (1 - chute); a.pE = -0.25; a.incl = 0.06 - chute * 0.16; a.cabX = -0.03;
+        a.torY = (e - d) * 0.5;
+        a.oDx = mistura(-0.35, -1.5, d); a.cD = mistura(-2.0, -0.06, d); a.gD = 0.25 * (1 - d); a.oDz = 0.14;
+        a.oEx = mistura(-0.35, -1.5, e); a.cE = mistura(-2.0, -0.06, e); a.gE = 0.25 * (1 - e); a.oEz = 0.14;
+        a.pD -= chute * 1.45; a.jD += suave(0.62, 0.68, u) * (1 - suave(0.7, 0.76, u)) * 1.3;
+        break;
+      }
+      case 'suburi': {      // espada de madeira: ergue acima da cabeça e corta até a altura do peito, com um passo
+        const u = (s % 2.2) / 2.2, alto = suave(0.08, 0.5, u) * (1 - suave(0.58, 0.68, u));
+        sinal = suave(0.58, 0.68, u) * (1 - suave(0.8, 0.96, u));
+        a.ab = 0.12; a.incl = mistura(0.12, -0.08, alto); a.cabX = -0.02; a.y -= 0.03; a.z = (1 - alto) * 0.05;
+        a.pD = mistura(-0.5, -0.1, alto); a.jD = mistura(0.45, 0.2, alto); a.pE = mistura(0.3, 0.05, alto); a.jE = 0.25;
+        a.oDx = a.oEx = mistura(-1.22, -2.75, alto); a.cD = a.cE = mistura(-0.28, -1.25, alto); a.oDz = a.oEz = -0.3;
+        break;
+      }
+      case 'shiko': {       // sumô: pernas bem abertas, ergue uma de cada vez e pisa forte
+        const u = (s % 4) / 4, sobe = k => suave(k, k + 0.14, u) * (1 - suave(k + 0.2, k + 0.27, u));
+        const d = sobe(0.08), e = sobe(0.58);
+        sinal = suave(0.28, 0.35, u) * (1 - suave(0.37, 0.5, u)) + suave(0.78, 0.85, u) * (1 - suave(0.87, 1, u));   // a pisada
+        a.ab = 0.62; a.y -= 0.12 * (1 - Math.max(d, e) * 0.6); a.incl = 0.2; a.cabX = -0.1; a.torZ = (d - e) * 0.3; a.z = 0;
+        a.pD = -0.95 - d * 0.5; a.jD = 1.3 + d * 0.3; a.pE = -0.95 - e * 0.5; a.jE = 1.3 + e * 0.3;
+        a.oDx = a.oEx = -0.62; a.oDz = a.oEz = 0.42; a.cD = a.cE = -0.5; a.gD = a.gE = -0.1;
+        break;
+      }
+      case 'camara': {      // na poltrona da câmara hiperbárica: recostado, respirando fundo e devagar
+        const r = Math.sin(s * 0.9);
+        sinal = 0.5 + 0.5 * r;
+        a.incl = -0.3 - r * 0.03; a.cabX = 0.12 + r * 0.03; a.cabY = Math.sin(s * 0.23) * 0.25; a.fecha = suave(0.3, 0.9, Math.sin(s * 0.17));
+        a.oDx = a.oEx = -0.5; a.oDz = a.oEz = 0.3 + r * 0.03; a.cD = a.cE = -0.75; a.gD = a.gE = -0.1;
+        a.jD = a.jE = 1.2;
+        break;
+      }
       case 'alongar': { // ginástica laboral: braços para cima, para os lados e tronco de um lado para o outro
         const u = (s % 12) / 12, lado = Math.sin(s * 0.9);
         if (u < 0.34) { bracos(-3.0, -0.1, 0, 0.25); a.torZ = lado * 0.28; a.cabZ = lado * 0.1; }
@@ -1832,7 +1927,7 @@ export function criarPersonagem(cfgInicial, opcoes) {
     return a;
   }
 
-  // st: { base, gesto, hip, passo, grav, correr, efeito, carregando, dormindo, desde, lance, sinc }
+  // st: { base, gesto, hip, passo, grav, correr, efeito, carregando, dormindo, desde, lance, sinc, maos, lanche }
   function atualizar(t, dt, st) {
     const efeito = st.efeito || '';
     // st.sinc: relógio emprestado de outra pessoa, para fazer o mesmo movimento junto com ela.

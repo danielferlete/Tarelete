@@ -3,7 +3,7 @@
 // Tudo é gerado por código: nenhuma imagem ou modelo externo.
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
-import { criarPet } from './itens3d.js?v=65';
+import { criarPet } from './itens3d.js?v=66';
 
 // Gira um ângulo até outro pelo lado mais curto.
 const giraPara = (a, b, k) => { let d = (b - a) % (Math.PI * 2); if (d > Math.PI) d -= Math.PI * 2; if (d < -Math.PI) d += Math.PI * 2; return a + d * Math.min(1, k); };
@@ -1218,13 +1218,13 @@ function casa() {
   ap.add(malha(caixa(0.32, 0.05, 0.24), M('#4a90d9'), 0.37, 0.925, 0));
   pS.add(ap);
   const aba = new THREE.Group();
-  aba.position.set(3.9, 0, 4.0);
+  aba.position.set(-0.55, 0, 4.5);   // ao lado do aparador: o canto sudeste é do treino
   aba.add(malha(cil(0.18, 0.2, 0.04, 16), M('#2b2622'), 0, 0.02, 0));
   aba.add(malha(cil(0.02, 0.02, 1.6, 8), M('#2b2622'), 0, 0.82, 0));
   aba.add(malha(new THREE.CylinderGeometry(0.17, 0.3, 0.36, 20, 1, true), M('#ffe2b0', { side: THREE.DoubleSide, emissive: '#ffb866', emissiveIntensity: 0.9 }), 0, 1.75, 0, false));
   pS.add(aba);
   const luzAbajur = new THREE.PointLight('#ffd08a', 7, 8, 1.8);
-  luzAbajur.position.set(3.9, 1.7, 4.0);
+  luzAbajur.position.set(-0.55, 1.7, 4.5);
   pS.add(luzAbajur);
 
   // ── Geladeira, guarda-roupa, quadro de pomodoros e vitrola
@@ -2684,3 +2684,5 @@ export const CENARIOS = {
   // meta: só entra depois de desbloqueado pelas doações de todos (o botão é criado junto com a meta, no app).
   japao: { nome: 'Japão', criar: japao, meta: true, tema: { tampo: '#5a3a28', pe: '#3a2a22', cadeira: '#6e4a34' } }
 };
+
+export const PECAS = { M, B, malha, caixa, cil, esf, cone, gira, haste, suave, mover, marcador };
