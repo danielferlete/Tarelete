@@ -1,8 +1,8 @@
 // Personagem "chibi" (cabeça grande, corpo curto), montado só com primitivas do three.js.
 // Origem do grupo = ponto do chão onde ele está; o personagem olha para +Z.
 import * as THREE from 'three';
-import { ITENS } from './catalogo.js?v=69';
-import { resolverRoupa, texturaRoupa, texturaTatuagem, VOLTA_INTEIRA, misturar } from './roupas.js?v=69';
+import { ITENS } from './catalogo.js?v=70';
+import { resolverRoupa, texturaRoupa, texturaTatuagem, VOLTA_INTEIRA, misturar } from './roupas.js?v=70';
 
 export const PELES = ['#ffe3cc', '#f7cba4', '#e3ab7e', '#c98a5a', '#9c623c', '#6d4329'];
 export const CORES_CABELO = ['#1f1b1b', '#4b2e1f', '#8b5a2b', '#d6a544', '#b8402a', '#e9e5dd', '#7b61ff', '#ff7eb6', '#27a69a'];
@@ -106,7 +106,10 @@ export function charAleatorio(pode) {
 
 // Geometrias são compartilhadas entre todos os personagens e nunca descartadas.
 const G = {};
-const geo = (chave, criar) => G[chave] || (G[chave] = criar());
+const geo = (chave, criar) => {
+  if (!G[chave]) { G[chave] = criar(); G[chave].userData.compartilhada = true; }   // descartarObjeto não pode apagá-la: o corpo dos outros sumiria
+  return G[chave];
+};
 const R = 0.25;              // raio da cabeça
 export const QUADRIL = 0.36; // altura do quadril em pé (corpo de altura média)
 export const ALTURA = 1.22;  // altura total em pé (idem)
@@ -276,6 +279,7 @@ function texturaCabelo(tipo, cor) {
   g.globalAlpha = 1;
   const t = new THREE.CanvasTexture(cv);
   t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.userData.compartilhada = true;
   if (tipo === 'cachos') t.repeat.set(1.7, 1.7);
   t.anisotropy = 4;
   if (cor) t.colorSpace = THREE.SRGBColorSpace;

@@ -1,34 +1,35 @@
 // Pomodoro em grupo: cena 3D, timer compartilhado, conta com moedas e itens,
 // atividades do intervalo (guarda-roupa, geladeira, leitor, cenário), tarefas e chat.
 import * as THREE from 'three';
+import './leve.js?v=70';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import {
   criarPersonagem, normalizarChar, charAleatorio, PRESETS,
   PELES, CORES_CABELO, CORES_ROUPA, CORES_CALCA, CORES_OLHOS, CORES_ACESSORIO, ACESSORIO_COR, CABELOS, OLHOS, BARBAS, MAQUIAGENS, MARCAS
-} from './personagem.js?v=69';
-import { criarMesa, CENARIOS, CORES_ASSENTO } from './cenarios.js?v=69';
-import { criarBoneco } from './boneco.js?v=69';
-import { criarEmotes, criarPet, criarItem, miniatura, fotoChar, fotoDe, fotoGueixa, fotoNaFila, descartarObjeto } from './itens3d.js?v=69';
+} from './personagem.js?v=70';
+import { criarMesa, CENARIOS, CORES_ASSENTO } from './cenarios.js?v=70';
+import { criarBoneco } from './boneco.js?v=70';
+import { criarEmotes, criarPet, criarItem, miniatura, fotoChar, fotoDe, fotoGueixa, fotoNaFila, descartarObjeto } from './itens3d.js?v=70';
 import {
   ITENS, ITEM, LIVROS, LIVRO, MS_POR_MOEDA, MS_LIVRO, PRATELEIRAS_SNACK, CATEGORIAS_LIVRO, catLivro, ehBebida, EFEITOS,
   EQ_PADRAO, TOTAL_RECOMPENSAS, doSlot, normalizarEq, petsDe, possui, precoDe, raridade
-} from './catalogo.js?v=69';
-import { ATRACOES, atracaoDaVez, criarAtracao } from './atracoes.js?v=69';
-import { criarMusica } from './musica.js?v=69';
-import { criarTelao, lerLink } from './telao.js?v=69';
-import { criarLousa } from './lousa.js?v=69';
-import { HUMORES, HUMOR, REACOES, REACAO, criarEmoji, criarReacao, criarHumores, criarReacoes, PREMIO } from './emojis.js?v=69';
-import { criarBackendFirebase, criarBackendLocal } from './sync.js?v=69';
-import { criarVoz } from './voz.js?v=69';
-import { criarTomate } from './tomate3d.js?v=69';
-import { ehNatal, enfeitarNatal } from './natal.js?v=69';
-import { montarTreino, TREINO } from './treino.js?v=69';
-import { criarRelogio, ESTILOS, CSS_RELOGIO, estiloValido } from './relogio.js?v=69';
-import { criarRadio, ESTACOES, SONS as SONS_RADIO, nomeDe } from './radio.js?v=69';
-import { criarClima } from './clima.js?v=69';
-import { criarMapa, encaixarAtracao } from './navegacao.js?v=69';
-import { abrirJapao } from './abertura.js?v=69';
+} from './catalogo.js?v=70';
+import { ATRACOES, atracaoDaVez, criarAtracao } from './atracoes.js?v=70';
+import { criarMusica } from './musica.js?v=70';
+import { criarTelao, lerLink } from './telao.js?v=70';
+import { criarLousa } from './lousa.js?v=70';
+import { HUMORES, HUMOR, REACOES, REACAO, criarEmoji, criarReacao, criarHumores, criarReacoes, PREMIO } from './emojis.js?v=70';
+import { criarBackendFirebase, criarBackendLocal } from './sync.js?v=70';
+import { criarVoz } from './voz.js?v=70';
+import { criarTomate } from './tomate3d.js?v=70';
+import { ehNatal, enfeitarNatal } from './natal.js?v=70';
+import { montarTreino, TREINO } from './treino.js?v=70';
+import { criarRelogio, ESTILOS, CSS_RELOGIO, estiloValido } from './relogio.js?v=70';
+import { criarRadio, ESTACOES, SONS as SONS_RADIO, nomeDe } from './radio.js?v=70';
+import { criarClima } from './clima.js?v=70';
+import { criarMapa, encaixarAtracao } from './navegacao.js?v=70';
+import { abrirJapao } from './abertura.js?v=70';
 
 const $ = s => document.querySelector(s);
 const LS = {
@@ -596,17 +597,29 @@ renderer.shadowMap.enabled = true;
 renderer.shadowMap.autoUpdate = false;   // as sombras são refeitas a cada poucos quadros (ver desenharCena)
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.toneMapping = THREE.NeutralToneMapping;
+// Do mais perto para o mais longe: o que fica escondido atrás de outra coisa nem chega a ser pintado.
+// (O padrão do Three agrupa por material, mas aqui quase todo objeto tem o seu.) Empate segue o material, como antes.
+renderer.setOpaqueSort((a, b) => a.groupOrder - b.groupOrder || a.renderOrder - b.renderOrder || a.z - b.z || a.material.id - b.material.id || a.id - b.id);
 
 const cena = new THREE.Scene();
 cena.background = new THREE.Color('#1c1a22');
 // Reflexo de ambiente: uma sala clara genérica, fraca, só para vidro, metal e telas terem o que refletir.
-{
+function criarAmbiente() {
   const pmrem = new THREE.PMREMGenerator(renderer), sala = new RoomEnvironment();
   cena.environment = pmrem.fromScene(sala, 0.04).texture;
-  cena.environmentIntensity = 0.3;
   sala.dispose();
   pmrem.dispose();
 }
+criarAmbiente();
+cena.environmentIntensity = 0.3;
+// O navegador pode tomar a placa de vídeo de volta (muitas abas, computador voltando do descanso). O Three reenvia
+// formas e texturas sozinho; o reflexo do ambiente e as sombras foram desenhados na placa e precisam ser refeitos.
+canvas.addEventListener('webglcontextrestored', () => {
+  criarAmbiente();
+  cena.traverse(o => { if (o.isLight && o.castShadow && o.shadow.map) { o.shadow.map.dispose(); o.shadow.map = null; } });
+  renderer.shadowMap.needsUpdate = true;
+  darFolga();
+});
 // ── Qualidade que se ajusta ao aparelho ──
 // Nível 0 é o visual completo. Se a cena ficar abaixo de ~38 quadros por segundo por dois períodos seguidos,
 // desce um nível (até 3) e fica nele até a página ser recarregada: 1 = menos resolução e sombras mais espaçadas;
@@ -636,7 +649,7 @@ function definirNivel(n) {
 function medirQuadro() {
   const t = performance.now(), dt = t - medidor.ultimo;
   medidor.ultimo = t;
-  if (nivel >= 3 || document.hidden || t < medidor.folga || dt > 1000) return;
+  if (nivel >= 3 || document.hidden || !document.hasFocus() || t < medidor.folga || dt > 1000) { medidor.soma = 0; medidor.n = 0; return; }
   medidor.soma += dt;
   medidor.n++;
   if (medidor.soma < 3000) return;   // um período = 3 segundos de cena visível
@@ -5093,9 +5106,15 @@ function simular(dt) {
   reacoes.atualizar(dt, camera);
   musica.atualizar(volumesMusica());
 }
-function animar() {
+// Ritmo do desenho: até 60 quadros por segundo (telas de 120 ou 144 Hz não ganham nada com mais) e 30 quando a
+// pessoa está trabalhando em outra janela. A folga de 3 ms evita pular quadro por causa do arredondamento do navegador.
+let tQuadro = 0;
+function animar(agora) {
   requestAnimationFrame(animar);
   if (naAbertura) return;   // a abertura cobre a tela inteira: a cena 3D descansa
+  const intervalo = document.hasFocus() ? 1000 / 60 : 1000 / 30;
+  if (agora - tQuadro < intervalo - 3) return;
+  tQuadro = agora - tQuadro > intervalo * 2 ? agora : tQuadro + intervalo;
   const dt = Math.min(relogio.getDelta(), 0.1);
   medirQuadro();
   simular(dt);
@@ -5103,9 +5122,9 @@ function animar() {
   telao.atualizar();
   posicionarRotulos();
   if (!modalGuarda.hidden) previa.desenhar(tCena, dt);
-  // O tomate gira na tela de entrada e, depois dela, na marca do topo (a cada dois quadros, que é pequeno).
+  // O tomate gira na tela de entrada e, depois dela, na marca do topo (a cada quatro quadros, que é pequeno).
   if (!modalLogin.hidden) iconeLogin.desenhar(tCena);
-  else if (nQuadro % 2 === 0 && marcaTomate.offsetParent) { iconeLogin.desenhar(tCena); iconeLogin.copiarPara(ctxMarca, marcaTomate.width, marcaTomate.height); }
+  else if (nQuadro % 4 === 0 && marcaTomate.offsetParent) { iconeLogin.desenhar(tCena); iconeLogin.copiarPara(ctxMarca, marcaTomate.width, marcaTomate.height); }
 }
 
 function ligarRelogio() {

@@ -593,8 +593,8 @@ export const criarEmoji = id => (tem(HUMOR, id) ? emojiDe(HUMOR[id]) : null);
 
 function descartar(obj) {
   obj.traverse(o => {
-    if (o.geometry) o.geometry.dispose();
-    if (o.material) { if (o.material.map) o.material.map.dispose(); o.material.dispose(); }
+    if (o.geometry && !o.geometry.userData.compartilhada) o.geometry.dispose();
+    if (o.material) { if (o.material.map && !o.material.map.userData.compartilhada) o.material.map.dispose(); o.material.dispose(); }
   });
 }
 

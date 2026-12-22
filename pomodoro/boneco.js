@@ -2,14 +2,15 @@
 // busca o snack na geladeira e come quando clicam nele, marca o quadro de pomodoros, descansa
 // no cantinho, brinca com o pet e participa da atração do intervalo longo.
 import * as THREE from 'three';
-import { criarPersonagem } from './personagem.js?v=69';
-import { criarItem, criarPet, criarLivro, criarProp, criarTarot, descartarObjeto, PAPEL } from './itens3d.js?v=69';
-import { ITEM, LIVRO, normalizarEq } from './catalogo.js?v=69';
-import { criarGuia } from './navegacao.js?v=69';
+import { criarPersonagem } from './personagem.js?v=70';
+import { criarItem, criarPet, criarLivro, criarProp, criarTarot, descartarObjeto, PAPEL } from './itens3d.js?v=70';
+import { ITEM, LIVRO, normalizarEq } from './catalogo.js?v=70';
+import { criarGuia } from './navegacao.js?v=70';
 
 const VOLTA = 2.45;   // raio da corrida com o pet
 const MORDIDA = 2.3, MORDIDAS = 1;   // comer o lanche: uma mordida (ou gole) por clique; ele não acaba
 const COR_ASTRAL = new THREE.Color('#8ff2ea'), GEO_FIO = new THREE.SphereGeometry(0.014, 8, 6);
+GEO_FIO.userData.compartilhada = true;
 const V = new THREE.Vector3(), V2 = new THREE.Vector3(), Q = new THREE.Quaternion(), Q2 = new THREE.Quaternion(), E = new THREE.Euler();
 
 const difAng = (a, b) => Math.atan2(Math.sin(b - a), Math.cos(b - a));
