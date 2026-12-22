@@ -1,35 +1,36 @@
 // Pomodoro em grupo: cena 3D, timer compartilhado, conta com moedas e itens,
 // atividades do intervalo (guarda-roupa, geladeira, leitor, cenário), tarefas e chat.
 import * as THREE from 'three';
-import './leve.js?v=70';
+import './leve.js?v=71';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import {
   criarPersonagem, normalizarChar, charAleatorio, PRESETS,
   PELES, CORES_CABELO, CORES_ROUPA, CORES_CALCA, CORES_OLHOS, CORES_ACESSORIO, ACESSORIO_COR, CABELOS, OLHOS, BARBAS, MAQUIAGENS, MARCAS
-} from './personagem.js?v=70';
-import { criarMesa, CENARIOS, CORES_ASSENTO } from './cenarios.js?v=70';
-import { criarBoneco } from './boneco.js?v=70';
-import { criarEmotes, criarPet, criarItem, miniatura, fotoChar, fotoDe, fotoGueixa, fotoNaFila, descartarObjeto } from './itens3d.js?v=70';
+} from './personagem.js?v=71';
+import { criarMesa, CENARIOS, CORES_ASSENTO } from './cenarios.js?v=71';
+import { criarBoneco } from './boneco.js?v=71';
+import { criarEmotes, criarPet, criarItem, miniatura, fotoChar, fotoDe, fotoGueixa, fotoNaFila, descartarObjeto } from './itens3d.js?v=71';
 import {
   ITENS, ITEM, LIVROS, LIVRO, MS_POR_MOEDA, MS_LIVRO, PRATELEIRAS_SNACK, CATEGORIAS_LIVRO, catLivro, ehBebida, EFEITOS,
   EQ_PADRAO, TOTAL_RECOMPENSAS, doSlot, normalizarEq, petsDe, possui, precoDe, raridade
-} from './catalogo.js?v=70';
-import { ATRACOES, atracaoDaVez, criarAtracao } from './atracoes.js?v=70';
-import { criarMusica } from './musica.js?v=70';
-import { criarTelao, lerLink } from './telao.js?v=70';
-import { criarLousa } from './lousa.js?v=70';
-import { HUMORES, HUMOR, REACOES, REACAO, criarEmoji, criarReacao, criarHumores, criarReacoes, PREMIO } from './emojis.js?v=70';
-import { criarBackendFirebase, criarBackendLocal } from './sync.js?v=70';
-import { criarVoz } from './voz.js?v=70';
-import { criarTomate } from './tomate3d.js?v=70';
-import { ehNatal, enfeitarNatal } from './natal.js?v=70';
-import { montarTreino, TREINO } from './treino.js?v=70';
-import { criarRelogio, ESTILOS, CSS_RELOGIO, estiloValido } from './relogio.js?v=70';
-import { criarRadio, ESTACOES, SONS as SONS_RADIO, nomeDe } from './radio.js?v=70';
-import { criarClima } from './clima.js?v=70';
-import { criarMapa, encaixarAtracao } from './navegacao.js?v=70';
-import { abrirJapao } from './abertura.js?v=70';
+} from './catalogo.js?v=71';
+import { ATRACOES, atracaoDaVez, criarAtracao } from './atracoes.js?v=71';
+import { criarMusica } from './musica.js?v=71';
+import { criarTelao, lerLink } from './telao.js?v=71';
+import { criarLousa } from './lousa.js?v=71';
+import { HUMORES, HUMOR, REACOES, REACAO, criarEmoji, criarReacao, criarHumores, criarReacoes, PREMIO } from './emojis.js?v=71';
+import { criarBackendFirebase, criarBackendLocal } from './sync.js?v=71';
+import { criarVoz } from './voz.js?v=71';
+import { criarTomate } from './tomate3d.js?v=71';
+import { ehNatal, enfeitarNatal } from './natal.js?v=71';
+import { montarTreino, TREINO } from './treino.js?v=71';
+import { criarRelogio, ESTILOS, CSS_RELOGIO, estiloValido } from './relogio.js?v=71';
+import { criarMini, MINI_W, MINI_H } from './mini.js?v=71';
+import { criarRadio, ESTACOES, SONS as SONS_RADIO, nomeDe } from './radio.js?v=71';
+import { criarClima } from './clima.js?v=71';
+import { criarMapa, encaixarAtracao } from './navegacao.js?v=71';
+import { abrirJapao } from './abertura.js?v=71';
 
 const $ = s => document.querySelector(s);
 const LS = {
@@ -1598,7 +1599,7 @@ function tique() {
 
   const seg = Math.ceil(c.restante / 1000);
   const minutos = String(Math.floor(seg / 60)).padStart(2, '0'), texto = minutos.slice(-2) + String(seg % 60).padStart(2, '0'), cent = minutos.slice(0, -2);
-  renderMini(s, c, cent, texto);
+  renderMini(s, c, cent, texto, t);
   const rotulo = c.fase === 'ocioso' ? 'Pronto para começar'
     : c.fase === 'foco' ? `Foco ${c.indice + 1} de ${s.cfg.qtd}`
     : c.fase === 'pausa' ? (c.longa ? 'Pausa longa · com atração' : 'Pausa') : 'Sessão concluída';
@@ -1678,145 +1679,33 @@ function seloApp(n) {
   (n > 0 ? navigator.setAppBadge(n) : navigator.clearAppBadge()).catch(() => {});
 }
 
-// ── Mini timer: janelinha que fica por cima de tudo (Chrome e Edge do computador), mesmo com o
-// Pomotopia minimizado. Só o tempo, o botão de pausar e a tarefa em foco.
+// ── Mini timer: janelinha que fica por cima de tudo (o desenho dela está em mini.js) ──
 let mini = null;
-const CSS_MINI = `
-html,body{margin:0;height:100%;background:#fffaf3}
-body{font-family:Nunito,ui-rounded,system-ui,"Segoe UI",sans-serif;color:#2b2622;overflow:hidden;user-select:none;-webkit-font-smoothing:antialiased}
-/* --u: a unidade da janela (cresce com ela). Deitada, o relógio fica à esquerda e o resto à direita; em pé, um embaixo do outro. */
-main{--u:1px;--cor:#8a7f76;position:fixed;inset:0;display:grid;box-sizing:border-box;gap:calc(var(--u)*5);padding:10vh 10vw}
-main[data-fase=foco]{--cor:#e5533d}
-main[data-fase=pausa]{--cor:#3d9a6d}
-main[data-longa]{--cor:#c98a00}
-main.deitada{grid-template-columns:auto minmax(0,1fr);gap:calc(var(--u)*11)}
-main.deitada button{width:calc(var(--u)*20);height:calc(var(--u)*20)}
-main.deitada .tarefa{-webkit-line-clamp:1}
-main.deitada .linha{justify-content:space-between}
-main.empe{grid-template-rows:minmax(0,1fr) auto}
-.palco{display:grid;place-items:center;min-width:0;min-height:0}
-.tempo{white-space:nowrap;line-height:1;font-weight:900;font-variant-numeric:tabular-nums;font-size:20px}
-main.espera .tempo{opacity:.5}
-/* Os desenhos (ampulheta, tomate, fatia) ocupam a altura toda. */
-.tempo.rel .gr{height:1.5em;width:1.5em}
-.tempo.rel-ampulheta .gr{width:1.06em}
-.tempo.rel-placas .dgs{margin:0 -.04em}
-main.torre .tempo.rel{flex-direction:column;gap:.1em}
-main.torre .tempo.rel .gr{height:2.5em;width:2.5em}
-main.torre .tempo.rel-ampulheta .gr{width:1.76em}
-/* Trilha: aqui o contorno que se apaga é o da própria janela. */
-.volta{display:none;position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
-main[data-estilo=trilha] .volta{display:block}
-.volta path{fill:none;stroke-linecap:round;stroke:rgba(0,0,0,.09)}
-.volta path+path{stroke:var(--cor);transition:stroke-dasharray 1s linear}
-main .tempo.rel-trilha .dgs{padding:0}
-main .tempo.rel-trilha .dgs::before{display:none}
-/* Visor: a janela inteira vira a tela da calculadora. */
-main[data-estilo=visor]{background:#1e2522;color:#dfe9e2}
-main .tempo.rel-visor .dgs{background:none;box-shadow:none;padding:0 0 .22em}
-main .tempo.rel-visor .dgs::after{left:0;right:0;bottom:0;height:.12em}
-.lado{display:flex;flex-direction:column;justify-content:center;gap:calc(var(--u)*3);min-width:0;overflow:hidden}
-.linha{display:flex;align-items:center;gap:calc(var(--u)*5);min-width:0}
-.pontos{display:flex;flex-wrap:wrap;align-items:center;gap:calc(var(--u)*3);min-width:0}
-.ponto{position:relative;flex:none;width:calc(var(--u)*7);height:calc(var(--u)*7);border-radius:50%;border:calc(var(--u)*1.6) solid #e5533d;box-sizing:border-box}
-.ponto.feito{background:#e5533d}
-.ponto.longa{margin-right:calc(var(--u)*8)}
-.ponto.longa::after{content:"★";position:absolute;left:calc(var(--u)*6);top:calc(var(--u)*-3);font-size:calc(var(--u)*9);line-height:1;color:#e0a100}
-.ponto.atual{animation:pulso 1.4s ease-in-out infinite}
-@keyframes pulso{50%{background:rgba(229,83,61,.45);transform:scale(1.25)}}
-button{flex:none;width:calc(var(--u)*24);height:calc(var(--u)*24);border:0;border-radius:50%;background:var(--cor);color:#fff;display:grid;place-items:center;cursor:pointer;padding:0}
-button svg{width:52%;height:52%}
-button:hover{filter:brightness(1.08)}
-button:focus-visible{outline:2px solid currentColor;outline-offset:1px}
-button:disabled{opacity:.4;cursor:default}
-button[hidden]{display:none}
-.tarefa{min-width:0;font-size:calc(var(--u)*10.5);line-height:1.15;font-weight:800;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;overflow-wrap:anywhere}
-.tarefa i{font-style:normal;color:var(--cor)}
-.tarefa.vazia{opacity:.62;font-weight:700}
-main.empe .lado{flex-direction:row;align-items:center;justify-content:flex-start;gap:calc(var(--u)*7)}
-main.empe .linha{flex:none;max-width:60%}
-@media (prefers-reduced-motion:reduce){.ponto.atual{animation:none}.volta path{transition:none}}`;
-// Sempre no menor tamanho: pede menos do que o navegador aceita e ele ajusta para o mínimo dele (uns 240 px de largura).
-const MINI_W = 160, MINI_H = 40;
-const ICONE_PAUSAR = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="4" width="5" height="16" rx="1.4" fill="currentColor"/><rect x="14" y="4" width="5" height="16" rx="1.4" fill="currentColor"/></svg>';
-const ICONE_TOCAR = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7.5 4.5v15l12-7.5z" fill="currentColor" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>';
 function montarMini(win) {
-  const d = win.document, fonte = d.createElement('link'), st = d.createElement('style');
-  d.title = 'Pomotopia';
-  fonte.rel = 'stylesheet';
-  fonte.href = 'https://fonts.googleapis.com/css2?family=Nunito:wght@700;800;900&display=swap';
-  st.textContent = CSS_MINI + CSS_RELOGIO;
-  d.head.append(fonte, st);
-  d.body.innerHTML = '<main data-fase="ocioso"><svg class="volta" aria-hidden="true"><path/><path/></svg><div class="palco"><b class="tempo" role="timer"></b></div><div class="lado"><div class="linha"><button type="button"></button><div class="pontos"></div></div><div class="tarefa"><i aria-hidden="true">◎ </i><span></span></div></div></main>';
-  const m = d.querySelector('main');
-  mini = { win, m, pontos: m.querySelector('.pontos'), tempo: m.querySelector('.tempo'), botao: m.querySelector('button'), tarefa: m.querySelector('.tarefa'), visto: '', medida: '' };
-  mini.rel = criarRelogio(mini.tempo, estiloRelogio);
-  mini.botao.onclick = () => $('#btn-principal').click();
-  // Borda livre de 10% em volta (no CSS). Na menor janela o número tem uns 12 pt; se a pessoa puxar a borda, tudo cresce junto.
-  mini.encaixar = () => {
-    if (!mini || mini.win !== win) return;   // a janela já fechou
-    const w = win.innerWidth, h = win.innerHeight, palco = m.querySelector('.palco');
-    if (!w || !h) return;
-    const prop = w / h, deitada = prop >= 2.1;
-    m.className = (m.classList.contains('espera') ? 'espera ' : '') + (deitada ? 'deitada' : 'empe') + (prop < 1.25 ? ' torre' : '');
-    m.dataset.estilo = estiloRelogio;
-    m.style.setProperty('--u', (deitada ? Math.min(h / 52, w / 240) : Math.max(0.8, Math.min(w / 210, h / 125))) + 'px');
-    const cs = win.getComputedStyle(m), px = parseFloat(cs.paddingLeft) * 2, py = parseFloat(cs.paddingTop) * 2;
-    mini.tempo.style.fontSize = '100px';
-    const tw = mini.tempo.offsetWidth, th = mini.tempo.offsetHeight;
-    const u = parseFloat(m.style.getPropertyValue('--u')), larg = (w - px) * (deitada ? 0.6 : 1), alt = deitada ? h - py : palco.clientHeight;
-    if (tw && th) mini.tempo.style.fontSize = Math.max(8, Math.min(larg / tw * 100, alt / th * 100, u * (deitada ? 16 : 24))) + 'px';
-    // Contorno da janela, começando no alto e no meio, no sentido do relógio.
-    const g = 3.2 * u, o = g / 2 + 1.2 * u, r = Math.min(14, h / 4), [a, b, x, y] = [o, o, w - o, h - o], svg = m.querySelector('.volta');
-    svg.setAttribute('viewBox', `0 0 ${w} ${h}`);
-    for (const c of svg.children) {
-      c.setAttribute('d', `M${w / 2} ${b}H${x - r}A${r} ${r} 0 0 1 ${x} ${b + r}V${y - r}A${r} ${r} 0 0 1 ${x - r} ${y}H${a + r}A${r} ${r} 0 0 1 ${a} ${y - r}V${b + r}A${r} ${r} 0 0 1 ${a + r} ${b}Z`);
-      c.setAttribute('pathLength', '1');
-      c.setAttribute('stroke-width', g);
-    }
-  };
-  win.addEventListener('resize', mini.encaixar);
-  mini.encaixar();
-  win.requestAnimationFrame(() => { if (mini && mini.win === win) mini.encaixar(); });
-  if (d.fonts) d.fonts.ready.then(() => { if (mini && mini.win === win) mini.encaixar(); });
-  win.addEventListener('pagehide', () => { if (mini && mini.win === win) mini = null; marcarMini(); });
+  const este = mini = criarMini(win, {
+    estilo: estiloRelogio,
+    aoBotao: () => $('#btn-principal').click(),
+    aoFechar: () => { if (mini === este) mini = null; marcarMini(); }
+  });
   marcarMini();
   tique();
 }
-function renderMini(s, c, cent, texto) {
+function renderMini(s, c, cent, texto, t) {
   if (!mini) return;
-  const roda = (c.fase === 'foco' || c.fase === 'pausa') && !c.pausado, tf = tarefaEmFoco();
-  const fase = c.fase === 'foco' ? `Foco ${c.indice + 1} de ${s.cfg.qtd}` : c.fase === 'pausa' ? (c.longa ? 'Pausa longa' : 'Pausa') : c.fase === 'fim' ? 'Sessão concluída' : 'Pronto para começar';
-  const tempo = `${cent}${texto.slice(0, 2)}:${texto.slice(2)}`;
-  const chave = [c.fase, fase, c.pausado, tempo, tf ? tf.txt : '', !!estado.usuario, s.cfg.qtd, s.cfg.cada, c.feitos, c.indice].join('|');
-  if (chave === mini.visto) return;
-  mini.visto = chave;
-  const acao = roda ? 'Pausar' : c.fase === 'ocioso' ? 'Iniciar' : 'Retomar';
-  mini.m.dataset.fase = c.fase;
-  mini.m.toggleAttribute('data-longa', c.fase === 'pausa' && !!c.longa);
-  mini.m.classList.toggle('espera', !!c.pausado);
-  mini.m.title = fase + (c.pausado ? ' · em espera' : '');
-  // Bolinhas dos pomodoros, como no painel do timer: cheias as feitas, estrela onde vem a pausa longa.
-  const p = mini.pontos;
-  while (p.childElementCount < s.cfg.qtd) p.appendChild(mini.win.document.createElement('span')).className = 'ponto';
-  while (p.childElementCount > s.cfg.qtd) p.lastChild.remove();
-  [...p.children].forEach((b, i) => {
-    b.className = 'ponto' + (i < c.feitos ? ' feito' : '') + (pausaLonga(s.cfg, i) ? ' longa' : '') + (c.fase === 'foco' && i === c.indice && !c.pausado ? ' atual' : '');
+  const { lista, total } = etapas(s.cfg), roda = (c.fase === 'foco' || c.fase === 'pausa') && !c.pausado, tf = tarefaEmFoco();
+  const atual = c.fase === 'ocioso' ? -1 : c.fase === 'fim' ? lista.length : c.indice * 2 + (c.fase === 'pausa' ? 1 : 0), prox = lista[atual + 1];
+  const nome = c.fase === 'pausa' ? (c.longa ? 'Pausa longa' : 'Pausa') : 'Foco', fimSessao = hhmm(t + total - Math.min(total, decorrido(s.timer, t)));
+  mini.render({
+    relogio: dadosRelogio(c, cent, texto), tempo: `${cent}${texto.slice(0, 2)}:${texto.slice(2)}`,
+    momento: c.fase === 'pausa' && c.longa ? 'longa' : c.fase === 'foco' || c.fase === 'pausa' ? c.fase : 'calmo',
+    fase: c.fase === 'fim' ? 'Sessão concluída' : c.fase === 'ocioso' ? 'Pronto' : c.pausado ? `${nome} em espera` : c.fase === 'foco' ? `Foco ${c.indice + 1} de ${s.cfg.qtd}` : nome,
+    ate: c.fase === 'ocioso' ? `${s.cfg.qtd} × ${s.cfg.foco} min` : roda ? `até ${hhmm(t + c.restante)}` : '',
+    depois: c.fase === 'fim' ? 'Bom trabalho!' : c.fase === 'ocioso' ? `Sessão de ${duracaoTexto(total / 60000)}` : !prox ? 'Último foco da sessão'
+      : prox.fase === 'foco' ? `Depois: foco de ${s.cfg.foco} min` : prox.longa ? `Depois: pausa longa de ${s.cfg.longa}` : `Depois: pausa de ${s.cfg.pausa} min`,
+    fim: c.fase === 'fim' || c.pausado ? '' : `Fim às ${fimSessao}`,
+    tf: tf ? tf.txt : '', roda, espera: !!c.pausado, etapas: lista, atual,
+    acao: c.fase === 'fim' ? '' : roda ? 'Pausar' : c.fase === 'ocioso' ? 'Iniciar' : 'Retomar', ligado: !!estado.usuario
   });
-  const dados = dadosRelogio(c, cent, texto);
-  mini.rel.render(dados);
-  mini.m.querySelector('.volta path+path').setAttribute('stroke-dasharray', dados.prog >= 1 ? '0 2' : `${(1 - dados.prog).toFixed(4)} 2`);
-  // Mudou o desenho ou o número de algarismos: mede de novo.
-  const medida = estiloRelogio + cent.length;
-  if (medida !== mini.medida) { mini.medida = medida; mini.encaixar(); }
-  mini.tempo.setAttribute('aria-label', `${fase}: ${tempo}`);
-  mini.botao.hidden = c.fase === 'fim';
-  mini.botao.disabled = !estado.usuario;
-  mini.botao.innerHTML = roda ? ICONE_PAUSAR : ICONE_TOCAR;
-  mini.botao.setAttribute('aria-label', acao);
-  mini.botao.title = acao;
-  mini.tarefa.classList.toggle('vazia', !tf);
-  mini.tarefa.lastChild.textContent = tf ? tf.txt : 'Sem tarefa em foco';
 }
 function marcarMini() { $('#btn-mini').setAttribute('aria-pressed', String(!!mini)); }
 // preferInitialWindowPlacement: sem isso o Chrome reabre no tamanho em que a pessoa deixou a janela da última vez.
@@ -2006,7 +1895,7 @@ function escolherRelogio(id) {
   estiloRelogio = estiloValido(id);
   LS.set('pomo-relogio', estiloRelogio);
   relTimer.trocar(estiloRelogio);
-  if (mini) { mini.rel.trocar(estiloRelogio); mini.visto = ''; mini.encaixar(); }
+  if (mini) mini.trocar(estiloRelogio);
   ultimoTexto = '';
   marcarRelogio();
   tique();
