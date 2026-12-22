@@ -5,22 +5,26 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import {
   criarPersonagem, normalizarChar, charAleatorio, PRESETS,
-  PELES, CORES_CABELO, CORES_ROUPA, CORES_CALCA, CORES_OLHOS, CABELOS, OLHOS, BARBAS, MAQUIAGENS, MARCAS
-} from './personagem.js?v=61';
-import { criarMesa, CENARIOS, CORES_ASSENTO } from './cenarios.js?v=61';
-import { criarBoneco } from './boneco.js?v=61';
-import { criarEmotes, criarPet, criarItem, miniatura, fotoChar, fotoDe, fotoGueixa, fotoNaFila, descartarObjeto } from './itens3d.js?v=61';
+  PELES, CORES_CABELO, CORES_ROUPA, CORES_CALCA, CORES_OLHOS, CORES_ACESSORIO, ACESSORIO_COR, CABELOS, OLHOS, BARBAS, MAQUIAGENS, MARCAS
+} from './personagem.js?v=62';
+import { criarMesa, CENARIOS, CORES_ASSENTO } from './cenarios.js?v=62';
+import { criarBoneco } from './boneco.js?v=62';
+import { criarEmotes, criarPet, criarItem, miniatura, fotoChar, fotoDe, fotoGueixa, fotoNaFila, descartarObjeto } from './itens3d.js?v=62';
 import {
   ITENS, ITEM, LIVROS, LIVRO, MS_POR_MOEDA, MS_LIVRO, CATEGORIAS_SNACK, EFEITOS,
   EQ_PADRAO, TOTAL_RECOMPENSAS, doSlot, normalizarEq, petsDe, possui, precoDe, raridade
-} from './catalogo.js?v=61';
-import { ATRACOES, atracaoDaVez, criarAtracao } from './atracoes.js?v=61';
-import { criarMusica } from './musica.js?v=61';
-import { criarTelao, lerLink } from './telao.js?v=61';
-import { criarLousa } from './lousa.js?v=61';
-import { HUMORES, HUMOR, REACOES, REACAO, criarEmoji, criarReacao, criarHumores, criarReacoes, PREMIO } from './emojis.js?v=61';
-import { criarBackendFirebase, criarBackendLocal } from './sync.js?v=61';
-import { criarVoz } from './voz.js?v=61';
+} from './catalogo.js?v=62';
+import { ATRACOES, atracaoDaVez, criarAtracao } from './atracoes.js?v=62';
+import { criarMusica } from './musica.js?v=62';
+import { criarTelao, lerLink } from './telao.js?v=62';
+import { criarLousa } from './lousa.js?v=62';
+import { HUMORES, HUMOR, REACOES, REACAO, criarEmoji, criarReacao, criarHumores, criarReacoes, PREMIO } from './emojis.js?v=62';
+import { criarBackendFirebase, criarBackendLocal } from './sync.js?v=62';
+import { criarVoz } from './voz.js?v=62';
+import { criarTomate } from './tomate3d.js?v=62';
+import { criarRelogio, ESTILOS, CSS_RELOGIO, estiloValido } from './relogio.js?v=62';
+import { criarRadio, ESTACOES, SONS as SONS_RADIO, nomeDe } from './radio.js?v=62';
+import { criarClima } from './clima.js?v=62';
 
 const $ = s => document.querySelector(s);
 const LS = {
@@ -400,6 +404,15 @@ function normalizarCfg(c) {
   c = c || {};
   return { qtd: lim(c.qtd, 1, 12, 4), foco: lim(c.foco, 1, 120, 25), pausa: lim(c.pausa, 1, 60, 5), longa: lim(c.longa, 1, 90, 15), cada: lim(c.cada, 1, 12, 2) };
 }
+// A pausa depois do foco i é a longa? A cada `cada` pomodoros; a sessão sempre termina num pomodoro.
+const pausaLonga = (cfg, i) => i < cfg.qtd - 1 && (i + 1) % cfg.cada === 0;
+// Pré-definidos: uma sessão do Clássico são 4 pomodoros de 25; do Estendido, 2 de 50. A pessoa escolhe
+// quantas sessões quer, e a pausa longa vem depois de cada sessão (menos da última).
+const PREDEF = {
+  classico: { por: 4, foco: 25, pausa: 5, longa: 30 },
+  estendido: { por: 2, foco: 50, pausa: 10, longa: 30 }
+};
+const cfgPredef = (id, n) => { const m = PREDEF[id]; return { qtd: m.por * n, foco: m.foco, pausa: m.pausa, longa: m.longa, cada: m.por }; };
 function salaNova() {
   const cena = LS.get('pomo-cena', 'casa');
   return {
@@ -471,7 +484,7 @@ function etapas(cfg) {
     lista.push({ fase: 'foco', indice: i, ini, dur: F, longa: false, n: -1 });
     ini += F;
     if (i < cfg.qtd - 1) {
-      const longa = (i + 1) % cfg.cada === 0;
+      const longa = pausaLonga(cfg, i);
       const dur = (longa ? cfg.longa : cfg.pausa) * 60000;
       lista.push({ fase: 'pausa', indice: i, ini, dur, longa, n: longa ? longas++ : -1 });
       ini += dur;
@@ -622,7 +635,7 @@ $('#camada-telao').addEventListener('click', e => { if (e.target.tagName !== 'IF
 addEventListener('keydown', e => { if (e.key === 'Escape' && telao.info.frente) telao.frente(false); });
 let avisoAnuncio = 0, emAnuncio = false;
 
-let cenario = null, cenaAtual = null;
+let cenario = null, cenaAtual = null, clima = null, modoClima = 'foco';   // clima: luz do foco, da pausa curta e da longa
 let atracao = null;   // profissional do intervalo longo que está em cena
 const atracaoAtiva = () => !!atracao && !atracao.saindo;
 const bonecos = [null, null, null, null];   // { uid, b }
@@ -637,6 +650,8 @@ function trocarCenario(id) {
   if (cenario) { cena.remove(cenario.grupo); descartarObjeto(cenario.grupo); }
   cenario = CENARIOS[id].criar();
   cenaAtual = id;
+  clima = criarClima(cenario, id, cena, renderer);
+  clima.definir(modoClima, true);
   cena.add(cenario.grupo);
   cena.fog = cenario.neblina;
   aplicarNivel();
@@ -1160,7 +1175,7 @@ function assentoLivre() {
 
 function definirCfg(campo, v) {
   if (!estado.usuario || estado.sala.timer.status !== 'idle') return;
-  cfgPendente = Object.assign({}, cfgPendente || estado.sala.cfg, { [campo]: v });
+  cfgPendente = Object.assign({}, cfgPendente || estado.sala.cfg, typeof campo === 'object' ? campo : { [campo]: v });
   estado.sala.cfg = Object.assign({}, cfgPendente);
   LS.set('pomo-cfg', cfgPendente);
   tique();
@@ -1296,9 +1311,17 @@ function renderSala() {
 
 // Timer
 const elTempo = $('#tempo');
-elTempo.innerHTML = '<span class="cent" hidden></span><span></span><span></span><span class="sep">:</span><span></span><span></span>';
-const digitoCent = elTempo.querySelector('.cent');   // centena dos minutos: só aparece com 100 min ou mais
-const digitos = [...elTempo.querySelectorAll('span:not(.sep):not(.cent)')];
+// O relógio tem estilos (números, trilha, placas, visor, ampulheta, tomate, fatia): escolha de cada pessoa,
+// vale para o timer e para o mini timer.
+document.head.appendChild(el('style')).textContent = CSS_RELOGIO;
+let estiloRelogio = estiloValido(LS.get('pomo-relogio', 'numeros'));
+const relTimer = criarRelogio(elTempo, estiloRelogio);
+// O que o relógio precisa saber da etapa. cent: centena dos minutos (só com 100 min ou mais).
+const dadosRelogio = (c, cent, texto) => ({
+  cent, texto, restante: c.restante, longa: c.longa, fase: c.fase,
+  prog: c.fase === 'fim' ? 1 : c.fase === 'ocioso' ? 0 : 1 - c.restante / c.duracao,
+  roda: (c.fase === 'foco' || c.fase === 'pausa') && !c.pausado
+});
 let ultimaChave = null, ultimoTexto = '', faseAtual = 'ocioso', pausadoAtual = false, ultimoTic = '';
 const campos = { qtd: $('#cfg-qtd'), foco: $('#cfg-foco'), pausa: $('#cfg-pausa'), longa: $('#cfg-longa'), cada: $('#cfg-cada') };
 const podeBrincar = () => faseAtual !== 'foco';
@@ -1419,6 +1442,9 @@ function tique() {
     if (chave + segTic !== ultimoTic) { ultimoTic = chave + segTic; tocar(segTic % 2 ? 'tac' : 'tic'); }
   }
   conferirAtracao(s, c);
+  // Clima do cenário: fim de tarde na pausa curta, noite com as luzes acesas na longa.
+  modoClima = c.fase === 'pausa' ? (c.longa ? 'longa' : 'pausa') : 'foco';
+  if (clima) clima.definir(modoClima);
 
   // Regras do pomodoro: nada de passeio, lanche ou guarda-roupa enquanto o foco roda.
   const mudouFase = faseAtual !== c.fase;
@@ -1462,9 +1488,7 @@ function tique() {
   const assinatura = [cent, texto, rotulo, c.pausado, c.feitos, s.cfg.qtd, s.cfg.foco, s.cfg.pausa, s.cfg.longa, s.cfg.cada, s.timer.status, !!estado.usuario, hAgora, hEtapa, hSessao, chip, chipEstado].join('|');
   if (assinatura !== ultimoTexto) {
     ultimoTexto = assinatura;
-    for (let i = 0; i < 4; i++) digitos[i].textContent = texto[i];
-    digitoCent.textContent = cent;
-    digitoCent.hidden = !cent;
+    relTimer.render(dadosRelogio(c, cent, texto));
     elTempo.classList.toggle('longo', !!cent);
     $('#fase').textContent = rotulo + (c.pausado ? ' · em espera' : '');
     $('#hora-agora').textContent = hAgora;
@@ -1488,7 +1512,7 @@ function tique() {
     }
     [...pontos.children].forEach((p, i) => {
       p.classList.toggle('feito', i < c.feitos);
-      p.classList.toggle('longa', i < s.cfg.qtd - 1 && (i + 1) % s.cfg.cada === 0);
+      p.classList.toggle('longa', pausaLonga(s.cfg, i));
       p.classList.toggle('atual', c.fase === 'foco' && i === c.indice && !c.pausado);
     });
     const principal = $('#btn-principal');
@@ -1505,6 +1529,9 @@ function tique() {
     const total = Math.round(etapas(s.cfg).total / 60000);
     $('#resumo').textContent = s.timer.status === 'idle' ? `Sessão de ${duracaoTexto(total)}` : 'Zere para mudar os tempos';
     $('#btn-ajustar').disabled = !estado.usuario;
+    $('#cfg-resumo').textContent = `${s.cfg.qtd} × ${s.cfg.foco} min`;
+    $('#cfg-resumo2').textContent = s.cfg.qtd < 2 ? '' : `· ${s.cfg.pausa}` + (s.cfg.cada < s.cfg.qtd ? ` · ★${s.cfg.longa}` : '');
+    renderMontar(s, t, travado);
     const emAndamento = c.fase === 'foco' || c.fase === 'pausa';
     document.title = emAndamento ? `${cent}${texto.slice(0, 2)}:${texto.slice(2)} · ${c.fase === 'foco' ? 'Foco' : c.longa ? 'Pausa longa' : 'Pausa'} — Pomotopia`
       : c.fase === 'fim' ? 'Concluído — Pomotopia' : 'Pomotopia';
@@ -1539,7 +1566,7 @@ main[data-fase=pausa]{--cor:#3d9a6d}
 .ponto.longa::after{content:"★";position:absolute;left:6px;top:-3px;font-size:8px;line-height:1;color:#e0a100}
 .ponto.atual{animation:pulso 1.4s ease-in-out infinite}
 @keyframes pulso{50%{background:rgba(229,83,61,.45);transform:scale(1.25)}}
-.tempo{grid-area:tempo;display:block;font-size:20px;line-height:1;font-weight:900;font-variant-numeric:tabular-nums}
+.tempo{grid-area:tempo;display:flex;min-width:0;overflow:hidden;font-size:20px;line-height:1;font-weight:900;font-variant-numeric:tabular-nums}
 main.espera .tempo{opacity:.5}
 button{grid-area:botao;align-self:center;width:20px;height:20px;border:0;border-radius:50%;background:var(--cor);color:#fff;display:grid;place-items:center;cursor:pointer;padding:0}
 button svg{width:10px;height:10px}
@@ -1558,11 +1585,12 @@ function montarMini(win) {
   d.title = 'Pomotopia';
   fonte.rel = 'stylesheet';
   fonte.href = 'https://fonts.googleapis.com/css2?family=Nunito:wght@700;800;900&display=swap';
-  st.textContent = CSS_MINI;
+  st.textContent = CSS_MINI + CSS_RELOGIO;
   d.head.append(fonte, st);
   d.body.innerHTML = '<main data-fase="ocioso"><div class="pontos"></div><b class="tempo" role="timer"></b><button type="button"></button><div class="tarefa"><i aria-hidden="true">◎</i><span></span></div></main>';
   const m = d.querySelector('main');
   mini = { win, m, pontos: m.querySelector('.pontos'), tempo: m.querySelector('.tempo'), botao: m.querySelector('button'), tarefa: m.querySelector('.tarefa'), visto: '' };
+  mini.rel = criarRelogio(mini.tempo, estiloRelogio);
   mini.botao.onclick = () => $('#btn-principal').click();
   // O Chrome tem uma largura mínima própria para essas janelas (por causa da barra com o endereço) e
   // pode dar mais espaço que o pedido; a pessoa também pode puxar a borda. O conteúdo cresce até
@@ -1599,9 +1627,9 @@ function renderMini(s, c, cent, texto) {
   while (p.childElementCount < s.cfg.qtd) p.appendChild(mini.win.document.createElement('span')).className = 'ponto';
   while (p.childElementCount > s.cfg.qtd) p.lastChild.remove();
   [...p.children].forEach((b, i) => {
-    b.className = 'ponto' + (i < c.feitos ? ' feito' : '') + (i < s.cfg.qtd - 1 && (i + 1) % s.cfg.cada === 0 ? ' longa' : '') + (c.fase === 'foco' && i === c.indice && !c.pausado ? ' atual' : '');
+    b.className = 'ponto' + (i < c.feitos ? ' feito' : '') + (pausaLonga(s.cfg, i) ? ' longa' : '') + (c.fase === 'foco' && i === c.indice && !c.pausado ? ' atual' : '');
   });
-  mini.tempo.textContent = tempo;
+  mini.rel.render(dadosRelogio(c, cent, texto));
   mini.tempo.setAttribute('aria-label', `${fase}: ${tempo}`);
   mini.botao.hidden = c.fase === 'fim';
   mini.botao.disabled = !estado.usuario;
@@ -1629,7 +1657,7 @@ addEventListener('pointerdown', () => {
 const SONS = {
   pausa: [[659.25, 783.99, 1046.5], 0.17, 0.9, 0.2], foco: [[783.99, 659.25, 523.25], 0.17, 0.9, 0.2], fim: [[523.25, 659.25, 783.99, 1046.5], 0.17, 0.9, 0.2],
   msg: [[880, 1174.66], 0.09, 0.28, 0.13], moeda: [[987.77, 1318.51], 0.08, 0.4, 0.14], marca: [[1318.51], 0.1, 0.22, 0.1],
-  tic: [[1250], 0, 0.07, 0.2, 'triangle'], tac: [[900], 0, 0.07, 0.2, 'triangle'],
+  tic: [[1250], 0, 0.07, 0.2, 'triangle'], tac: [[900], 0, 0.07, 0.2, 'triangle'], giro: [[2300], 0, 0.03, 0.07, 'square'],
   atracao: [[523.25, 659.25, 783.99, 1046.5, 1318.51], 0.11, 0.5, 0.16]
 };
 // Música dos instrumentos: baixinha de longe, mais alta conforme a câmera chega perto de quem toca.
@@ -1710,19 +1738,118 @@ document.querySelectorAll('.passo').forEach(p => {
   inp.onchange = () => aplicar(inp.value);
 });
 
+// ── Montar a sessão: painel flutuante com o tomate de girar, os tempos e os pré-definidos.
+// `var`: o tique pode chamar renderMontar antes de o módulo chegar aqui.
+var montar = { tomate: null, campo: 'foco' };
+var LIMITE_TEMPO = { foco: [1, 120], pausa: [1, 60], longa: [1, 90] };
+var ROTULO_TEMPO = { foco: 'min de pomodoro', pausa: 'min de pausa curta', longa: 'min de pausa longa' };
+var painelMontar = $('#painel-montar');
+// Quantas sessões cada pré-definido tem marcado (fica salvo).
+var sessoesPredef = Object.assign({ classico: 2, estendido: 2 }, LS.get('pomo-sessoes', null) || {});
+const MAX_SESSOES = id => Math.floor(12 / PREDEF[id].por);
+// O tomate ajusta o tempo da linha escolhida (pomodoro, pausa curta ou pausa longa).
+function escolherTempo(campo, animado = true) {
+  montar.campo = campo;
+  painelMontar.querySelectorAll('.passo.tempo').forEach(p => p.classList.toggle('ativo', p.dataset.campo === campo));
+  if (montar.tomate) { montar.tomate.limites(...LIMITE_TEMPO[campo]); montar.tomate.definir(estado.sala.cfg[campo], animado); }
+  renderMontar(estado.sala, agora(), estado.sala.timer.status !== 'idle');
+}
+function mudarTempo(v) {
+  const [a, b] = LIMITE_TEMPO[montar.campo];
+  v = Math.max(a, Math.min(b, Math.round(v)));
+  if (v !== estado.sala.cfg[montar.campo]) definirCfg(montar.campo, v);
+}
+function abrirMontar(abrir) {
+  abrir = !!abrir && !!estado.usuario && estado.sala.timer.status === 'idle';
+  if (painelMontar.hidden === !abrir) return;
+  painelMontar.hidden = !abrir;
+  $('#btn-ajustar').setAttribute('aria-expanded', String(abrir));
+  if (!abrir) { if (montar.tomate) montar.tomate.desligar(); return; }
+  if (!montar.tomate) montar.tomate = criarTomate($('#tomate'), { aoMudar: mudarTempo, aoTique: () => tocar('giro') });
+  escolherTempo(montar.campo, false);
+  montar.tomate.ligar();
+}
+function renderMontar(s, t, travado) {
+  if (painelMontar.hidden) return;
+  if (travado) return void abrirMontar(false);
+  const cfg = s.cfg;
+  // Bolinhas da sessão, com a estrela onde vem a pausa longa.
+  const pts = $('#montar-pontos');
+  while (pts.childElementCount < cfg.qtd) pts.appendChild(el('span', 'ponto'));
+  while (pts.childElementCount > cfg.qtd) pts.lastChild.remove();
+  [...pts.children].forEach((p, i) => p.classList.toggle('longa', pausaLonga(cfg, i)));
+  $('#tomate-num').textContent = cfg[montar.campo];
+  $('#tomate-rot').textContent = ROTULO_TEMPO[montar.campo];
+  if (montar.tomate && montar.tomate.valor !== cfg[montar.campo]) montar.tomate.definir(cfg[montar.campo]);
+  painelMontar.querySelectorAll('.predef').forEach(d => {
+    const id = d.dataset.modelo, m = PREDEF[id];
+    const igual = cfg.foco === m.foco && cfg.pausa === m.pausa && cfg.longa === m.longa && cfg.cada === m.por && cfg.qtd % m.por === 0;
+    if (igual) sessoesPredef[id] = cfg.qtd / m.por;
+    const n = sessoesPredef[id];
+    d.querySelector('.predef-escolher').setAttribute('aria-pressed', String(igual));
+    d.querySelector('.n').textContent = n;
+    d.querySelector('small').textContent = `${m.por} × ${m.foco} min por sessão · pausa ${m.pausa} · longa de ${m.longa} entre as sessões`;
+    d.querySelector('[data-d="-1"]').disabled = n <= 1;
+    d.querySelector('[data-d="1"]').disabled = n >= MAX_SESSOES(id);
+  });
+  const total = etapas(cfg).total;
+  $('#montar-total').textContent = `Sessão de ${duracaoTexto(Math.round(total / 60000))} · termina às ${hhmm(t + total)} se começar agora`;
+}
+$('#btn-ajustar').onclick = () => abrirMontar(painelMontar.hidden);
+$('#montar-fechar').onclick = () => { abrirMontar(false); $('#btn-ajustar').focus(); };
+painelMontar.querySelectorAll('.passo.tempo').forEach(p => p.addEventListener('pointerdown', () => { if (montar.campo !== p.dataset.campo) escolherTempo(p.dataset.campo); }));
+painelMontar.querySelectorAll('.passo.tempo input').forEach(i => i.addEventListener('focus', () => { const c = i.closest('.passo').dataset.campo; if (montar.campo !== c) escolherTempo(c); }));
+painelMontar.querySelectorAll('.predef').forEach(d => {
+  const id = d.dataset.modelo;
+  const aplicar = () => { LS.set('pomo-sessoes', sessoesPredef); definirCfg(cfgPredef(id, sessoesPredef[id])); };
+  d.querySelector('.predef-escolher').onclick = aplicar;
+  d.querySelectorAll('.sessoes button').forEach(b => {
+    b.onclick = () => { sessoesPredef[id] = Math.max(1, Math.min(MAX_SESSOES(id), sessoesPredef[id] + +b.dataset.d)); aplicar(); };
+  });
+});
+document.addEventListener('pointerdown', e => { if (!painelMontar.hidden && !e.target.closest('#painel-montar,#btn-ajustar')) abrirMontar(false); });
+addEventListener('keydown', e => { if (e.key === 'Escape' && !painelMontar.hidden) { abrirMontar(false); $('#btn-ajustar').focus(); } });
+
+// ── Estilo do relógio: um menu com uma amostra de cada.
+var menuRelogio = $('#menu-relogio');
+for (const e of ESTILOS) {
+  const b = el('button', 'op-relogio'), amostra = el('span', 'amostra');
+  b.type = 'button';
+  b.dataset.estilo = e.id;
+  b.append(amostra, el('span', '', e.nome));
+  criarRelogio(amostra, e.id).render({ cent: '', texto: '2500', prog: 0.35, restante: 25 * 60000, roda: false, fase: 'foco', longa: false });
+  b.onclick = () => escolherRelogio(e.id);
+  menuRelogio.appendChild(b);
+}
+function marcarRelogio() { menuRelogio.querySelectorAll('.op-relogio').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.estilo === estiloRelogio))); }
+function escolherRelogio(id) {
+  estiloRelogio = estiloValido(id);
+  LS.set('pomo-relogio', estiloRelogio);
+  relTimer.trocar(estiloRelogio);
+  if (mini) { mini.rel.trocar(estiloRelogio); mini.visto = ''; }
+  ultimoTexto = '';
+  marcarRelogio();
+  tique();
+}
+function abrirRelogio(abrir, ancora = $('#btn-relogio')) {
+  menuRelogio.hidden = !abrir;
+  $('#btn-relogio').setAttribute('aria-expanded', String(abrir));
+  if (!abrir) return;
+  marcarRelogio();
+  const r = ancora.getBoundingClientRect(), w = menuRelogio.offsetWidth, h = menuRelogio.offsetHeight;
+  menuRelogio.style.left = Math.max(8, Math.min(innerWidth - w - 8, r.left)) + 'px';
+  menuRelogio.style.top = Math.max(8, Math.min(innerHeight - h - 8, r.bottom + 6)) + 'px';
+}
+$('#btn-relogio').onclick = () => abrirRelogio(menuRelogio.hidden);
+elTempo.title = 'Trocar o estilo do relógio';
+elTempo.onclick = () => abrirRelogio(menuRelogio.hidden, elTempo);
+document.addEventListener('pointerdown', e => { if (!menuRelogio.hidden && !e.target.closest('#menu-relogio,#btn-relogio,#tempo')) abrirRelogio(false); });
+addEventListener('keydown', e => { if (e.key === 'Escape' && !menuRelogio.hidden) { abrirRelogio(false); $('#btn-relogio').focus(); } });
+
 // Aviso da pausa longa: leva até a atração que está em cena.
 $('#chip-longa').onclick = () => { if ($('#chip-longa').dataset.estado === 'agora') usarAtracao(); };
 
-// Os ajustes de tempo recolhem para sobrar mais cena (e somem enquanto o timer roda).
 const painelTimer = $('#painel-timer');
-painelTimer.dataset.config = innerWidth <= 1140 || innerHeight <= 700 ? 'fechado' : 'aberto';
-$('#btn-ajustar').setAttribute('aria-expanded', String(painelTimer.dataset.config === 'aberto'));
-$('#btn-ajustar').onclick = $('#btn-recolher').onclick = () => {
-  const abrir = painelTimer.dataset.config !== 'aberto';
-  painelTimer.dataset.config = abrir ? 'aberto' : 'fechado';
-  $('#btn-ajustar').setAttribute('aria-expanded', String(abrir));
-  medirTimer();
-};
 // ── Em tela estreita o timer fica no alto e tarefas, chat e menus sobem de baixo. Para nunca se
 // sobreporem: a altura deles é limitada pelo fim do timer (--timer-fim) e, se nem assim couber,
 // quem a pessoa acabou de abrir fica e o outro recolhe.
@@ -1740,9 +1867,9 @@ function medirTimer() {
 }
 new ResizeObserver(medirTimer).observe(painelTimer);
 addEventListener('resize', medirTimer);
-// Vai abrir algo embaixo: se os ajustes do timer não deixam espaço, eles recolhem.
-function abrirEspaco(minimo) {
-  if (innerWidth <= 1140 && painelTimer.dataset.config === 'aberto' && painelTimer.dataset.status === 'idle' && espacoLivre() < minimo) $('#btn-ajustar').click();
+// Vai abrir algo embaixo: em tela estreita o painel de montar a sessão sai da frente.
+function abrirEspaco() {
+  if (innerWidth <= 1140) abrirMontar(false);
 }
 
 function renderLigas() {
@@ -1801,7 +1928,7 @@ $('#btn-notif-fechar').onclick = () => { $('#aviso-notif').hidden = true; };
 renderLigas();
 
 addEventListener('keydown', e => {
-  if (e.code === 'Escape') { fecharTudo(); lousa.fechar(); $('#modal-resumo').hidden = true; fecharMeta(); return; }
+  if (e.code === 'Escape') { fecharTudo(); abrirSalas(false); abrirNova(false); lousa.fechar(); $('#modal-resumo').hidden = true; fecharMeta(); return; }
   if (e.code !== 'Space' || e.repeat) return;
   const alvo = e.target;
   if (alvo && (alvo.tagName === 'INPUT' || alvo.tagName === 'BUTTON' || alvo.tagName === 'A')) return;
@@ -2466,10 +2593,12 @@ doca.addEventListener('click', e => {
   if (acao !== 'pet') fecharMenuPet();
   if (acao !== 'div') fecharMenuDiv();
   if (acao !== 'telao') fecharMenuTelao();
+  if (acao !== 'radio') fecharMenuRadio();
   if (acao !== 'humor') fecharMenuHumor();
   if (acao !== 'reagir') fecharMenuReagir();
   // Telão, humor e reações valem a qualquer hora, também durante o foco.
   if (acao === 'telao') return void (menuTelao.hidden ? abrirMenuTelao() : fecharMenuTelao());
+  if (acao === 'radio') return void (menuRadio.hidden ? abrirMenuRadio() : fecharMenuRadio());
   if (acao === 'lousa') return void lousa.abrir();
   if (acao === 'humor') return void (menuHumor.hidden ? abrirMenuHumor() : fecharMenuHumor());
   if (acao === 'reagir') {
@@ -2580,7 +2709,7 @@ const charAtual = () => (criando ? rascunho : estado.conta.char);
 // Manequim das miniaturas: a pele e as cores de quem está escolhendo, sem cabelo nem enfeites.
 function manequim() {
   const ch = charAtual();
-  return { pele: ch.pele, cabelo: 'careca', camisa: ch.camisa, calca: ch.calca };
+  return { pele: ch.pele, cabelo: 'careca', camisa: ch.camisa, calca: ch.calca, corAcessorio: ch.corAcessorio };
 }
 
 // Prévia de corpo inteiro: arraste para girar.
@@ -2715,10 +2844,10 @@ function renderGuarda() {
   const rolagem = corpo.scrollTop;
   $('#guarda-abas').querySelectorAll('.aba').forEach(b => b.setAttribute('aria-selected', String(b.dataset.aba === abaGuarda)));
   corpo.textContent = '';
-  const cores = (titulo, chave, lista) => {
+  const cores = (titulo, chave, lista, atual = ch[chave]) => {
     const [c, g] = campo(titulo);
     lista.forEach((cor, i) => {
-      const b = el('button', 'amostra', null, { 'aria-label': `${titulo} ${i + 1}`, 'aria-pressed': String(ch[chave] === cor) });
+      const b = el('button', 'amostra', null, { 'aria-label': `${titulo} ${i + 1}`, 'aria-pressed': String(atual === cor) });
       b.style.background = cor;
       b.onclick = () => mudarChar({ [chave]: cor });
       g.appendChild(b);
@@ -2796,6 +2925,9 @@ function renderGuarda() {
     gradeItens(corpo, 'Trajes completos', 'traje', 'Sem traje');
   } else if (abaGuarda === 'acessorio') {
     gradeItens(corpo, 'Cabeça e rosto', 'acessorio');
+    // Boné, gorro e chapéus: a cor vale para todos eles (o padrão é a cor de fábrica de cada um).
+    const pinta = ACESSORIO_COR[ch.acessorio];
+    if (pinta) cores(pinta[1], 'corAcessorio', CORES_ACESSORIO, ch.corAcessorio || pinta[0]);
     gradeItens(corpo, 'Relógios e pulseiras', 'pulso', 'Nada no pulso');
     gradeItens(corpo, 'Tatuagens', 'tatuagem', 'Sem tatuagem');
   } else if (abaGuarda === 'pets') {
@@ -3203,6 +3335,7 @@ addEventListener('pointerdown', e => {
   if (!menuPet.hidden && !e.target.closest('#menu-pet,#doca')) fecharMenuPet();
   if (!menuDiv.hidden && !e.target.closest('#menu-div,#doca')) fecharMenuDiv();
   if (!menuTelao.hidden && !e.target.closest('#menu-telao,#doca')) fecharMenuTelao();
+  if (!menuRadio.hidden && !e.target.closest('#menu-radio,#doca')) fecharMenuRadio();
   if (!menuHumor.hidden && !e.target.closest('#menu-humor,#doca')) fecharMenuHumor();
   if (!menuReagir.hidden && !e.target.closest('#menu-reagir,#doca')) fecharMenuReagir();
 });
@@ -3550,22 +3683,17 @@ $('#btn-convidar').onclick = async () => {
     prompt('Copie o link da sala:', link);
   }
 };
-// Trocar de sala: digitando o código (ou colando o link de convite) ou criando uma nova.
+// Salas ativas: a lista das salas com gente à mesa (tocar numa leva até ela).
 const painelSalas = $('#painel-salas'), btnSalas = $('#btn-salas');
 function abrirSalas(abre) {
   painelSalas.hidden = !abre;
   btnSalas.setAttribute('aria-expanded', String(abre));
   assinarSalas(abre);
-  if (!abre) return;
-  $('#salas-atual').textContent = estado.salaId;
-  $('#sala-codigo').value = '';
-  $('#sala-erro').hidden = true;
-  renderSalasLista();
-  // No celular o teclado cobriria a lista: lá o campo só ganha foco quando a pessoa toca nele.
-  if (matchMedia('(pointer: fine)').matches) $('#sala-codigo').focus();
+  if (abre) renderSalasLista();
 }
 function irParaSala(id) {
   abrirSalas(false);
+  abrirNova(false);
   if (id === estado.salaId) { toast('Você já está nessa sala.'); return; }
   location.hash = 'sala=' + id;
   toast('Entrando na sala ' + id + '…');
@@ -3680,24 +3808,53 @@ function renderSalasLista() {
 }
 btnSalas.onclick = () => abrirSalas(painelSalas.hidden);
 document.addEventListener('pointerdown', e => { if (!painelSalas.hidden && !e.target.closest('#painel-salas,#btn-salas')) abrirSalas(false); });
-$('#form-sala').onsubmit = e => {
+// Nova sala: o nome vira o código do link ("Estudos da Tarde" → estudos-da-tarde). Nome que já existe
+// leva para a sala que existe; colar um link de convite também funciona.
+const painelNova = $('#painel-nova'), btnNova = $('#btn-nova');
+function codigoDaSala(txt) {
+  const link = /sala=([a-z0-9-]+)/i.exec(txt);
+  const id = (link ? link[1] : txt).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-').replace(/^-+/, '').slice(0, 24).replace(/-+$/, '');
+  return id.startsWith('u-') ? ('sala-' + id.slice(2)).slice(0, 24) : id;   // "u-" é das contas
+}
+function mostrarCodigoNova() {
+  const txt = $('#nova-nome').value.trim(), id = codigoDaSala(txt);
+  $('#nova-erro').hidden = true;
+  $('#nova-codigo').hidden = !id || id === txt;
+  $('#nova-codigo-v').textContent = id;
+}
+function abrirNova(abre) {
+  painelNova.hidden = !abre;
+  btnNova.setAttribute('aria-expanded', String(abre));
+  if (!abre) return;
+  $('#nova-nome').value = '';
+  mostrarCodigoNova();
+  // No celular o teclado cobriria o painel: lá o campo só ganha foco quando a pessoa toca nele.
+  if (matchMedia('(pointer: fine)').matches) $('#nova-nome').focus();
+}
+const NOMES_SALA = ['foco', 'cafe', 'caju', 'ipe', 'tatu', 'arara', 'bambu', 'lua', 'mare', 'pitanga', 'cometa', 'jabuti', 'tucano', 'manga', 'farol'];
+$('#nova-sortear').onclick = () => {
+  const letras = 'abcdefghjkmnpqrstuvwxyz23456789';
+  let fim = '';
+  for (let i = 0; i < 3; i++) fim += letras[Math.floor(Math.random() * letras.length)];
+  $('#nova-nome').value = NOMES_SALA[Math.floor(Math.random() * NOMES_SALA.length)] + '-' + fim;
+  mostrarCodigoNova();
+};
+$('#nova-nome').oninput = mostrarCodigoNova;
+$('#form-nova').onsubmit = e => {
   e.preventDefault();
-  const txt = $('#sala-codigo').value.trim(), noLink = /sala=([a-z0-9-]+)/i.exec(txt);
-  const id = (noLink ? noLink[1] : txt).toLowerCase(), erro = $('#sala-erro');
-  if (!/^[a-z0-9-]{1,24}$/.test(id)) {
-    erro.textContent = txt ? 'Código inválido: use só letras, números e hífen (até 24).' : 'Escreva o código da sala.';
+  const id = codigoDaSala($('#nova-nome').value.trim());
+  if (!id) {
+    const erro = $('#nova-erro');
+    erro.textContent = 'Dê um nome para a sala, com letras ou números.';
     erro.hidden = false;
+    $('#nova-nome').focus();
     return;
   }
   irParaSala(id);
 };
-$('#btn-nova-sala').onclick = () => {
-  const letras = 'abcdefghjkmnpqrstuvwxyz23456789';
-  let id = '';
-  for (let i = 0; i < 5; i++) id += letras[Math.floor(Math.random() * letras.length)];
-  abrirSalas(false);
-  location.hash = 'sala=' + id;
-};
+btnNova.onclick = () => abrirNova(painelNova.hidden);
+document.addEventListener('pointerdown', e => { if (!painelNova.hidden && !e.target.closest('#painel-nova,#btn-nova')) abrirNova(false); });
 addEventListener('hashchange', () => {
   if (estado.usuario && idDaHash() !== estado.salaId) entrarSala(idDaHash());
 });
@@ -3827,10 +3984,76 @@ function abrirMenuTelao() {
   fecharMenuDiv();
   fecharMenuHumor();
   fecharMenuReagir();
+  fecharMenuRadio();
   renderMenuTelao();
   menuTelao.hidden = false;
   botoesDoca.telao.setAttribute('aria-expanded', 'true');
 }
+
+// ── Rádio: só para quem escolheu (não vai para a sala). Estações ao vivo e sons gerados aqui.
+var menuRadio = $('#menu-radio');
+const radioCfg = Object.assign({ id: '', vol: 0.6 }, LS.get('pomo-radio', null) || {});
+const radio = criarRadio(() => audio, msg => { toast(msg); renderMenuRadio(); marcarRadio(); });
+radio.volume = Math.max(0, Math.min(1, Number(radioCfg.vol) || 0.6));
+function salvarRadio() { LS.set('pomo-radio', { id: radioCfg.id, vol: radio.volume }); }
+function marcarRadio() { botoesDoca.radio.classList.toggle('ligado', !!radio.atual); }
+function tocarRadio(id) {
+  if (radio.atual === id) radio.parar();
+  else if (radio.tocar(id)) radioCfg.id = id;
+  salvarRadio();
+  marcarRadio();
+  renderMenuRadio();
+}
+function renderMenuRadio() {
+  if (menuRadio.hidden) return;
+  const atual = radio.atual, ultimo = atual || radioCfg.id;
+  menuRadio.textContent = '';
+  menuRadio.appendChild(el('div', 'menu-titulo', 'Rádio'));
+  const agora = el('div', 'radio-agora' + (atual ? ' tocando' : ''));
+  const ondas = el('span', 'ondas-radio');
+  ondas.append(el('i'), el('i'), el('i'));
+  const info = el('div');
+  info.append(el('b', '', atual ? nomeDe(atual) : ultimo ? nomeDe(ultimo) : 'Nada tocando'), el('small', '', atual ? (radio.carregando ? 'Conectando…' : 'Tocando só para você') : 'Só você ouve: não vai para a sala'));
+  const botao = el('button', '', atual ? 'Parar' : 'Tocar');
+  botao.type = 'button';
+  botao.disabled = !atual && !ultimo;
+  botao.onclick = () => tocarRadio(atual || ultimo);
+  agora.append(ondas, info, botao);
+  menuRadio.appendChild(agora);
+  const vol = el('label', 'radio-vol');
+  const range = el('input', '', null, { type: 'range', min: '0', max: '100', 'aria-label': 'Volume do rádio' });
+  range.value = Math.round(radio.volume * 100);
+  range.oninput = () => { radio.volume = range.value / 100; };
+  range.onchange = salvarRadio;
+  vol.append(el('span', '', 'Volume'), range);
+  menuRadio.appendChild(vol);
+  const item = e => {
+    const b = el('button', 'estacao');
+    b.type = 'button';
+    b.setAttribute('aria-pressed', String(atual === e.id));
+    b.append(el('b', '', e.nome), el('small', '', e.desc));
+    b.onclick = () => tocarRadio(e.id);
+    return b;
+  };
+  let grupo = '';
+  for (const e of ESTACOES) {
+    if (e.grupo !== grupo) { grupo = e.grupo; menuRadio.appendChild(el('div', 'menu-rotulo', `Ao vivo · ${grupo}`)); }
+    menuRadio.appendChild(item(e));
+  }
+  menuRadio.appendChild(el('div', 'menu-rotulo', 'Sons gerados aqui'));
+  for (const e of SONS_RADIO) menuRadio.appendChild(item(e));
+}
+function fecharMenuRadio() {
+  menuRadio.hidden = true;
+  botoesDoca.radio.setAttribute('aria-expanded', 'false');
+}
+function abrirMenuRadio() {
+  menuRadio.hidden = false;
+  botoesDoca.radio.setAttribute('aria-expanded', 'true');
+  renderMenuRadio();
+}
+// "Conectando…" vira "Tocando" quando a estação começa.
+setInterval(() => { if (!menuRadio.hidden && radio.atual) { const s = menuRadio.querySelector('.radio-agora small'); if (s) s.textContent = radio.carregando ? 'Conectando…' : 'Tocando só para você'; } }, 700);
 
 // Humor: fica na conta e aparece como um emoji em cima do personagem até a pessoa tirar.
 function definirHumor(id) {
@@ -4407,6 +4630,7 @@ function simular(dt) {
   ativos.clear();
   for (const o of bonecos) if (o && o.b.onde && o.b.onde !== 'assento') ativos.add(o.b.onde);
   if (cenario) cenario.atualizar(t, dt, camera, { ativos, emotes, marcas: pronto && estado.meu >= 0 && podeBrincar() });
+  if (clima) clima.atualizar(dt, t);
   mesa.atualizar(t, dt, camera, { fase: pausadoAtual ? 'espera' : faseAtual, marcadores: pronto && estado.meu < 0, sobre });
   planejarEncontros(dt);
   for (const o of bonecos) if (o) o.b.atualizar(t, dt);
@@ -4460,7 +4684,7 @@ async function iniciar() {
   if (new URLSearchParams(location.search).has('local')) {
     estado.backend = criarBackendLocal();
     // Para testar pelo console no modo local.
-    window.pomodoro = { montarMini, nivel: n => (n === undefined ? nivel : definirNivel(n)), medidor, medirQuadro, mostrarResumo, visitarPet, posarParaFoto, quemFotografa, adiantarVariar: ms => { ultimaAcao -= ms; }, removerPessoa, lousa, reagirMsg, lerLivro, comerSnack, mostrarPremio, abrirTarot, consultarTarot, quemLeTarot, telao, humores, reacoes, reagir, definirHumor, passarVideo, pararVideo, verTelao, estado, bonecos, pend, mutar, mutarConta, acoes, tique, calcular, agora, camera, controles, cenario: () => cenario, atracao: () => atracao, etapas, cena, mesa, renderer, usar: usarObjeto, usarDiversao, mudarEq, mudarChar, ITEM, ITENS, musica, volumesMusica, usarAtracao, brincarPet, abrirMenuPet, comerSnack, avancar: s => { for (let i = 0; i < s * 20; i++) simular(0.05); } };
+    window.pomodoro = { montarMini, nivel: n => (n === undefined ? nivel : definirNivel(n)), medidor, medirQuadro, mostrarResumo, visitarPet, posarParaFoto, quemFotografa, adiantarVariar: ms => { ultimaAcao -= ms; }, removerPessoa, lousa, reagirMsg, lerLivro, comerSnack, mostrarPremio, abrirTarot, consultarTarot, quemLeTarot, telao, humores, reacoes, reagir, definirHumor, passarVideo, pararVideo, verTelao, estado, bonecos, pend, mutar, mutarConta, acoes, tique, calcular, agora, camera, controles, cenario: () => cenario, clima: () => clima, atracao: () => atracao, etapas, cena, mesa, renderer, usar: usarObjeto, usarDiversao, mudarEq, mudarChar, ITEM, ITENS, musica, volumesMusica, usarAtracao, brincarPet, abrirMenuPet, comerSnack, avancar: s => { for (let i = 0; i < s * 20; i++) simular(0.05); } };
   } else {
     try {
       estado.backend = await criarBackendFirebase();

@@ -90,11 +90,20 @@ a.pill:hover{background:#fff}
 #tarefa-foco span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
 #tarefa-foco.vazia{background:transparent;color:var(--suave);font-weight:700;text-decoration:underline}
 #tarefa-foco.vazia i{color:var(--suave)}
-#tempo{display:flex;justify-content:center;font-size:48px;font-weight:900;line-height:1;margin:3px 0 7px}
-#tempo span{display:inline-block;width:.62em;text-align:center}
-#tempo span.sep{width:.3em}
+#tempo{display:flex;justify-content:center;align-items:center;font-size:48px;font-weight:900;line-height:1;margin:3px 0 7px}
 #tempo.longo{font-size:42px}
-#tempo span[hidden]{display:none}
+#tempo{cursor:pointer;border-radius:12px}
+#tempo:hover{background:rgba(255,255,255,.45)}
+/* Placas, visor e trilha têm moldura: um pouco menores para caber no cartão (só no computador; no celular o tamanho já é menor). */
+@media (min-width:1141px){#tempo.rel-placas,#tempo.rel-visor,#tempo.rel-trilha{font-size:44px}#tempo.longo.rel-placas,#tempo.longo.rel-visor,#tempo.longo.rel-trilha{font-size:38px}}
+/* Estilo do relógio */
+#menu-relogio{position:fixed;z-index:30;width:296px;padding:12px;border-radius:18px;display:grid;grid-template-columns:repeat(2,1fr);gap:6px;animation:surgir .18s ease-out}
+#menu-relogio[hidden]{display:none}
+#menu-relogio h3{grid-column:1/-1;margin:0 0 2px;font-size:13.5px;font-weight:900}
+.op-relogio{display:flex;flex-direction:column;align-items:center;gap:6px;padding:10px 4px 7px;border:1px solid var(--borda);border-radius:13px;background:rgba(255,255,255,.7);font-size:11px;font-weight:800;color:var(--suave)}
+.op-relogio:hover{background:#fff}
+.op-relogio .amostra{display:flex;font-size:19px;font-weight:900;color:var(--tinta)}
+.op-relogio[aria-pressed=true]{border-color:var(--tomate);background:#fff3ef;color:var(--tinta);box-shadow:inset 0 0 0 1px var(--tomate)}
 #horas{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;margin:0 0 9px;padding:6px 4px 5px;border-radius:12px;background:rgba(255,255,255,.62);border:1px solid var(--borda)}
 #horas span{display:flex;flex-direction:column;align-items:center;gap:1px;min-width:0}
 #horas span[hidden]{display:none}
@@ -114,9 +123,6 @@ a.pill:hover{background:#fff}
 .chip-longa:not(:disabled):hover{filter:brightness(1.04)}
 .chip-longa[data-estado=agora]{background:linear-gradient(180deg,#ffe38f,#ffc93c);border-color:#e0a100;animation:brilho-longa 1.8s ease-in-out infinite}
 @keyframes brilho-longa{0%,100%{box-shadow:0 0 0 0 rgba(255,201,60,.55)}50%{box-shadow:0 0 0 6px rgba(255,201,60,0)}}
-.grupo-longa{display:flex;flex-direction:column;gap:5px;margin-top:3px;padding:8px 8px 7px;border-radius:13px;border:1px solid #efca62;background:linear-gradient(180deg,#fff9e3,#fff0c4)}
-.titulo-longa{display:flex;align-items:center;justify-content:space-between;gap:6px;font-size:12.5px;font-weight:900;text-align:left}
-.selo-longa{flex:none;padding:2px 8px;border-radius:999px;background:#ffc93c;color:#5c3d00;font-size:10px;font-weight:900;white-space:nowrap}
 .ponto.atual{animation:pulso 1.4s ease-in-out infinite}
 @keyframes pulso{50%{background:rgba(229,83,61,.45);transform:scale(1.25)}}
 .acoes{display:grid;grid-template-columns:1fr 1fr;gap:6px}
@@ -125,7 +131,66 @@ a.pill:hover{background:#fff}
 .botao:hover:not(:disabled){background:#fff}
 .botao.principal{flex:1;border-color:transparent;background:var(--destaque);color:#fff;font-size:15px}
 .botao.principal:hover:not(:disabled){background:var(--destaque);filter:brightness(1.07)}
-.config{display:flex;flex-direction:column;gap:5px;margin-top:10px;padding-top:10px;border-top:1px solid var(--borda)}
+.config{display:flex;flex-direction:column;gap:6px}
+/* Chip com o resumo da sessão: abre o painel de montar */
+.chip-cfg{grid-column:1/-1;display:flex;align-items:center;justify-content:center;gap:7px;width:100%;padding:5px 10px;border:1px dashed rgba(229,83,61,.4);border-radius:12px;background:rgba(255,255,255,.55);font-size:12.5px;font-weight:900;color:var(--tinta);min-width:0}
+.chip-cfg:hover:not(:disabled),.chip-cfg[aria-expanded=true]{background:#fff;border-style:solid;border-color:var(--borda)}
+.chip-cfg svg{width:15px;height:15px;flex:none;color:var(--tomate)}
+.chip-cfg small{font-size:11px;font-weight:800;color:var(--suave);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.chip-cfg i{font-style:normal;font-size:10px;color:var(--suave)}
+.chip-cfg span{white-space:nowrap}
+.chip-cfg .cfg-txt{display:flex;flex-direction:column;align-items:flex-start;min-width:0;line-height:1.2}
+.chip-cfg em{font-style:normal;font-size:9.5px;font-weight:900;letter-spacing:.07em;text-transform:uppercase;color:var(--tomate)}
+.chip-cfg .cfg-linha{display:flex;align-items:baseline;gap:4px;min-width:0;max-width:100%}
+.chip-cfg svg{width:17px;height:17px}
+/* Timer parado: contorno tracejado e a etiqueta "estilo" mostram que o relógio troca de formato. */
+#tempo{position:relative}
+#painel-timer[data-status=idle] #tempo{width:fit-content;margin-inline:auto;padding:4px 10px;outline:1.5px dashed rgba(90,60,40,.16);outline-offset:-2px}
+#painel-timer[data-status=idle] #tempo::after{content:"estilo";position:absolute;right:-9px;bottom:-6px;padding:2px 6px 2px 16px;border:1px solid var(--borda);border-radius:999px;background:#fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23e5533d' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 3a9 9 0 1 0 0 18c1.2 0 1.8-.8 1.8-1.7 0-1.2-1-1.6-1-2.6 0-.9.7-1.6 1.7-1.6H17a4 4 0 0 0 4-4c0-4.4-4-8.1-9-8.1z'/%3E%3Ccircle cx='7.5' cy='11' r='.8'/%3E%3Ccircle cx='10.5' cy='7' r='.8'/%3E%3Ccircle cx='15' cy='7.5' r='.8'/%3E%3C/svg%3E") 5px 50%/10px no-repeat;font-size:9px;font-weight:900;line-height:1.2;letter-spacing:.05em;text-transform:uppercase;color:var(--suave);box-shadow:0 1px 3px rgba(0,0,0,.08);pointer-events:none}
+#painel-timer[data-status=idle] #tempo:hover{outline-color:rgba(229,83,61,.45)}
+#painel-timer[data-status=idle] #tempo:hover::after{color:var(--tomate);border-color:rgba(229,83,61,.4)}
+#painel-timer:not([data-status=idle]) .chip-cfg{display:none}
+/* Montar a sessão: modelos, o tomate de girar e os números */
+#painel-montar{position:fixed;left:256px;top:64px;width:370px;max-height:calc(100dvh - 76px);overflow:auto;padding:14px;border-radius:20px;z-index:30;display:flex;flex-direction:column;gap:10px;animation:surgir .18s ease-out}
+#painel-montar[hidden]{display:none}
+@keyframes surgir{from{opacity:0;transform:translateY(-6px)}}
+.montar-topo{display:flex;align-items:center;justify-content:space-between}
+#painel-montar h3{margin:0;font-size:15px;font-weight:900}
+.fechar-x{width:28px;height:28px;border:0;border-radius:50%;background:transparent;font-size:20px;line-height:1;color:var(--suave)}
+.fechar-x:hover{background:rgba(0,0,0,.06);color:var(--tinta)}
+.montar-qtd{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:2px 0 4px;border-bottom:1px solid var(--borda)}
+#montar-pontos{display:flex;flex-wrap:wrap;align-items:center;gap:5px;min-width:0}
+.montar-meio{display:grid;grid-template-columns:132px minmax(0,1fr);gap:8px;align-items:center}
+.tomate-area{display:flex;flex-direction:column;align-items:center;border-radius:16px;background:radial-gradient(ellipse at 50% 45%,#fff 0,rgba(255,255,255,.5) 60%,transparent 74%)}
+#tomate{display:block;width:132px;height:132px;cursor:grab;border-radius:50%}
+#tomate.girando{cursor:grabbing}
+#tomate:focus-visible{outline:2px solid var(--tomate);outline-offset:-2px}
+.tomate-valor{display:flex;flex-direction:column;align-items:center;margin:-4px 0 0}
+.tomate-valor b{font-size:26px;font-weight:900;line-height:1;font-variant-numeric:tabular-nums}
+.tomate-valor small{font-size:10.5px;font-weight:800;color:var(--suave)}
+#painel-montar .config{gap:3px}
+#painel-montar .passo{padding:4px 4px 4px 8px;border-radius:11px}
+#painel-montar .passo.tempo{cursor:pointer}
+#painel-montar .passo.tempo:hover{background:rgba(255,255,255,.55)}
+#painel-montar .passo.tempo.ativo{background:#fff;box-shadow:inset 3px 0 0 var(--tomate)}
+#painel-montar .passo[data-campo=pausa].ativo{box-shadow:inset 3px 0 0 var(--folha)}
+#painel-montar .passo[data-campo=longa].ativo{box-shadow:inset 3px 0 0 #e0a100}
+#painel-montar .passo .linha{width:92px}
+.montar-qtd .passo{padding:0}
+.montar-rotulo{margin-top:2px;font-size:10.5px;font-weight:900;letter-spacing:.08em;text-transform:uppercase;color:var(--suave)}
+.predefinidos{display:flex;flex-direction:column;border:1px solid var(--borda);border-radius:14px;overflow:hidden;background:rgba(255,255,255,.55)}
+.predef{display:flex;align-items:center;gap:8px;padding:6px 8px 6px 4px}
+.predef+.predef{border-top:1px solid var(--borda)}
+.predef-escolher{flex:1;min-width:0;display:flex;flex-direction:column;gap:1px;padding:5px 8px;border:0;border-radius:10px;background:transparent;text-align:left}
+.predef-escolher:hover:not(:disabled){background:#fff}
+.predef-escolher b{font-size:14px;font-weight:900}
+.predef-escolher small{font-size:10.5px;line-height:1.3;font-weight:700;color:var(--suave)}
+.predef-escolher[aria-pressed=true]{background:#fff3ef;box-shadow:inset 0 0 0 1.5px var(--tomate)}
+.sessoes{display:flex;align-items:center;flex:none;background:rgba(255,255,255,.85);border:1px solid var(--borda);border-radius:11px;overflow:hidden}
+.sessoes button{width:26px;height:28px;border:0;background:transparent;font-weight:900;font-size:15px}
+.sessoes button:hover:not(:disabled){background:rgba(0,0,0,.06)}
+.sessoes .n{min-width:18px;text-align:center;font-weight:900;font-size:14px}
+#montar-total{margin:-4px 0 0;font-size:11.5px;font-weight:800;color:var(--suave);text-align:center}
 .passo{display:flex;align-items:center;justify-content:space-between;gap:6px}
 .passo label{font-size:10px;font-weight:900;letter-spacing:.06em;text-transform:uppercase;color:var(--suave);text-align:left;line-height:1.15}
 .passo .linha{display:flex;align-items:center;width:98px;flex:none;background:rgba(255,255,255,.75);border:1px solid var(--borda);border-radius:11px;overflow:hidden}
@@ -145,10 +210,6 @@ a.pill:hover{background:#fff}
 .rodape-timer .ligas{display:flex;flex-wrap:wrap;justify-content:center}
 /* Antes de começar: só Iniciar e Ajustar. Pular e Zerar aparecem quando a sessão está rodando ou pausada. */
 #painel-timer[data-status=idle] #btn-pular,#painel-timer[data-status=idle] #btn-reiniciar,#painel-timer:not([data-status=idle]) #btn-ajustar{display:none}
-#painel-timer[data-status=idle] .acoes .principal{grid-column:auto}
-#btn-ajustar[aria-expanded=true]{background:#fff;border-color:var(--tinta)}
-#btn-recolher{grid-column:1/-1;border:0;background:transparent;border-radius:9px;padding:2px 0;margin-top:2px;font-size:12px;line-height:1.4;color:var(--suave)}
-#btn-recolher:hover{background:rgba(0,0,0,.06);color:var(--tinta)}
 #btn-som-chat{display:flex;align-items:center;gap:5px;margin:6px 0 0 auto;padding:3px 6px;border:0;border-radius:8px;background:transparent;font-size:12px;font-weight:800;color:var(--suave)}
 #btn-som-chat:hover{background:rgba(0,0,0,.06)}
 #btn-som-chat[aria-checked=true]{color:var(--tinta)}
@@ -167,7 +228,6 @@ a.pill:hover{background:#fff}
 .rodape-timer .liga[aria-pressed=true]::before{background:var(--folha)}
 .rodape-timer .liga[aria-pressed=true]::after{transform:translateX(10px)}
 @media (prefers-reduced-motion:reduce){.rodape-timer .liga::before,.rodape-timer .liga::after{transition:none}}
-#painel-timer[data-config=fechado] .config,#painel-timer:not([data-status=idle]) .config{display:none}
 .liga::before{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:6px;background:#c9beb4}
 .liga[aria-pressed=true]::before{background:var(--folha)}
 
@@ -330,17 +390,25 @@ button.pill:hover{background:#fff}
 #painel-conta{position:fixed;top:60px;right:12px;width:272px;padding:16px;border-radius:20px;z-index:30}
 #painel-pessoas{position:fixed;top:60px;right:12px;width:min(300px,calc(100vw - 24px));padding:16px;border-radius:20px;z-index:30}
 #painel-salas{position:fixed;top:60px;right:12px;width:min(300px,calc(100vw - 24px));padding:16px;border-radius:20px;z-index:30}
-#painel-salas label{display:block;margin:10px 0 4px;font-size:12px;font-weight:800;color:var(--suave)}
 .sala-linha{display:flex;gap:6px}
 .sala-linha input{flex:1;min-width:0;padding:9px 11px;border-radius:13px;border:1px solid var(--borda);background:#fff;font:inherit;font-weight:700;font-size:16px}
 .sala-linha .botao{flex:none}
-#sala-erro{display:block;margin-top:5px;color:var(--tomate);font-weight:800;font-size:12px}
-#sala-erro[hidden]{display:none}
+#painel-nova{position:fixed;top:60px;right:12px;width:min(300px,calc(100vw - 24px));padding:16px;border-radius:20px;z-index:30}
+#painel-nova label{display:block;margin:0 0 4px;font-size:12px;font-weight:800;color:var(--suave)}
+#painel-nova .vazio{margin:10px 0 0;font-size:12px}
+#nova-sortear{flex:none;border-radius:13px;padding:0 11px}
+#nova-sortear svg{width:18px;height:18px}
+.nova-codigo{margin:6px 0 0;font-size:12px;color:var(--suave);overflow-wrap:anywhere}
+.nova-codigo b{color:var(--tinta)}
+.nova-codigo[hidden]{display:none}
+#nova-erro{display:block;margin-top:5px;color:var(--tomate);font-weight:800;font-size:12px}
+#nova-erro[hidden]{display:none}
+#nova-comecar{width:100%;margin-top:10px}
+.ic-texto{width:13px;height:13px;vertical-align:-2px;color:var(--tinta)}
 #painel-salas .vazio{margin:8px 0 0;font-size:12px}
-#painel-salas #btn-nova-sala{width:100%;margin-top:10px}
+#painel-salas .salas-dica{margin-top:12px;padding-top:10px;border-top:1px solid var(--borda)}
 #painel-salas{max-height:calc(100dvh - 92px);overflow-y:auto}
-#painel-salas h3.salas-sub{margin-top:14px;padding-top:12px;border-top:1px solid var(--borda)}
-#salas-lista{list-style:none;margin:0;padding:0;display:grid;gap:6px;max-height:min(290px,calc(100dvh - 360px));min-height:60px;overflow-y:auto}
+#salas-lista{list-style:none;margin:0;padding:0;display:grid;gap:6px;max-height:min(360px,calc(100dvh - 220px));min-height:60px;overflow-y:auto}
 #salas-lista:empty{display:none}
 #salas-carregando,#salas-vazio{margin:0}
 #salas-carregando[hidden],#salas-vazio[hidden]{display:none}
@@ -357,7 +425,7 @@ button.pill:hover{background:#fff}
 .sala-n svg{width:14px;height:14px}
 .sala-gente{font-size:12.5px;font-weight:800;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .sala-fase{font-size:11.5px;font-weight:800;color:var(--suave)}
-#painel-pessoas h3,#painel-salas h3,#painel-livro h3{margin:0 0 10px;font-size:15px;font-weight:900}
+#painel-pessoas h3,#painel-salas h3,#painel-nova h3,#painel-livro h3{margin:0 0 10px;font-size:15px;font-weight:900}
 /* Em tela média a barra da sala encurta os textos para caber o nome Estatísticas. */
 @media (max-width:900px){.topo .pill small,.topo .so-largo{display:none}.topo .so-estreito{display:inline}.topo svg.so-estreito{vertical-align:-2px}}
 #painel-livro{position:fixed;top:60px;left:12px;width:min(300px,calc(100vw - 24px));padding:16px;border-radius:20px;z-index:30}
@@ -515,6 +583,25 @@ button.pill:hover{background:#fff}
 .menu .linha-som{display:flex;align-items:center;gap:8px;padding:6px 6px 2px 12px;font-size:13px;font-weight:800}
 .menu .linha-som input{flex:1;min-width:0;accent-color:var(--tomate)}
 .menu .linha-som button{padding:6px 11px;border:1px solid var(--borda);border-radius:999px;font-size:12px}
+/* Rádio pessoal */
+#menu-radio{width:min(330px,calc(100vw - 24px))}
+.radio-agora{display:flex;align-items:center;gap:8px;margin:0 4px 4px;padding:8px 10px;border-radius:14px;background:rgba(255,255,255,.7);border:1px solid var(--borda)}
+.radio-agora .ondas-radio{display:flex;align-items:flex-end;gap:2px;width:16px;height:14px;flex:none}
+.radio-agora .ondas-radio i{flex:1;height:30%;border-radius:1px;background:var(--suave)}
+.radio-agora.tocando .ondas-radio i{background:var(--tomate);animation:ondinha 1s ease-in-out infinite}
+.radio-agora.tocando .ondas-radio i:nth-child(2){animation-delay:-.4s}
+.radio-agora.tocando .ondas-radio i:nth-child(3){animation-delay:-.7s}
+@keyframes ondinha{0%,100%{height:25%}50%{height:100%}}
+.radio-agora div{flex:1;min-width:0;display:flex;flex-direction:column}
+.radio-agora b{font-size:13px;font-weight:900;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.radio-agora small{font-size:11px;font-weight:700;color:var(--suave)}
+.menu .radio-agora button{flex:none;padding:6px 12px;border:1px solid var(--borda);border-radius:999px;background:#fff;font-size:12px}
+.radio-vol{display:flex;align-items:center;gap:8px;padding:0 12px 4px;font-size:12px;font-weight:800;color:var(--suave)}
+.radio-vol input{flex:1;min-width:0;accent-color:var(--tomate)}
+.menu button.estacao{display:flex;flex-direction:column;gap:1px;padding:7px 12px}
+.menu button.estacao small{font-size:11px;font-weight:700;color:var(--suave)}
+.menu button.estacao[aria-pressed=true] small{color:rgba(255,255,255,.75)}
+@media (prefers-reduced-motion:reduce){.radio-agora.tocando .ondas-radio i{animation:none;height:70%}}
 .grade-emoji{display:grid;grid-template-columns:repeat(4,1fr);gap:2px;padding-bottom:4px}
 .menu .grade-emoji button{display:flex;flex-direction:column;align-items:center;gap:1px;padding:6px 2px;font-size:11px;line-height:1.15;text-align:center}
 .grade-emoji img{width:54px;height:54px}
@@ -682,19 +769,17 @@ button.pill:hover{background:#fff}
   #tarefa-foco{grid-area:tarefa;justify-content:flex-start;margin:0;padding:2px 6px}
   #pontos{grid-area:pontos;justify-content:flex-end;margin:0}
   #tempo{grid-area:tempo;font-size:38px;margin:0;justify-content:flex-start}
+  #painel-timer[data-status=idle] #tempo{margin:4px 0 2px;padding:3px 8px}
+  #painel-timer[data-status=idle] #tempo::after{bottom:auto;top:-8px;right:-12px}
   #tempo.longo{font-size:33px}
   .acoes{grid-area:acoes;display:flex;gap:6px}
   #horas{grid-area:horas;margin:3px 0 0;padding:4px 6px}
   #horas span{flex-direction:row;justify-content:center;align-items:baseline;gap:5px}
   #horas b{font-size:13.5px}
   .chip-longa{grid-area:longa;margin:3px 0 0;padding:5px 8px}
-  .grupo-longa{grid-column:1/-1;display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:0}
-  .titulo-longa{grid-column:1/-1}
   .acoes .botao{padding:8px 10px;font-size:13px}
-  .config{grid-area:config;display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:6px;padding-top:8px}
-  .passo{display:block}
-  .passo label{display:block;margin-bottom:3px}
-  .passo .linha{width:auto}
+  .chip-cfg{width:auto;flex:none;padding:7px 9px}
+  #painel-montar{left:50%;transform:translateX(-50%);width:min(370px,calc(100vw - 24px));animation:none}
   .rodape-timer{grid-area:rodape;flex-direction:row;justify-content:space-between;margin-top:2px}
   #painel-tarefas{position:fixed;top:auto;left:12px;bottom:120px;width:min(300px,calc(100vw - 24px));max-height:max(42px,calc(100dvh - var(--timer-fim,210px) - 128px))}
   #lado-direito{display:contents}
@@ -731,18 +816,18 @@ button.pill:hover{background:#fff}
   .pill small,#usuario-nome,.so-largo{display:none}
   .so-estreito{display:inline}
   svg.so-estreito{vertical-align:-2px}
-  .topo{gap:5px}
   .topo .pill{gap:5px;padding-left:10px;padding-right:6px;min-width:0}
   .topo .pill .mini{padding:5px 8px}
   #btn-conta{padding-left:9px;padding-right:9px;flex:none}
-  .topo{gap:6px}
+  .topo{gap:4px}
+  .topo .icone-topo{min-width:34px;padding-left:8px;padding-right:8px;gap:0}
   .pill{padding-left:10px;gap:6px}
   a.pill{padding:5px 13px}
-  #sala-nome{max-width:60px}
+  #sala-nome{max-width:56px;font-size:12px}
   .sala-nome{flex:none}
   .sala-nome svg{display:none}
-  .topo .sala-pill{padding-left:9px;padding-right:4px;gap:2px}
-  .topo .sala-pill .ic-mini{padding:5px}
+  .topo .sala-pill{padding-left:8px;padding-right:3px;gap:2px}
+  .topo .sala-pill .ic-mini{padding:4px}
   .ic-mini svg{width:15px;height:15px}
   .assento{padding:7px 9px 7px 7px;font-size:12px}
   .assento b{max-width:64px}
@@ -754,10 +839,11 @@ button.pill:hover{background:#fff}
   .marca-topo b{display:inline;font-size:14px}
   .topo{top:32px}
   #painel-timer{top:80px}
-  #painel-conta,#painel-pessoas,#painel-salas,#painel-livro{top:80px}
+  #painel-conta,#painel-pessoas,#painel-salas,#painel-nova,#painel-livro,#painel-montar{top:80px}
+  .chip-cfg small,.chip-cfg svg,.chip-cfg .lg{display:none}
+  .chip-cfg{padding:4px 8px}
   #cenarios{bottom:170px}
   .acoes .botao{padding:8px 8px;font-size:12.5px}
-  .config{grid-template-columns:repeat(2,1fr)}
   #painel-tarefas[data-aberto=true],#painel-chat[data-aberto=true]{width:min(300px,calc(100vw - 96px));z-index:10;bottom:216px;max-height:max(42px,calc(100dvh - var(--timer-fim,220px) - 224px))}
   body:has(#painel-chat[data-aberto=true]) #btn-foto,body:has(#painel-chat[data-aberto=true]) #btn-centralizar{display:none}
   body:has(.menu:not([hidden])) #btn-foto,body:has(.menu:not([hidden])) #btn-centralizar{display:none}
@@ -859,32 +945,36 @@ button.pill:hover{background:#fff}
   <div class="espaco"></div>
   <div class="pill vidro sala-pill">
     <span class="sala-nome" title="Código da sala"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 11 12 4l8 7v8.5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1z"/><path d="M10 20.5v-6h4v6"/></svg><span id="sala-nome">tarelete</span></span>
-    <button class="mini ic-mini abre" id="btn-convidar" type="button" aria-label="Copiar convite" title="Copiar o link de convite da sala"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/></svg><span class="rot">Copiar convite</span></button>
+    <button class="mini ic-mini abre" id="btn-nova" type="button" aria-haspopup="true" aria-expanded="false" aria-label="Nova sala" title="Criar uma sala (ou entrar numa pelo nome)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg><span class="rot">Nova sala</span></button>
     <button class="mini ic-mini abre" id="btn-pessoas" type="button" aria-haspopup="true" aria-expanded="false" aria-label="Pessoas na sala"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c0-3.6 2.9-6 6.5-6s6.5 2.4 6.5 6"/><path d="M16 4.6a3.5 3.5 0 0 1 0 6.8M18 14.3c2.1.7 3.5 2.6 3.5 5.7"/></svg><b id="pessoas-n">0</b><span class="rot">Pessoas</span></button>
-    <button class="mini ic-mini abre" id="btn-salas" type="button" aria-haspopup="true" aria-expanded="false" aria-label="Salas"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3.5H6.5A1.5 1.5 0 0 0 5 5v14a1.5 1.5 0 0 0 1.5 1.5H14"/><path d="M11 12h10M18 9l3 3-3 3"/></svg><span class="rot">Salas</span></button>
+    <button class="mini ic-mini abre" id="btn-salas" type="button" aria-haspopup="true" aria-expanded="false" aria-label="Salas ativas" title="Ver as salas com gente focando agora"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="2"/><path d="M8.2 8.2a5.4 5.4 0 0 0 0 7.6M15.8 8.2a5.4 5.4 0 0 1 0 7.6M5.2 5.2a9.6 9.6 0 0 0 0 13.6M18.8 5.2a9.6 9.6 0 0 1 0 13.6"/></svg><span class="rot">Salas ativas</span></button>
+    <button class="mini ic-mini abre" id="btn-convidar" type="button" aria-label="Copiar convite" title="Copiar o link de convite desta sala"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/></svg><span class="rot">Copiar convite</span></button>
   </div>
   <button class="pill vidro abre" id="btn-conta" type="button" aria-haspopup="true" aria-expanded="false" aria-label="Sua conta e moedas" hidden>
     <i class="moeda" aria-hidden="true"></i><b id="moedas">0</b><span id="usuario-nome" class="rot"></span>
   </button>
 </header>
 
-<div class="vidro" id="painel-salas" role="dialog" aria-label="Salas" hidden>
-  <h3>Salas agora</h3>
+<div class="vidro" id="painel-salas" role="dialog" aria-label="Salas ativas" hidden>
+  <h3>Salas ativas</h3>
   <p class="vazio" id="salas-carregando">Procurando salas…</p>
   <ul id="salas-lista"></ul>
   <p class="vazio" id="salas-vazio" hidden>Ninguém sentado à mesa em nenhuma sala agora.</p>
-  <h3 class="salas-sub">Trocar de sala</h3>
-  <p class="vazio">Você está na sala <b id="salas-atual"></b>.</p>
-  <form id="form-sala" autocomplete="off">
-    <label for="sala-codigo">Código da sala</label>
+  <p class="vazio salas-dica">Toque numa sala para entrar. Para abrir a sua, use o <b>+</b>.</p>
+</div>
+<div class="vidro" id="painel-nova" role="dialog" aria-label="Nova sala" hidden>
+  <h3>Nova sala</h3>
+  <form id="form-nova" autocomplete="off">
+    <label for="nova-nome">Nome da sala</label>
     <div class="sala-linha">
-      <input id="sala-codigo" type="text" inputmode="text" autocapitalize="none" autocorrect="off" spellcheck="false" maxlength="120" placeholder="ex.: tarelete">
-      <button class="botao principal" type="submit">Entrar</button>
+      <input id="nova-nome" type="text" autocapitalize="none" autocorrect="off" spellcheck="false" maxlength="120" placeholder="ex.: estudos da tarde">
+      <button class="mini ic-mini" id="nova-sortear" type="button" aria-label="Sortear um nome" title="Sortear um nome"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="3.5" width="17" height="17" rx="4"/><circle cx="8.5" cy="8.5" r="1" fill="currentColor"/><circle cx="15.5" cy="15.5" r="1" fill="currentColor"/><circle cx="12" cy="12" r="1" fill="currentColor"/></svg></button>
     </div>
-    <small id="sala-erro" role="alert" hidden></small>
+    <p class="nova-codigo" id="nova-codigo" hidden>No link fica: <b id="nova-codigo-v"></b></p>
+    <small id="nova-erro" role="alert" hidden></small>
+    <button class="botao principal" id="nova-comecar" type="submit">Começar</button>
   </form>
-  <p class="vazio">O código é o fim do link de convite, depois de <b>sala=</b>. Também dá para colar o link inteiro.</p>
-  <button class="botao" id="btn-nova-sala" type="button">Criar uma sala nova</button>
+  <p class="vazio">Se já existir uma sala com esse nome, você entra nela. Também dá para colar um link de convite. Depois é só copiar o convite (<svg class="ic-texto" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-label="ícone de corrente"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/></svg>) e mandar para quem vai focar junto.</p>
 </div>
 <div class="vidro" id="painel-pessoas" role="dialog" aria-label="Pessoas da sala" hidden>
   <h3>Pessoas na mesa</h3>
@@ -952,44 +1042,67 @@ button.pill:hover{background:#fff}
   <button class="chip-longa" id="chip-longa" type="button" hidden></button>
   <div class="acoes">
     <button class="botao principal" id="btn-principal" type="button">Iniciar</button>
-    <button class="botao" id="btn-ajustar" type="button" aria-controls="config" title="Mudar a quantidade de pomodoros e os tempos">Ajustar</button>
+    <button class="chip-cfg" id="btn-ajustar" type="button" aria-controls="painel-montar" aria-haspopup="dialog" aria-expanded="false" title="Montar a sessão: modelos prontos, tempos e quantidade de pomodoros"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></svg><span class="cfg-txt"><em>Ajustar<span class="lg"> tempos</span></em><span class="cfg-linha"><span id="cfg-resumo">4 × 25 min</span><small id="cfg-resumo2"></small></span></span><i aria-hidden="true">▾</i></button>
     <button class="botao" id="btn-pular" type="button" title="Pular para a próxima etapa">Pular</button>
     <button class="botao" id="btn-reiniciar" type="button" title="Zerar a sessão">Zerar</button>
-  </div>
-  <div class="config" id="config">
-    <div class="passo" data-campo="qtd" data-min="1" data-max="12" data-salto="1">
-      <label for="cfg-qtd">Pomodoros</label>
-      <div class="linha"><button type="button" data-d="-1" aria-label="Menos pomodoros">−</button><input id="cfg-qtd" type="number" inputmode="numeric" min="1" max="12" value="4"/><button type="button" data-d="1" aria-label="Mais pomodoros">+</button></div>
-    </div>
-    <div class="passo" data-campo="foco" data-min="1" data-max="120" data-salto="5">
-      <label for="cfg-foco">Foco (min)</label>
-      <div class="linha"><button type="button" data-d="-1" aria-label="Menos minutos de foco">−</button><input id="cfg-foco" type="number" inputmode="numeric" min="1" max="120" value="25"/><button type="button" data-d="1" aria-label="Mais minutos de foco">+</button></div>
-    </div>
-    <div class="passo" data-campo="pausa" data-min="1" data-max="60" data-salto="1">
-      <label for="cfg-pausa">Pausa curta (min)</label>
-      <div class="linha"><button type="button" data-d="-1" aria-label="Menos minutos de pausa">−</button><input id="cfg-pausa" type="number" inputmode="numeric" min="1" max="60" value="5"/><button type="button" data-d="1" aria-label="Mais minutos de pausa">+</button></div>
-    </div>
-    <div class="grupo-longa">
-      <div class="titulo-longa"><b>Pausa longa</b><span class="selo-longa">★ com atrações</span></div>
-      <div class="passo" data-campo="longa" data-min="1" data-max="90" data-salto="5">
-        <label for="cfg-longa">Duração (min)</label>
-        <div class="linha"><button type="button" data-d="-1" aria-label="Menos minutos de pausa longa">−</button><input id="cfg-longa" type="number" inputmode="numeric" min="1" max="90" value="15"/><button type="button" data-d="1" aria-label="Mais minutos de pausa longa">+</button></div>
-      </div>
-      <div class="passo" data-campo="cada" data-min="1" data-max="12" data-salto="1" title="A pausa longa (com atração no cenário) vem depois de quantos pomodoros">
-        <label for="cfg-cada">A cada (pomodoros)</label>
-        <div class="linha"><button type="button" data-d="-1" aria-label="Pausa longa depois de menos pomodoros">−</button><input id="cfg-cada" type="number" inputmode="numeric" min="1" max="12" value="4"/><button type="button" data-d="1" aria-label="Pausa longa depois de mais pomodoros">+</button></div>
-      </div>
-    </div>
-    <button id="btn-recolher" type="button" aria-controls="config" aria-label="Recolher os ajustes" title="Recolher os ajustes">▲</button>
   </div>
   <div class="rodape-timer">
     <span class="resumo" id="resumo"></span>
     <span class="ligas">
       <button class="liga abre" id="btn-som" type="button" aria-pressed="true" aria-label="Som do pomodoro" title="Sons do pomodoro: começo e fim do foco e das pausas"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z"/><path d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11"/></svg><span class="rot">Som</span></button>
       <button class="liga abre" id="btn-avisos" type="button" aria-pressed="false" aria-label="Avisos"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 16.5V11a6 6 0 0 1 12 0v5.5l1.5 2h-15z"/><path d="M10 20.5a2 2 0 0 0 4 0"/></svg><span class="rot">Avisos</span></button>
+      <button class="mini-abrir" id="btn-relogio" type="button" aria-haspopup="dialog" aria-expanded="false" aria-controls="menu-relogio" aria-label="Estilo do relógio" title="Estilo do relógio"><svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="13.5" r="7.5"/><path d="M12 10v3.5l2.4 1.8M9.5 3h5"/></svg><span>Relógio</span></button>
       <button class="mini-abrir" id="btn-mini" type="button" aria-pressed="false" title="Mini timer: uma janelinha que fica por cima de tudo, com o tempo, a pausa e a tarefa em foco" hidden><svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><rect x="12" y="11" width="7" height="6" rx="1" fill="currentColor" stroke="none"/></svg><span>Mini timer</span></button>
     </span>
   </div>
+</section>
+
+<section class="vidro" id="menu-relogio" role="dialog" aria-label="Estilo do relógio" hidden><h3>Estilo do relógio</h3></section>
+<section class="vidro" id="painel-montar" role="dialog" aria-label="Montar a sessão" hidden>
+  <div class="montar-topo"><h3>Montar a sessão</h3><button class="fechar-x" id="montar-fechar" type="button" aria-label="Fechar">×</button></div>
+  <div class="montar-qtd">
+    <div id="montar-pontos" aria-hidden="true"></div>
+    <div class="passo" data-campo="qtd" data-min="1" data-max="12" data-salto="1">
+        <label for="cfg-qtd">Pomodoros</label>
+        <div class="linha"><button type="button" data-d="-1" aria-label="Menos pomodoros">−</button><input id="cfg-qtd" type="number" inputmode="numeric" min="1" max="12"/><button type="button" data-d="1" aria-label="Mais pomodoros">+</button></div>
+    </div>
+  </div>
+  <div class="montar-meio">
+    <div class="tomate-area">
+      <canvas id="tomate" tabindex="0" aria-label="Tomate de girar: arraste para o lado, use a roda do mouse ou as setas para mudar os minutos"></canvas>
+      <p class="tomate-valor"><b id="tomate-num">25</b><small id="tomate-rot">min de pomodoro</small></p>
+    </div>
+    <div class="config" id="config">
+      <div class="passo tempo" data-campo="foco" data-min="1" data-max="120" data-salto="5">
+        <label for="cfg-foco">Pomodoro</label>
+        <div class="linha"><button type="button" data-d="-1" aria-label="Menos minutos de foco">−</button><input id="cfg-foco" type="number" inputmode="numeric" min="1" max="120"/><button type="button" data-d="1" aria-label="Mais minutos de foco">+</button></div>
+      </div>
+      <div class="passo tempo" data-campo="pausa" data-min="1" data-max="60" data-salto="1">
+        <label for="cfg-pausa">Pausa curta</label>
+        <div class="linha"><button type="button" data-d="-1" aria-label="Menos minutos de pausa curta">−</button><input id="cfg-pausa" type="number" inputmode="numeric" min="1" max="60"/><button type="button" data-d="1" aria-label="Mais minutos de pausa curta">+</button></div>
+      </div>
+      <div class="passo tempo" data-campo="longa" data-min="1" data-max="90" data-salto="5">
+        <label for="cfg-longa">★ Pausa longa</label>
+        <div class="linha"><button type="button" data-d="-1" aria-label="Menos minutos de pausa longa">−</button><input id="cfg-longa" type="number" inputmode="numeric" min="1" max="90"/><button type="button" data-d="1" aria-label="Mais minutos de pausa longa">+</button></div>
+      </div>
+      <div class="passo" data-campo="cada" data-min="1" data-max="12" data-salto="1">
+        <label for="cfg-cada" title="A pausa longa vem depois de quantos pomodoros">Longa depois de</label>
+        <div class="linha"><button type="button" data-d="-1" aria-label="Pausa longa depois de menos pomodoros">−</button><input id="cfg-cada" type="number" inputmode="numeric" min="1" max="12"/><button type="button" data-d="1" aria-label="Pausa longa depois de mais pomodoros">+</button></div>
+      </div>
+    </div>
+  </div>
+  <div class="montar-rotulo">Pré-definidos</div>
+  <div class="predefinidos">
+    <div class="predef" data-modelo="classico">
+      <button class="predef-escolher" type="button" aria-pressed="false"><b>Clássico</b><small></small></button>
+      <div class="linha sessoes" role="group" aria-label="Sessões do Clássico"><button type="button" data-d="-1" aria-label="Menos sessões">−</button><span class="n">2</span><button type="button" data-d="1" aria-label="Mais sessões">+</button></div>
+    </div>
+    <div class="predef" data-modelo="estendido">
+      <button class="predef-escolher" type="button" aria-pressed="false"><b>Estendido</b><small></small></button>
+      <div class="linha sessoes" role="group" aria-label="Sessões do Estendido"><button type="button" data-d="-1" aria-label="Menos sessões">−</button><span class="n">2</span><button type="button" data-d="1" aria-label="Mais sessões">+</button></div>
+    </div>
+  </div>
+  <p id="montar-total"></p>
 </section>
 
 <aside class="vidro painel" id="painel-tarefas" data-aberto="true" aria-label="Tarefas" hidden>
@@ -1042,6 +1155,7 @@ button.pill:hover{background:#fff}
   <button class="acao tarot" data-acao="foto" type="button" hidden>Posar para foto</button>
   <button class="acao abre" data-acao="pet" type="button" aria-label="Pet" aria-pressed="false" aria-haspopup="true" aria-expanded="false" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="6.3" cy="10.3" r="1.7"/><circle cx="9.6" cy="6" r="1.7"/><circle cx="14.4" cy="6" r="1.7"/><circle cx="17.7" cy="10.3" r="1.7"/><path d="M12 11.8c-2.6 0-5 2.9-5 5 0 1.6 1.4 2.4 2.9 2 .8-.2 1.4-.5 2.1-.5s1.3.3 2.1.5c1.5.4 2.9-.4 2.9-2 0-2.1-2.4-5-5-5z"/></svg><span class="rot">Pet</span></button>
   <button class="acao abre" data-acao="passear" type="button" aria-label="Passear" aria-haspopup="true" aria-expanded="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s-6.5-5.6-6.5-11a6.5 6.5 0 0 1 13 0c0 5.4-6.5 11-6.5 11z"/><circle cx="12" cy="10" r="2.4"/></svg><span class="rot">Passear</span></button>
+  <button class="acao abre" data-acao="radio" type="button" aria-label="Rádio" aria-haspopup="true" aria-expanded="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="8" width="18" height="12.5" rx="2.5"/><path d="M7 8 16.5 3.5"/><circle cx="15.5" cy="14.2" r="3"/><path d="M6.5 12.5h3.5M6.5 16h3.5"/></svg><span class="rot">Rádio</span></button>
   <button class="acao abre" data-acao="telao" type="button" aria-label="Telão" aria-haspopup="true" aria-expanded="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.5" y="4.5" width="19" height="12.5" rx="2"/><path d="M8 21h8M12 17v4"/></svg><span class="rot">Telão</span></button>
   <button class="acao abre" data-acao="lousa" type="button" aria-label="Quadro" title="Quadro branco da sala"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3.5" width="18" height="12" rx="1.5"/><path d="M12 15.5V20M8.5 21l3.5-4.5 3.5 4.5M7 8h6M7 11h9"/></svg><span class="rot">Quadro</span></button>
   <button class="acao abre" data-acao="humor" type="button" aria-label="Humor" aria-haspopup="true" aria-expanded="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M8.5 14.5a4.5 4.5 0 0 0 7 0"/><circle cx="9" cy="10" r=".9" fill="currentColor"/><circle cx="15" cy="10" r=".9" fill="currentColor"/></svg><span class="rot">Humor</span></button>
@@ -1052,6 +1166,7 @@ button.pill:hover{background:#fff}
 <div class="vidro menu" id="menu-pet" hidden></div>
 <div class="vidro menu" id="menu-div" hidden></div>
 <div class="vidro menu" id="menu-telao" hidden></div>
+<div class="vidro menu" id="menu-radio" role="dialog" aria-label="Rádio" hidden></div>
 <div class="vidro menu" id="menu-humor" hidden></div>
 <div class="vidro menu" id="menu-reagir" hidden></div>
 <div class="vidro" id="assentos" aria-label="Assentos da mesa"></div>
@@ -1304,6 +1419,6 @@ button.pill:hover{background:#fff}
   </div>
 </div>
 
-<script type="module" src="pomodoro/app.js?v=61"></script>
+<script type="module" src="pomodoro/app.js?v=62"></script>
 </body>
 </html>

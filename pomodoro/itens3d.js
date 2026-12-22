@@ -1,8 +1,8 @@
 // Modelos 3D dos itens do catálogo (snacks, diversões, plantas, computadores, pets e seus mimos),
 // as miniaturas usadas no guarda-roupa e na geladeira, e os "emotes" que flutuam sobre os personagens.
 import * as THREE from 'three';
-import { ITEM } from './catalogo.js?v=61';
-import { criarPersonagem } from './personagem.js?v=61';
+import { ITEM } from './catalogo.js?v=62';
+import { criarPersonagem } from './personagem.js?v=62';
 
 const TAU = Math.PI * 2;
 const M = (cor, o) => new THREE.MeshStandardMaterial(Object.assign({ color: cor, roughness: 0.7, metalness: 0 }, o));
@@ -31,6 +31,7 @@ export function descartarObjeto(obj) {
     if (o.geometry) o.geometry.dispose();
     // Luz que projeta sombra guarda um mapa de sombra na placa de vídeo: sem isto ele ficava para trás a cada troca de cenário.
     if (o.isLight && o.dispose) o.dispose();
+    if (o.isInstancedMesh) o.dispose();
     const ms = Array.isArray(o.material) ? o.material : o.material ? [o.material] : [];
     ms.forEach(m => {
       for (const k of ['map', 'emissiveMap', 'alphaMap', 'normalMap', 'roughnessMap', 'metalnessMap', 'aoMap', 'bumpMap']) if (m[k] && m[k].dispose) m[k].dispose();
@@ -960,6 +961,53 @@ const PROPS = {
     for (let i = 0; i < 5; i++) g.add(bola(mostarda, 0.006, 0.005, 0.01, i % 2 ? 0.006 : -0.006, 0.031, -0.05 + i * 0.025));
     g.userData = { onde: 'mao', pos: [0, -0.02, 0.03], firme: 0 };
     return g;
+  },
+  // Cafezinho do carrinho de coffee break, com um fio de vapor.
+  cafezinho() {
+    const branco = M('#fbf7ef', { roughness: 0.35 });
+    const g = grupo(malha(cil(0.032, 0.025, 0.055, 16), branco, 0, 0.0275, 0), malha(cil(0.029, 0.029, 0.004, 16), M('#5a3420', { roughness: 0.2 }), 0, 0.052, 0));
+    const asa = girar(malha(new THREE.TorusGeometry(0.015, 0.005, 6, 12), branco, 0.033, 0.03, 0), 0, 0, 0);
+    g.add(asa);
+    const vapor = new THREE.Mesh(esf(0.012, 8, 6), L('#ffffff', { transparent: true, opacity: 0.3, depthWrite: false }));
+    g.add(vapor);
+    g.userData = {
+      onde: 'mao', pos: [0, -0.035, 0.035], firme: 0,
+      animar(t) { const k = (t * 0.6) % 1; vapor.position.set(Math.sin(k * 6) * 0.006, 0.065 + k * 0.07, 0); vapor.scale.setScalar(0.7 + k * 1.3); vapor.material.opacity = 0.35 * (1 - k); }
+    };
+    return g;
+  },
+  // Taco: tortilha dobrada com carne, alface e tomate.
+  taco() {
+    const casca = new THREE.Mesh(esf(1, 16, 8), M('#f0c56a', { roughness: 0.85, side: THREE.DoubleSide }));
+    casca.geometry.dispose();
+    casca.geometry = new THREE.SphereGeometry(1, 16, 8, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2);
+    casca.scale.set(0.024, 0.056, 0.058);
+    casca.castShadow = true;
+    const g = grupo(casca, bola(M('#7a3f22', { roughness: 0.9 }), 0.016, 0.012, 0.05, 0, -0.006, 0), bola(M('#7cc35a', { roughness: 0.9 }), 0.019, 0.008, 0.046, 0, 0.002, 0));
+    const tomate = M('#e5533d', { roughness: 0.5 });
+    for (let i = 0; i < 4; i++) g.add(bola(tomate, 0.0065, 0.0055, 0.0065, (i % 2 ? 1 : -1) * 0.006, 0.007, -0.03 + i * 0.02));
+    g.scale.setScalar(1.3);
+    g.userData = { onde: 'mao', pos: [0, 0.012, 0.05], firme: 0 };
+    return g;
+  },
+  // Saquinho listrado de pipoca, transbordando.
+  pipoca() {
+    const c = document.createElement('canvas');
+    c.width = 64; c.height = 16;
+    const x = c.getContext('2d');
+    for (let i = 0; i < 8; i++) { x.fillStyle = i % 2 ? '#fbf7ef' : '#d8372d'; x.fillRect(i * 8, 0, 8, 16); }
+    const tex = new THREE.CanvasTexture(c);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    const saco = malha(cil(0.036, 0.027, 0.085, 16), M('#ffffff', { map: tex, roughness: 0.8 }), 0, 0.0425, 0);
+    const g = grupo(saco, malha(cil(0.034, 0.034, 0.006, 16), M('#fff1c2'), 0, 0.084, 0));
+    const milho = [M('#fff6dc', { roughness: 0.9 }), M('#ffe49a', { roughness: 0.9 })];
+    const geo = new THREE.IcosahedronGeometry(0.011, 0);
+    for (let i = 0; i < 11; i++) {
+      const a = i * 2.4, r = i < 5 ? 0.012 : 0.026;
+      g.add(girar(malha(geo, milho[i % 2], Math.cos(a) * r, 0.092 + (i < 5 ? 0.014 : 0) + (i % 3) * 0.003, Math.sin(a) * r), i, i * 2, 0));
+    }
+    g.userData = { onde: 'mao', pos: [0, -0.04, 0.035], firme: 0 };
+    return g;
   }
 };
 
@@ -1539,7 +1587,14 @@ export function fotoChar(cfg, quadro = 'cabeca', soCache = false) {
     p.grupo.updateMatrixWorld(true);
     const c = new THREE.Vector3(), cx = new THREE.Box3();
     let raio, dir;
-    if (quadro === 'cabeca') { cx.setFromObject(p.cabeca); cx.getCenter(c); raio = cx.getSize(V3).length() / 2; dir = [0.35, 0.12, 1]; }
+    if (quadro === 'cabeca') {
+      // Cabelo comprido e rabo não podem afastar o retrato: corta a caixa pouco abaixo do queixo e atrás da nuca.
+      cx.setFromObject(p.cabeca);
+      const cr = new THREE.Box3().setFromObject(p.cabeca.children[0]), alto = cr.max.y - cr.min.y;
+      cx.min.y = Math.max(cx.min.y, cr.min.y - alto * 0.06);
+      cx.min.z = Math.max(cx.min.z, cr.min.z - alto * 0.12);
+      cx.getCenter(c); raio = cx.getSize(V3).length() / 2; dir = [0.35, 0.12, 1];
+    }
     else if (quadro === 'rosto') { p.cabeca.getWorldPosition(c); c.y -= 0.035; c.z += 0.1; raio = 0.19; dir = [0.22, 0.03, 1]; }
     else if (quadro === 'corpo') { cx.setFromObject(p.grupo); cx.getCenter(c); raio = cx.getSize(V3).length() / 2 * 0.86; dir = [0.3, 0.1, 1]; }
     else {

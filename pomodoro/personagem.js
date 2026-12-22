@@ -1,13 +1,16 @@
 // Personagem "chibi" (cabeça grande, corpo curto), montado só com primitivas do three.js.
 // Origem do grupo = ponto do chão onde ele está; o personagem olha para +Z.
 import * as THREE from 'three';
-import { ITENS } from './catalogo.js?v=61';
-import { resolverRoupa, texturaRoupa, texturaTatuagem, VOLTA_INTEIRA, misturar } from './roupas.js?v=61';
+import { ITENS } from './catalogo.js?v=62';
+import { resolverRoupa, texturaRoupa, texturaTatuagem, VOLTA_INTEIRA, misturar } from './roupas.js?v=62';
 
 export const PELES = ['#ffe3cc', '#f7cba4', '#e3ab7e', '#c98a5a', '#9c623c', '#6d4329'];
 export const CORES_CABELO = ['#1f1b1b', '#4b2e1f', '#8b5a2b', '#d6a544', '#b8402a', '#e9e5dd', '#7b61ff', '#ff7eb6', '#27a69a'];
 export const CORES_ROUPA = ['#e5533d', '#f2a03d', '#f4d35e', '#58b368', '#2a9d8f', '#4a90d9', '#5b5bd6', '#b565d9', '#ff8fab', '#f5f1e8', '#3a3f4b'];
 export const CORES_CALCA = ['#2f3b52', '#4a5568', '#6b4f3a', '#1f1f24', '#c9b28a', '#5a7d5a', '#8a3b3b', '#f5f1e8', '#4a90d9'];
+export const CORES_ACESSORIO = ['#e5533d', '#f2a03d', '#f4d35e', '#58b368', '#2a9d8f', '#3d7fd9', '#2f3b52', '#6a4bc4', '#ff8fab', '#f5f1e8', '#8b5a2b', '#22252e'];
+// Acessórios que aceitam cor: a cor que vem de fábrica e o nome do pedaço que muda.
+export const ACESSORIO_COR = { bone: ['#e5533d', 'Cor do boné'], gorro: ['#3d7fd9', 'Cor do gorro'], chapeu: ['#e5533d', 'Cor da fita do chapéu'], mago: ['#6a4bc4', 'Cor do chapéu de mago'] };
 export const CORES_OLHOS = ['#1c1c22', '#5a3a22', '#a8672c', '#2f6fb5', '#49b0d8', '#2f8f5b', '#8fae3c', '#7a55c7', '#7d8794', '#d0497a'];
 export const CABELOS = [
   ['curto', 'Curto'], ['lateral', 'Repartido'], ['tigela', 'Tigela'], ['raspado', 'Raspado'], ['topete', 'Topete'], ['espetado', 'Espetado'],
@@ -77,6 +80,7 @@ export function normalizarChar(c) {
     baixo: umDe(c.baixo, BAIXOS, 'bx_calca'),
     traje: umDe(c.traje, TRAJES, ''),
     acessorio: umDe(c.acessorio, ACESSORIOS, 'nenhum'),
+    corAcessorio: cor(c.corAcessorio, ''),     // vazio: a cor de fábrica do acessório
     pulso: umDe(c.pulso, PULSOS, ''),
     tatuagem: umDe(c.tatuagem, TATUAGENS, '')
   };
@@ -96,7 +100,7 @@ export function charAleatorio(pode) {
     marca: Math.random() < 0.2 ? s(MARCAS.slice(1))[0] : 'nenhuma',
     camisa: s(CORES_ROUPA), calca: s(CORES_CALCA),
     top: s(doSlot('top')), baixo: s(doSlot('baixo')), traje: sorte < 0.25 ? s(doSlot('traje')) : '',
-    acessorio: s(doSlot('acessorio')), pulso: sorte > 0.7 ? s(doSlot('pulso')) : '', tatuagem: ''
+    acessorio: s(doSlot('acessorio')), corAcessorio: Math.random() < 0.5 ? s(CORES_ACESSORIO) : '', pulso: sorte > 0.7 ? s(doSlot('pulso')) : '', tatuagem: ''
   };
 }
 
@@ -125,13 +129,13 @@ function alturaLinear(g) {
 // Direções para os cachos: metade de cima da cabeça, sem cobrir o rosto.
 const CACHOS = (() => {
   const pts = [];
-  const n = 34;
+  const n = 62;
   for (let i = 0; i < n; i++) {
-    const y = 1 - (i / (n - 1)) * 1.25;
+    const y = 1 - (i / (n - 1)) * 1.28;
     const r = Math.sqrt(Math.max(0, 1 - y * y));
     const a = i * 2.39996;
     const x = Math.cos(a) * r, z = Math.sin(a) * r;
-    if (z > 0.45 && y < 0.5) continue;
+    if (z > 0.4 && y < 0.52) continue;
     pts.push([x, y, z]);
   }
   return pts;
@@ -142,6 +146,228 @@ const mistura = (a, b, t) => a + (b - a) * t;
 const saltar = x => { const c = 1.70158; return 1 + (c + 1) * Math.pow(x - 1, 3) + c * Math.pow(x - 1, 2); };
 // Sobe e desce uma vez dentro de cada ciclo de `periodo` segundos (0..1).
 const pulso = (s, periodo, a, b, c, d) => { const u = (s % periodo) / periodo; return suave(a, b, u) * (1 - suave(c, d, u)); };
+
+// ---------- Cabelo: texturas, casca contínua e mechas ----------
+// Sorteio com semente: o relevo (cinza) e a cor saem com os mesmos fios.
+function sorteio(semente) {
+  let s = semente >>> 0;
+  return () => {
+    s = (s + 0x6d2b79f5) >>> 0;
+    let t = Math.imul(s ^ (s >>> 15), s | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+const TEX_CABELO = new Map();
+// tipo: fios | cachos | raspado. cor = null dá o mapa de relevo (cinza), igual para todas as cores.
+function texturaCabelo(tipo, cor) {
+  const chave = tipo + (cor || 'relevo');
+  if (TEX_CABELO.has(chave)) return TEX_CABELO.get(chave);
+  const W = 256, H = 256;
+  const cv = document.createElement('canvas');
+  cv.width = W; cv.height = H;
+  const g = cv.getContext('2d');
+  const c = cor
+    ? { base: cor, escuro: misturar(cor, '#000000', 0.42), claro: misturar(cor, '#ffffff', 0.2), brilho: misturar(cor, '#ffffff', 0.38) }
+    : { base: '#808080', escuro: '#383838', claro: '#b4b4b4', brilho: '#9a9a9a' };
+  const rnd = sorteio(tipo === 'fios' ? 7 : tipo === 'cachos' ? 11 : 13);
+  g.fillStyle = c.base;
+  g.fillRect(0, 0, W, H);
+  // Repete o traço deslocado para a textura emendar sem costura nas bordas.
+  const emenda = (desenhar, ambos) => { for (const dx of [-W, 0, W]) for (const dy of ambos ? [-H, 0, H] : [0]) desenhar(dx, dy); };
+  if (tipo === 'fios') {
+    // Fios descendo do cocuruto (v = 0) para as pontas.
+    for (let i = 0; i < 150; i++) {
+      const x0 = rnd() * W, escuro = rnd() < 0.68, larg = 0.8 + rnd() * 1.8, onda = 1 + rnd() * 2.5, fase = rnd() * TAU;
+      g.strokeStyle = escuro ? c.escuro : c.claro;
+      g.globalAlpha = escuro ? 0.22 + rnd() * 0.3 : 0.18 + rnd() * 0.22;
+      g.lineWidth = larg;
+      emenda(dx => {
+        g.beginPath();
+        for (let y = 0; y <= H; y += 8) {
+          const x = x0 + dx + Math.sin(y / H * TAU * onda + fase) * 2.2;
+          if (y === 0) g.moveTo(x, y); else g.lineTo(x, y);
+        }
+        g.stroke();
+      });
+    }
+    // Anel de brilho perto do alto da cabeça, feito de risquinhos no sentido dos fios.
+    g.globalAlpha = 0.16;
+    g.fillStyle = c.brilho;
+    g.fillRect(0, H * 0.115, W, H * 0.07);
+    for (let i = 0; i < 120; i++) {
+      const x0 = rnd() * W, y0 = H * (0.1 + rnd() * 0.05), comp = H * (0.05 + rnd() * 0.07);
+      g.strokeStyle = c.brilho;
+      g.globalAlpha = 0.35 + rnd() * 0.4;
+      g.lineWidth = 1 + rnd() * 2;
+      g.lineCap = 'round';
+      emenda(dx => { g.beginPath(); g.moveTo(x0 + dx, y0); g.lineTo(x0 + dx + (rnd() - 0.5) * 2, y0 + comp); g.stroke(); });
+    }
+  } else if (tipo === 'cachos') {
+    // Cachinhos: arcos em C, sombra embaixo e luz em cima.
+    g.lineCap = 'round';
+    for (let i = 0; i < 330; i++) {
+      const x0 = rnd() * W, y0 = rnd() * H, r = 3.5 + rnd() * 5.5, a = rnd() * TAU, volta = Math.PI * (1.1 + rnd() * 0.6);
+      emenda((dx, dy) => {
+        g.globalAlpha = 0.5;
+        g.strokeStyle = c.escuro;
+        g.lineWidth = 2.2;
+        g.beginPath(); g.arc(x0 + dx, y0 + dy + 1, r, a, a + volta); g.stroke();
+        g.globalAlpha = 0.42;
+        g.strokeStyle = c.brilho;
+        g.lineWidth = 1.3;
+        g.beginPath(); g.arc(x0 + dx - 0.6, y0 + dy - 0.8, r * 0.8, a + 0.4, a + volta * 0.7); g.stroke();
+      }, true);
+    }
+  } else {
+    // Raspado: pontinhos de fio curto.
+    for (let i = 0; i < 4200; i++) {
+      const x = rnd() * W, y = rnd() * H;
+      g.globalAlpha = 0.25 + rnd() * 0.35;
+      g.fillStyle = rnd() < 0.8 ? c.escuro : c.claro;
+      g.fillRect(x, y, 1.4, 1.4);
+    }
+  }
+  g.globalAlpha = 1;
+  const t = new THREE.CanvasTexture(cv);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  if (tipo === 'cachos') t.repeat.set(1.7, 1.7);
+  t.anisotropy = 4;
+  if (cor) t.colorSpace = THREE.SRGBColorSpace;
+  TEX_CABELO.set(chave, t);
+  return t;
+}
+
+const GRAU = Math.PI / 180;
+// Curva suave por pontos [graus, valor] de 0 (testa) a 180 (nuca); simétrica entre os lados.
+// Com `assim`, os pontos vão de -180 a 180 e cada lado tem o seu desenho.
+const curva = (pts, assim) => th => {
+  const a = (assim ? th : Math.abs(th)) / GRAU;
+  if (a <= pts[0][0]) return pts[0][1];
+  for (let i = 1; i < pts.length; i++) if (a <= pts[i][0]) {
+    const [a0, v0] = pts[i - 1], [a1, v1] = pts[i];
+    const t = (a - a0) / (a1 - a0);
+    return mistura(v0, v1, t * t * (3 - 2 * t));
+  }
+  return pts[pts.length - 1][1];
+};
+// Dente de serra arredondado (0..1) para recortar pontas de mecha; n pontas por volta.
+const dentes = (th, n, fase = 0) => { const u = ((th / TAU) * n + fase) % 1; const v = 1 - Math.abs((u < 0 ? u + 1 : u) * 2 - 1); return v * v * (3 - 2 * v); };
+const sino = (x, w) => Math.exp(-(x * x) / (w * w));
+
+// Casca de cabelo colada ao crânio (raio 1 = pele, em raios de cabeça), sem buracos.
+// Para cada direção θ (0 = testa, positivo para a direita do boneco) o perfil sai do cocuruto e desce
+// até linha(θ); se queda(θ) > 0, continua caindo reto como cortina. esp(θ, φ, d) dá o afastamento.
+// Onde não há queda, a borda dobra para dentro da cabeça: o fio "nasce" da pele, com beirada redonda.
+function cascaGeo(o) {
+  const NU = o.nu || 96, NA = o.na || 30, NQ = o.queda ? (o.nq || 18) : 0, NV = NA + NQ;
+  const dobraDe = typeof o.dobra === 'function' ? o.dobra : () => o.dobra || 0.13, dentro = 0.955;
+  const n = (NU + 1) * (NV + 1);
+  const pos = new Float32Array(n * 3), uv = new Float32Array(n * 2);
+  const d = new THREE.Vector3(), P = new THREE.Vector3();
+  for (let i = 0; i <= NU; i++) {
+    const th = (i / NU) * TAU - Math.PI;            // costura na nuca
+    const phi1 = o.linha(th), dobra = dobraDe(th);
+    const q = o.queda ? Math.max(0, o.queda(th)) : 0;
+    const prende = 1 - suave(0, 0.22, q);           // 1 = borda presa na pele
+    let arco = 0, ant = null;
+    const grava = (j, x, y, z) => {
+      const k = (i * (NV + 1) + j);
+      if (ant) arco += Math.hypot(x - ant[0], y - ant[1], z - ant[2]);
+      ant = [x, y, z];
+      pos[k * 3] = x; pos[k * 3 + 1] = y; pos[k * 3 + 2] = z;
+      uv[k * 2] = (i / NU) * 2;
+      uv[k * 2 + 1] = arco / 4;
+    };
+    for (let j = 0; j <= NA; j++) {
+      // Mais divisões perto da borda, onde ela faz a curva para dentro.
+      const s = 1 - Math.pow(1 - j / NA, 1.5);
+      const phi = s * phi1;
+      d.set(Math.sin(phi) * Math.sin(th), Math.cos(phi), Math.sin(phi) * Math.cos(th));
+      let k = o.esp(th, phi, d);
+      const w = suave(phi1 - dobra, phi1, phi) * prende;
+      if (w > 0) k = dentro + (k - dentro) * Math.sqrt(Math.max(0, 1 - w * w));
+      grava(j, d.x * k, d.y * k, d.z * k);
+    }
+    if (NQ) {
+      const ultimo = (i * (NV + 1) + NA) * 3;
+      P.set(pos[ultimo], pos[ultimo + 1], pos[ultimo + 2]);
+      const r0 = Math.hypot(P.x, P.z) || 1e-6, ux = P.x / r0, uz = P.z / r0;
+      for (let j = 1; j <= NQ; j++) {
+        const t = j / NQ;
+        const queda = q * t;
+        let r = r0 * (1 + (o.abre || 0) * t) + (o.onda ? o.onda(th, queda, t) * Math.min(1, q * 2) : 0);
+        // Pontas viradas para dentro no fim da cortina.
+        const fim = suave(1 - (o.curvaFim || 0.25), 1, t);
+        r -= (o.dobraFim || 0.08) * fim * fim * Math.min(1, q * 3);
+        grava(NA + j, ux * r, P.y - queda * (1 - 0.15 * fim * fim), uz * r);
+      }
+    }
+  }
+  const idx = [];
+  for (let i = 0; i < NU; i++) for (let j = 0; j < NV; j++) {
+    const a = i * (NV + 1) + j, b = (i + 1) * (NV + 1) + j;
+    idx.push(a, a + 1, b, b, a + 1, b + 1);
+  }
+  const geom = new THREE.BufferGeometry();
+  geom.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  geom.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+  geom.setIndex(idx);
+  geom.scale(R, R, R);
+  geom.computeVertexNormals();
+  // Junta as normais da costura e do cocuruto para não aparecer vinco.
+  const nn = geom.attributes.normal, v = new THREE.Vector3(), w = new THREE.Vector3();
+  for (let j = 0; j <= NV; j++) {
+    const a = j, b = NU * (NV + 1) + j;
+    v.fromBufferAttribute(nn, a).add(w.fromBufferAttribute(nn, b)).normalize();
+    nn.setXYZ(a, v.x, v.y, v.z); nn.setXYZ(b, v.x, v.y, v.z);
+  }
+  v.set(0, 0, 0);
+  for (let i = 0; i <= NU; i++) v.add(w.fromBufferAttribute(nn, i * (NV + 1)));
+  v.normalize();
+  for (let i = 0; i <= NU; i++) nn.setXYZ(i * (NV + 1), v.x, v.y, v.z);
+  geom.computeBoundingSphere();
+  return geom;
+}
+
+// Mecha (rabo, chiquinha, espeto): tubo que segue os pontos (em R) e afina conforme `raios` (em R).
+function mechaGeo(pts, raios, seg = 28, lados = 14, achata = 1) {
+  const c = new THREE.CatmullRomCurve3(pts.map(p => new THREE.Vector3(p[0] * R, p[1] * R, p[2] * R)));
+  const fr = c.computeFrenetFrames(seg, false);
+  const pos = [], uv = [], idx = [];
+  const raio = t => {
+    const x = t * (raios.length - 1), i = Math.min(raios.length - 2, Math.floor(x)), f = x - i;
+    return mistura(raios[i], raios[i + 1], f * f * (3 - 2 * f)) * R;
+  };
+  for (let i = 0; i <= seg; i++) {
+    const t = i / seg, P = c.getPointAt(t), r = raio(t), N = fr.normals[i], B = fr.binormals[i];
+    for (let j = 0; j <= lados; j++) {
+      const a = (j / lados) * TAU, cs = Math.cos(a) * r * achata, sn = Math.sin(a) * r;
+      pos.push(P.x + cs * N.x + sn * B.x, P.y + cs * N.y + sn * B.y, P.z + cs * N.z + sn * B.z);
+      uv.push(j / lados, t * 0.6);
+    }
+  }
+  for (let i = 0; i < seg; i++) for (let j = 0; j < lados; j++) {
+    const a = i * (lados + 1) + j, b = a + lados + 1;
+    idx.push(a, b, a + 1, b, b + 1, a + 1);
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  g.setIndex(idx);
+  g.computeVertexNormals();
+  return g;
+}
+
+// Membro inteiriço: esfera r1 no topo (y = 0), esfera r2 em y = -L e o cone tangente entre elas.
+// Com a junta no centro das esferas, dobrar o cotovelo ou o joelho não abre nem amassa nada.
+function membroGeo(r1, r2, L, lados = 20, arco = 8) {
+  const a = Math.asin(Math.max(-0.95, Math.min(0.95, (r1 - r2) / L)));
+  const pts = [];
+  for (let i = 0; i <= arco; i++) { const t = -Math.PI / 2 + (a + Math.PI / 2) * (i / arco); pts.push(new THREE.Vector2(Math.max(1e-5, r2 * Math.cos(t)), -L + r2 * Math.sin(t))); }
+  for (let i = 0; i <= arco; i++) { const t = a + (Math.PI / 2 - a) * (i / arco); pts.push(new THREE.Vector2(Math.max(1e-5, r1 * Math.cos(t)), r1 * Math.sin(t))); }
+  return alturaLinear(new THREE.LatheGeometry(pts, lados));
+}
 
 // opcoes.pronto: já nasce do tamanho final (retratos do guarda-roupa).
 export function criarPersonagem(cfgInicial, opcoes) {
@@ -170,6 +396,11 @@ export function criarPersonagem(cfgInicial, opcoes) {
     texs.push(t);
     return mat('#ffffff', Object.assign({ map: t }, extra));
   };
+  // Cabelo com textura de fios (ou cachos, ou raspado) e relevo; dos dois lados por causa das cortinas.
+  const matCabelo = (cor, tipo) => mat('#ffffff', {
+    map: texturaCabelo(tipo, cor), bumpMap: texturaCabelo(tipo, null), bumpScale: tipo === 'fios' ? 1.6 : 0.8,
+    roughness: tipo === 'raspado' ? 0.95 : 0.58, side: THREE.DoubleSide
+  });
   const malha = (g, m, x = 0, y = 0, z = 0) => {
     const o = new THREE.Mesh(g, m);
     o.position.set(x, y, z);
@@ -181,140 +412,216 @@ export function criarPersonagem(cfgInicial, opcoes) {
   const cilindroGeo = () => geo('cil', () => new THREE.CylinderGeometry(1, 1, 1, 26));
   const caixaGeo = () => geo('cx', () => new THREE.BoxGeometry(1, 1, 1));
 
-  function cabelo(grupo, m, comChapeu) {
-    // Medidas em "raios de cabeça".
-    const E = (r, x, y, z, sx = 1, sy = 1, sz = 1) => {
+  // Cortes de cabelo: uma casca inteira no formato do crânio (sem falhas) + mechas, coques e tranças.
+  function cabelo(grupo, m, comChapeu, sxC) {
+    const estilo = cfg.cabelo;
+    if (estilo === 'careca') return;
+    const ch = comChapeu ? 'c' : '';
+    const G2 = GRAU;
+    const casca = (nome, conf, mm = m) => {
+      const c = malha(geo('casca-' + estilo + nome + ch, () => cascaGeo(conf)), mm);
+      c.scale.set(sxC, 0.95, 0.99);
+      grupo.add(c);
+      return c;
+    };
+    const mecha = (nome, pts, raios, o = {}) => {
+      const c = malha(geo('mecha-' + estilo + nome + ch, () => mechaGeo(pts, raios, o.seg, o.lados, o.achata)), m);
+      grupo.add(c);
+      return c;
+    };
+    const bola = (r, x, y, z, sx = 1, sy = 1, sz = 1) => {
       const e = malha(esferaGeo(), m, x * R, y * R, z * R);
       e.scale.set(r * sx * R, r * sy * R, r * sz * R);
       grupo.add(e);
       return e;
     };
-    const calota = () => {
-      const c = malha(geo('calota', () => new THREE.SphereGeometry(R * 1.05, 24, 14, 0, TAU, 0, Math.PI * 0.52)), m);
-      c.rotation.x = -0.45;
-      grupo.add(c);
+    let mPrende = null;
+    const elastico = (x, y, z, r, rx = 0, ry = 0) => {
+      if (!mPrende) mPrende = mat('#e5533d', { roughness: 0.45 });
+      const t = malha(geo('elastico', () => new THREE.TorusGeometry(1, 0.34, 8, 20)), mPrende, x * R, y * R, z * R);
+      t.scale.setScalar(r * R);
+      t.rotation.set(rx, ry, 0);
+      grupo.add(t);
     };
-    // Capacete aberto na frente (o rosto fica de fora): raio em R, até onde desce, abertura.
-    const capacete = (raio, desce, abertura, y = 0, z = 0) => {
-      const g = new THREE.SphereGeometry(raio * R, 24, 14, Math.PI / 2 + abertura, TAU - abertura * 2, 0, Math.PI * desce);
-      const c = malha(g, m, 0, y * R, z * R);
-      c.material = m;
-      c.userData.propria = true; // geometria só deste personagem
-      grupo.add(c);
-      return c;
+    // Coque: bola de cabelo apontada na direção `dir`, com a volta torcida na base.
+    const coque = (nome, dir, dist, r) => {
+      const n = new THREE.Vector3(...dir).normalize();
+      const b = bola(r, n.x * dist, n.y * dist, n.z * dist);
+      b.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), n);
+      const anel = malha(geo('anelCoque', () => new THREE.TorusGeometry(1, 0.36, 10, 22)), m, n.x * (dist - r * 0.72) * R, n.y * (dist - r * 0.72) * R, n.z * (dist - r * 0.72) * R);
+      anel.scale.setScalar(r * 0.74 * R);
+      anel.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), n);
+      grupo.add(anel);
     };
-    const franja = () => { if (!comChapeu) E(0.5, 0, 0.66, 0.7, 1.75, 0.42, 0.6); };
-    switch (cfg.cabelo) {
-      case 'curto':
-        calota();
-        if (!comChapeu) E(0.465, 0.14, 0.72, 0.63, 1.55, 0.5, 0.85).rotation.z = -0.18;
+    // Franja em pontas: abaixa a linha do cabelo em mechas entre os ângulos a e b (graus).
+    const franja = (n, amp, a = -48, b = 48, fase = 0.5) => th => {
+      if (comChapeu || th < a * G2 || th > b * G2) return 0;
+      const meio = (a + b) / 2 * G2, meia = (b - a) / 2 * G2;
+      return dentes(th, n, fase) * amp * G2 * (1 - Math.pow(Math.abs(th - meio) / meia, 3));
+    };
+    const cima = d => suave(0.25, 1, d.y);
+    // Risca: um sulco fino na linha x = xr (só onde `onde` > 0).
+    const risca = (d, xr, onde) => comChapeu ? 0 : 0.032 * sino(d.x - xr, 0.06) * onde;
+    const LADOS_CURTOS = [[56, 80], [66, 95], [80, 84], [100, 82], [135, 99], [180, 110]];
+    switch (estilo) {
+      case 'curto': {
+        const L = curva([[0, 63], [38, 66], ...LADOS_CURTOS]), F = franja(26, 7);
+        casca('', { linha: th => L(th) * G2 + F(th),
+          esp: (th, phi, d) => comChapeu ? 1.035 : 1.06 + 0.05 * cima(d) + 0.03 * suave(0.3, 0.9, d.z) * suave(0.2, 0.6, d.y) });
+        if (!comChapeu) mecha('topo', [[0.05, 0.86, -0.42], [0.08, 1.16, -0.5], [0.2, 1.28, -0.42]], [0.12, 0.08, 0], { seg: 10, lados: 8 });
         break;
-      case 'longo':
-        calota();
-        E(1, 0, -0.51, -0.33, 1.04, 1.3, 0.66);
-        E(0.326, 0.86, -0.56, 0.14, 0.8, 2.1, 1);
-        E(0.326, -0.86, -0.56, 0.14, 0.8, 2.1, 1);
+      }
+      case 'lateral': {
+        const L = curva([[-180, 110], [-135, 99], [-100, 82], [-80, 84], [-66, 95], [-56, 80], [-40, 60], [-20, 61], [0, 67], [20, 75], [40, 83], [55, 88], [66, 95], [80, 84], [100, 82], [135, 99], [180, 110]], true);
+        const F = franja(24, 8, -22, 58, 0.3);
+        casca('', { linha: th => L(th) * G2 + F(th),
+          esp: (th, phi, d) => comChapeu ? 1.035 : 1.06 + 0.045 * cima(d) + 0.075 * sino(d.x - 0.25, 0.38) * suave(0.1, 0.7, d.z) * suave(0, 0.5, d.y)
+            - risca(d, -0.33, suave(-0.3, 0.2, d.z) * suave(0.25, 0.55, d.y)) });
         break;
-      case 'chanel':
-        calota();
-        capacete(1.1, 0.7, 0.8, 0, -0.03);
-        franja();
+      }
+      case 'tigela': {
+        const L = curva([[0, 72], [40, 76], [70, 90], [100, 94], [180, 100]]);
+        casca('', { linha: th => L(th) * G2, dobra: 0.2,
+          esp: (th, phi, d) => comChapeu ? 1.06 : 1.12 + 0.035 * cima(d) });
         break;
-      case 'coque':
-        calota();
-        if (comChapeu) E(0.37, 0, -0.14, -1.09);
-        else E(0.42, 0, 1.05, -0.4);
+      }
+      case 'raspado': {
+        const L = curva([[0, 60], [40, 63], ...LADOS_CURTOS]);
+        casca('', { linha: th => L(th) * G2, dobra: 0.05, esp: () => 1.016 });
         break;
-      case 'rabo':
-        calota();
-        E(0.28, 0, 0.33, -1.05);
-        E(0.28, 0, -0.33, -1.28, 0.85, 2.3, 0.85).rotation.x = 0.4;
+      }
+      case 'topete': {
+        const L = curva([[0, 56], [40, 62], ...LADOS_CURTOS]);
+        casca('', { linha: th => L(th) * G2, dobra: 0.12,
+          esp: (th, phi, d) => comChapeu ? 1.035 : 1.045 + 0.02 * cima(d) + 0.36 * sino(d.x, 0.42) * suave(-0.35, 0.55, d.z) * suave(0.2, 0.62, d.y) });
         break;
-      case 'chiquinhas':
-        calota();
-        franja();
-        for (const lado of [1, -1]) {
-          E(0.34, lado * 1.08, 0.22, -0.15);
-          E(0.3, lado * 1.22, -0.38, -0.15, 0.9, 1.7, 0.9).rotation.z = lado * 0.25;
+      }
+      case 'espetado': {
+        const L = curva([[0, 62], [40, 66], ...LADOS_CURTOS]), F = franja(20, 13, -55, 55);
+        casca('', { linha: th => L(th) * G2 + F(th), esp: (th, phi, d) => comChapeu ? 1.035 : 1.07 + 0.03 * cima(d) });
+        if (!comChapeu) {
+          const pontas = [[0, 1, 0.15], [0.42, 0.86, 0.3], [-0.42, 0.86, 0.3], [0.5, 0.8, -0.3], [-0.5, 0.8, -0.3], [0, 0.82, -0.55], [0.18, 0.74, 0.62],
+            [-0.26, 0.7, 0.62], [0.78, 0.52, 0.08], [-0.78, 0.52, 0.08], [0.32, 0.5, -0.8], [-0.32, 0.5, -0.8], [0, 0.95, -0.22]];
+          pontas.forEach((p, i) => {
+            const v = new THREE.Vector3(...p).normalize();
+            const ponto = (k, sobe) => [v.x * k, v.y * k + sobe, v.z * k - sobe];
+            mecha('p' + i, [ponto(0.8, 0), ponto(1.25, 0.05), ponto(1.66, 0.11)], [0.28, 0.18, 0], { seg: 10, lados: 10 });
+          });
         }
         break;
-      case 'cacheado':
+      }
+      case 'moicano': {
+        const L = curva([[0, 60], [40, 63], ...LADOS_CURTOS]);
+        casca('lados', { linha: th => L(th) * G2, dobra: 0.05, esp: () => 1.016 }, matCabelo(misturar(cfg.corCabelo, cfg.pele, 0.3), 'raspado'));
+        if (!comChapeu) casca('', { linha: th => L(th) * G2 - 3 * G2, dobra: 0.05, nu: 144, na: 40,
+          esp: (th, phi, d) => {
+            const ao = Math.atan2(d.z, d.y);   // ao longo da crista: + testa, - nuca
+            const alt = 0.56 * suave(1.12, 0.7, ao) * suave(-2.05, -1.45, ao) * (0.55 + 0.45 * dentes(ao, 13, 0.25));
+            return 0.99 + alt * sino(d.x, 0.12 + 0.03 * suave(0.5, 1, d.y));
+          } });
+        break;
+      }
+      case 'chanel': {
+        const L = curva([[0, 72], [42, 74], [56, 90], [70, 94], [180, 94]]);
+        const Q = curva([[0, 0], [50, 0], [68, 0.66], [180, 0.66]]);
+        casca('', { linha: th => L(th) * G2, queda: Q, abre: 0.04, dobraFim: 0.1, curvaFim: 0.35,
+          esp: (th, phi, d) => comChapeu ? 1.05 : 1.09 + 0.03 * cima(d) });
+        break;
+      }
+      case 'longo': {
+        const L = curva([[0, 55], [20, 58], [45, 78], [58, 92], [180, 92]]);
+        const Q = curva([[0, 0], [48, 0], [70, 1.1], [105, 1.15], [150, 2.0], [180, 2.1]]);
+        casca('', { linha: th => L(th) * G2, queda: th => Q(th) * (1 - 0.07 * dentes(th, 40)), abre: 0.1, dobraFim: 0.05, nq: 22,
+          esp: (th, phi, d) => (comChapeu ? 1.045 : 1.075 + 0.03 * cima(d)) - risca(d, 0, suave(0, 0.3, d.z) * suave(0.35, 0.7, d.y)) });
+        break;
+      }
+      case 'ondulado': {
+        const L = curva([[-180, 92], [-58, 92], [-44, 78], [-25, 60], [0, 62], [20, 70], [40, 80], [56, 92], [180, 92]], true);
+        const Q = curva([[-180, 1.45], [-150, 1.4], [-100, 0.95], [-70, 0.9], [-50, 0], [48, 0], [68, 0.9], [100, 0.95], [150, 1.4], [180, 1.45]], true);
+        const F = franja(22, 6, -30, 50, 0.2);
+        casca('', { linha: th => L(th) * G2 + F(th), queda: th => Q(th) * (1 - 0.12 * dentes(th, 16)), abre: 0.12, dobraFim: 0.07, nq: 24,
+          onda: (th, q, t) => 0.07 * Math.sin(q * 6.5 + Math.sin(th * 7) * 0.6) * suave(0, 0.2, t),
+          esp: (th, phi, d) => comChapeu ? 1.045 : 1.08 + 0.035 * cima(d) + 0.04 * sino(d.x - 0.2, 0.35) * suave(0.2, 0.8, d.z) * suave(0, 0.5, d.y) });
+        break;
+      }
+      case 'coque': {
+        const L = curva([[0, 54], [38, 58], ...LADOS_CURTOS]);
+        casca('', { linha: th => L(th) * G2, esp: (th, phi, d) => comChapeu ? 1.035 : 1.055 + 0.02 * cima(d) });
+        if (comChapeu) coque('c', [0, -0.1, -1], 1.22, 0.36);
+        else coque('c', [0, 0.92, -0.42], 1.24, 0.44);
+        break;
+      }
+      case 'coques': {
+        const L = curva([[0, 64], [38, 67], ...LADOS_CURTOS]), F = franja(28, 6, -45, 45);
+        casca('', { linha: th => L(th) * G2 + F(th),
+          esp: (th, phi, d) => (comChapeu ? 1.035 : 1.055 + 0.02 * cima(d)) - risca(d, 0, suave(-0.5, -0.1, d.z)) });
+        for (const lado of [1, -1]) {
+          if (comChapeu) coque('c' + lado, [lado * 0.9, -0.1, -0.55], 1.18, 0.3);
+          else coque('c' + lado, [lado * 0.62, 0.78, -0.12], 1.2, 0.36);
+        }
+        break;
+      }
+      case 'rabo': {
+        const L = curva([[0, 58], [38, 62], ...LADOS_CURTOS]), F = franja(30, 6, -45, 25, 0.1);
+        casca('', { linha: th => L(th) * G2 + F(th), esp: (th, phi, d) => comChapeu ? 1.035 : 1.055 + 0.025 * cima(d) });
+        const y0 = comChapeu ? -0.05 : 0.38;
+        elastico(0, y0, -1.06, 0.17);
+        mecha('', [[0, y0, -0.9], [0, y0 - 0.02, -1.18], [0, y0 - 0.3, -1.42], [0, y0 - 0.85, -1.44], [0, y0 - 1.35, -1.25]], [0.2, 0.26, 0.27, 0.2, 0]);
+        break;
+      }
+      case 'chiquinhas': {
+        const L = curva([[0, 66], [38, 69], ...LADOS_CURTOS]), F = franja(30, 6, -45, 45);
+        casca('', { linha: th => L(th) * G2 + F(th),
+          esp: (th, phi, d) => (comChapeu ? 1.035 : 1.055 + 0.02 * cima(d)) - risca(d, 0, suave(-0.5, -0.1, d.z)) });
+        const y0 = comChapeu ? 0 : 0.2;
+        for (const lado of [1, -1]) {
+          elastico(lado * 1.12, y0, -0.32, 0.15, 0, Math.PI / 2);
+          mecha('l' + lado, [[lado * 0.92, y0, -0.3], [lado * 1.16, y0, -0.32], [lado * 1.4, y0 - 0.16, -0.3], [lado * 1.52, y0 - 0.62, -0.25], [lado * 1.44, y0 - 1.08, -0.18]],
+            [0.17, 0.22, 0.25, 0.18, 0]);
+        }
+        break;
+      }
+      case 'trancas': {
+        const L = curva([[0, 64], [38, 67], [56, 82], [66, 96], [80, 92], [100, 100], [135, 104], [180, 110]]), F = franja(30, 6, -45, 45);
+        casca('', { linha: th => L(th) * G2 + F(th),
+          esp: (th, phi, d) => (comChapeu ? 1.035 : 1.055 + 0.02 * cima(d)) - risca(d, 0, suave(-0.5, -0.1, d.z)) });
+        for (const lado of [1, -1]) {
+          const ini = new THREE.Vector3(lado * 1.0, -0.2, -0.36), fim = new THREE.Vector3(lado * 1.12, -1.5, -0.24);
+          const n = 7;
+          for (let i = 0; i < n; i++) {
+            const t = (i + 0.4) / n, p = ini.clone().lerp(fim, t), r = 0.2 - 0.045 * t;
+            bola(r, p.x, p.y, p.z, 1, 1.5, 0.92).rotation.z = (i % 2 ? 1 : -1) * 0.55;
+          }
+          elastico(fim.x, fim.y - 0.04, fim.z, 0.12, Math.PI / 2);
+          mecha('t' + lado, [[fim.x, fim.y - 0.02, fim.z], [fim.x * 1.01, fim.y - 0.2, fim.z], [fim.x * 1.03, fim.y - 0.4, fim.z + 0.02]], [0.1, 0.14, 0], { seg: 10, lados: 10 });
+        }
+        break;
+      }
+      case 'cacheado': {
+        const L = curva([[0, 58], [40, 62], [56, 80], [66, 94], [80, 86], [100, 86], [135, 102], [180, 112]]);
+        casca('', { linha: th => L(th) * G2, dobra: 0.16, esp: (th, phi, d) => comChapeu ? 1.05 : 1.1 + 0.05 * cima(d) });
         for (const [x, y, z] of CACHOS) {
           if (comChapeu && y > 0.15) continue;
-          E(0.38, x * 0.92, y * 0.92, z * 0.92);
+          bola(0.27, x * 1.04, y * 1.0, z * 1.0);
+        }
+        if (!comChapeu) for (let a = -48; a <= 48; a += 16) {
+          const th = a * G2, ph = 60 * G2;
+          bola(0.19, Math.sin(ph) * Math.sin(th) * 1.08, Math.cos(ph) * 1.02, Math.sin(ph) * Math.cos(th) * 1.06);
         }
         break;
-      case 'afro':
-        if (comChapeu) capacete(1.24, 0.66, 0.95, 0, -0.08);
-        else {
-          const topo = malha(geo('afroTopo', () => new THREE.SphereGeometry(R * 1.36, 24, 12, 0, TAU, 0, Math.PI * 0.4)), m, 0, 0.1 * R, -0.12 * R);
-          topo.rotation.x = -0.12;
-          grupo.add(topo);
-          capacete(1.36, 0.66, 1.0, 0.1, -0.12).rotation.x = -0.12;
-        }
-        break;
-      case 'espetado':
-        calota();
-        if (!comChapeu) {
-          const pontas = [[0, 0.98, 0.1], [0.45, 0.85, 0.15], [-0.45, 0.85, 0.15], [0.3, 0.85, -0.4], [-0.3, 0.85, -0.4], [0, 0.75, 0.6], [0.6, 0.6, -0.2], [-0.6, 0.6, -0.2], [0, 0.7, -0.7]];
-          const cima = new THREE.Vector3(0, 1, 0);
-          for (const d of pontas) {
-            const v = new THREE.Vector3(d[0], d[1], d[2]).normalize();
-            const c = malha(geo('ponta', () => new THREE.ConeGeometry(R * 0.28, R * 0.79, 7)), m, v.x * R * 1.08, v.y * R * 1.08, v.z * R * 1.08);
-            c.quaternion.setFromUnitVectors(cima, v);
-            grupo.add(c);
-          }
-        }
-        break;
-      case 'topete':
-        calota();
-        if (!comChapeu) {
-          E(0.5, 0, 0.98, 0.46, 1.3, 0.85, 1.1);
-          E(0.42, 0, 1.03, 0.02, 1.2, 0.8, 1.1);
-        }
-        break;
-      case 'moicano':
-        if (!comChapeu) for (const a of [-1.0, -0.5, 0, 0.5, 0.95]) E(0.3, 0, Math.cos(a) * 1.02, Math.sin(a) * 1.02, 0.4, 1.25, 1.05).rotation.x = a;
-        break;
-      case 'tigela':
-        capacete(1.1, 0.41, 0);
-        capacete(1.045, 0.66, 1.2, 0, -0.02);
-        break;
-      case 'lateral':
-        calota();
-        if (!comChapeu) {
-          E(0.5, 0.34, 0.74, 0.56, 1.7, 0.5, 0.8).rotation.z = -0.38;
-          E(0.34, -0.56, 0.66, 0.5, 1.1, 0.5, 0.75).rotation.z = 0.55;
-        }
-        break;
-      case 'ondulado':
-        calota();
-        E(0.95, 0, -0.38, -0.42, 1.06, 1.1, 0.6);
-        for (const lado of [1, -1]) {
-          E(0.36, lado * 0.93, 0.08, -0.02);
-          E(0.33, lado * 1.02, -0.34, 0.03);
-          E(0.3, lado * 0.93, -0.74, 0.02);
-        }
-        if (!comChapeu) E(0.44, -0.2, 0.74, 0.6, 1.5, 0.48, 0.8).rotation.z = 0.22;
-        break;
-      case 'trancas':
-        calota();
-        franja();
-        for (const lado of [1, -1]) for (let i = 0; i < 5; i++) E(0.25 - i * 0.022, lado * (1.0 + i * 0.03), -0.05 - i * 0.33, -0.12 + i * 0.03);
-        break;
-      case 'coques':
-        calota();
-        franja();
-        for (const lado of [1, -1]) {
-          if (comChapeu) E(0.3, lado * 1.02, -0.1, -0.5);
-          else E(0.36, lado * 0.66, 0.98, -0.12);
-        }
-        break;
-      case 'raspado': {
-        const c = malha(geo('raspado', () => new THREE.SphereGeometry(R * 1.012, 24, 14, 0, TAU, 0, Math.PI * 0.5)), m);
-        c.scale.set(1.05, 0.95, 0.99);
-        c.rotation.x = -0.42;
-        grupo.add(c);
+      }
+      case 'afro': {
+        const L = curva([[0, 57], [30, 60], [50, 68], [64, 92], [100, 104], [135, 116], [180, 122]]);
+        const B = curva([[0, 0.3], [50, 0.34], [90, 0.62], [180, 0.7]]);   // borda de baixo bem redonda
+        const c = new THREE.Vector3(0, 0.22, -0.16), cc = c.lengthSq(), rho = 1.4;
+        casca('', { linha: th => L(th) * G2, dobra: B, nu: 112, na: 44,
+          esp: (th, phi, d) => {
+            if (comChapeu) return mistura(1.04, 1.28, suave(50 * G2, 85 * G2, phi));
+            const dc = d.dot(c), t = dc + Math.sqrt(dc * dc - cc + rho * rho);
+            const testa = suave(0.2, 0.85, d.z) * suave(-0.2, 0.75, d.y);   // mais baixo perto do rosto
+            const fofo = 0.03 * Math.sin(d.x * 9 + 1.3) * Math.sin(d.y * 8 + 0.4) * Math.sin(d.z * 9 + 2.1) + 0.015 * Math.sin(d.x * 17) * Math.sin(d.y * 15 + 1) * Math.sin(d.z * 16 + 0.5);
+            return (1 + (t - 1) * (1 - 0.45 * testa)) * (1 + fofo);
+          } });
         break;
       }
     }
@@ -322,6 +629,8 @@ export function criarPersonagem(cfgInicial, opcoes) {
 
   function acessorio(grupo) {
     const escuro = mat('#22252e', { roughness: 0.45 });
+    const corA = cfg.corAcessorio || (ACESSORIO_COR[cfg.acessorio] || [])[0];
+    const clara = c => { const n = parseInt(c.slice(1), 16); return ((n >> 16) * 0.3 + ((n >> 8) & 255) * 0.59 + (n & 255) * 0.11) > 200; };
     switch (cfg.acessorio) {
       case 'oculos': {
         const aro = geo('aro', () => new THREE.TorusGeometry(R * 0.25, R * 0.036, 8, 22));
@@ -403,7 +712,7 @@ export function criarPersonagem(cfgInicial, opcoes) {
         break;
       }
       case 'bone': {
-        const m = mat('#e5533d');
+        const m = mat(corA);
         const copa = malha(geo('copaBone', () => new THREE.SphereGeometry(R * 1.1, 24, 12, 0, TAU, 0, Math.PI * 0.43)), m, 0, 0.014, 0);
         copa.rotation.x = -0.14;
         const aba = malha(geo('aba', () => new THREE.CylinderGeometry(R * 0.63, R * 0.63, 0.018, 20)), m, 0, R * 0.4, R * 0.93);
@@ -413,12 +722,12 @@ export function criarPersonagem(cfgInicial, opcoes) {
         break;
       }
       case 'gorro': {
-        const m = mat('#3d7fd9');
+        const m = mat(corA), creme = mat(clara(corA) ? '#3a3f4b' : '#f5f1e8', { roughness: 1 });
         const copa = malha(geo('copaGorro', () => new THREE.SphereGeometry(R * 1.11, 24, 12, 0, TAU, 0, Math.PI * 0.5)), m, 0, 0.035, 0);
         copa.rotation.x = -0.2;
-        const barra = malha(geo('barraGorro', () => new THREE.TorusGeometry(R * 1.08, 0.04, 8, 26)), mat('#f5f1e8'), 0, 0.052, 0);
+        const barra = malha(geo('barraGorro', () => new THREE.TorusGeometry(R * 1.08, 0.04, 8, 26)), creme, 0, 0.052, 0);
         barra.rotation.x = Math.PI / 2 - 0.2;
-        grupo.add(copa, barra, malha(geo('pompom', () => new THREE.SphereGeometry(0.07, 10, 8)), mat('#f5f1e8', { roughness: 1 }), 0, R * 1.28, -0.058));
+        grupo.add(copa, barra, malha(geo('pompom', () => new THREE.SphereGeometry(0.07, 10, 8)), creme, 0, R * 1.28, -0.058));
         break;
       }
       case 'chapeu': {
@@ -426,13 +735,13 @@ export function criarPersonagem(cfgInicial, opcoes) {
         const g = new THREE.Group();
         g.add(malha(geo('abaChapeu', () => new THREE.CylinderGeometry(R * 1.72, R * 1.72, 0.02, 28)), palha, 0, R * 0.58, 0));
         g.add(malha(geo('copaChapeu', () => new THREE.CylinderGeometry(R * 0.79, R * 0.95, R * 0.65, 22)), palha, 0, R * 0.93, 0));
-        g.add(malha(geo('fita', () => new THREE.CylinderGeometry(R * 0.965, R * 0.975, R * 0.19, 22)), mat('#c44536'), 0, R * 0.72, 0));
+        g.add(malha(geo('fita', () => new THREE.CylinderGeometry(R * 0.965, R * 0.975, R * 0.19, 22)), mat(corA), 0, R * 0.72, 0));
         g.rotation.x = -0.12;
         grupo.add(g);
         break;
       }
       case 'mago': {
-        const roxo = mat('#6a4bc4');
+        const roxo = mat(corA);
         const g = new THREE.Group();
         g.add(malha(geo('abaMago', () => new THREE.CylinderGeometry(R * 1.45, R * 1.5, 0.022, 28)), roxo, 0, R * 0.6, 0));
         const cone = malha(geo('coneMago', () => new THREE.ConeGeometry(R * 0.92, R * 1.9, 20)), roxo, 0, R * 1.52, 0);
@@ -660,7 +969,7 @@ export function criarPersonagem(cfgInicial, opcoes) {
     const sx = 1.08 + 0.26 * f + 0.14 * m, sz = 0.92 + 0.42 * f + 0.06 * m;   // largura e fundura do tronco
     const eQ = 1 + 0.24 * f;                                                  // cintura
     const fundo = 0.15 * sz - 0.022 * f;                                      // onde ficam as costas
-    const eS = 1 + 0.5 * m + 0.28 * f, eA = (1 + 0.3 * m + 0.18 * f) * (v.larga ? 1.5 : 1);
+    const eS = 1 + 0.5 * m + 0.28 * f;
     const ombroX = 0.2 + 0.04 * m + 0.045 * f;
     const eC = 1 + 0.32 * f + 0.22 * m, eK = 1 + 0.16 * f + 0.15 * m;
     const sepQ = 0.082 + 0.02 * f + 0.008 * m;
@@ -669,7 +978,10 @@ export function criarPersonagem(cfgInicial, opcoes) {
     topo = (hQ + cabY + 0.26) * ku;
 
     const tecido = { roughness: v.liso ? 0.42 : 0.8 };
-    const mPele = mat(cfg.pele), mCabelo = mat(cfg.corCabelo, { roughness: 0.9 });
+    const mPele = mat(cfg.pele);
+    const mCabelo = cfg.cabelo === 'raspado' ? matCabelo(misturar(cfg.corCabelo, cfg.pele, 0.3), 'raspado')
+      : matCabelo(cfg.corCabelo, cfg.cabelo === 'afro' || cfg.cabelo === 'cacheado' ? 'cachos' : 'fios');
+    const mBarba = cfg.cabelo === 'raspado' ? matCabelo(cfg.corCabelo, 'fios') : mCabelo;
     const mTorso = v.torso.pintar ? matTex('torso', v.torso.cor, v.torso.pintar, v.torso.paleta, tecido) : mat(v.torso.cor, tecido);
     const mManga = mat(v.corManga, tecido);
     const mPernaLisa = mat(v.corPerna);
@@ -679,23 +991,24 @@ export function criarPersonagem(cfgInicial, opcoes) {
     const mSola = mat('#1c1e26', { roughness: 0.9 });
     const comChapeu = CHAPEUS.includes(cfg.acessorio);
 
+    // Braços e pernas inteiriços: cada parte começa e termina numa esfera centrada na junta,
+    // então dobrar ombro, cotovelo, quadril ou joelho não mostra emenda nem "bolinha" de articulação.
+    const propria = o => { o.userData.propria = true; return o; };
+    const eAb = 1 + 0.3 * m + 0.18 * f;
+    const comManga = v.manga !== 'sem';
+    const rOmbro = (comManga ? 0.054 : 0.05) * eS, rCotovelo = (comManga ? 0.046 : 0.043) * eAb, rPulso = 0.036 * eAb;
+    const mSup = comManga ? mManga : mPele, mAnte = v.manga === 'longa' ? mManga : mPele;
+    const rAnte = rCotovelo * (mAnte === mSup ? 0.995 : 0.96);   // um pouco menor: a peça de cima cobre a junta
+    const raioAnte = y => mistura(rAnte, rPulso, Math.min(1, Math.max(0, -y / 0.1)));
     const braco = lado => {
       const ombro = new THREE.Group();
       ombro.position.set(lado * ombroX, 0.31 * Lt, 0);
-      const mSup = v.manga === 'sem' ? mPele : mManga;
-      const sup = malha(geo('bracoSup', () => new THREE.CapsuleGeometry(0.05, 0.08, 5, 10)), mSup, 0, -0.07, 0);
-      sup.scale.set(eS, 1, eS);
-      ombro.add(sup);
-      if (m > 0.25) {
-        const deltoide = malha(esferaGeo(), mSup, 0, -0.012, 0);
-        deltoide.scale.setScalar(0.05 * eS + 0.012 * m);
-        ombro.add(deltoide);
-      }
+      ombro.add(propria(malha(membroGeo(rOmbro, rCotovelo, 0.15), mSup)));
       const cotovelo = new THREE.Group();
       cotovelo.position.y = -0.15;
-      const ante = malha(geo('antebraco', () => new THREE.CapsuleGeometry(0.045, 0.07, 5, 10)), v.manga === 'longa' ? mManga : mPele, 0, -0.07, 0);
-      ante.scale.set(eA, 1, eA);
-      cotovelo.add(ante);
+      const ante = v.larga ? membroGeo(rCotovelo * 1.03, 0.064 * eAb, 0.075)
+        : membroGeo(rAnte, v.manga === 'longa' ? rPulso * 1.1 : rPulso, 0.1);
+      cotovelo.add(propria(malha(ante, mAnte)));
       // Mão de luva: palma achatada, os quatro dedos juntos e o polegar para a frente.
       const palma = malha(geo('mao', () => new THREE.SphereGeometry(0.052, 16, 12)), mPele, 0, -0.15, 0);
       palma.scale.set(0.8, 1, 1.02);
@@ -715,9 +1028,10 @@ export function criarPersonagem(cfgInicial, opcoes) {
       const quadril = new THREE.Group();
       quadril.position.set(lado * sepQ, 0, 0);
       const coberta = v.pernas === 'calca' || v.pernas === 'bermuda';
-      const coxa = malha(geo('coxa', () => alturaLinear(new THREE.CapsuleGeometry(0.07, 0.07, 5, 10))), coberta ? mPerna : mPele, 0, -0.075 * Lp, 0);
-      coxa.scale.set(eC, Lp, eC);
-      quadril.add(coxa);
+      const mCoxa = coberta ? mPerna : mPele;
+      const mCanela = v.pernas === 'calca' ? (v.soCoxa ? mPernaLisa : mPerna) : mPele;
+      const rJoelho = 0.061 * eK;
+      quadril.add(propria(malha(membroGeo(0.074 * eC, rJoelho, 0.16 * Lp), mCoxa)));
       if (v.pernas === 'short' || v.pernas === 'pele') {       // short curto (também por baixo das saias)
         const s = malha(geo('short', () => new THREE.CylinderGeometry(0.079, 0.085, 0.09, 14)), v.pernas === 'short' ? mPerna : mPernaLisa, 0, -0.035, 0);
         s.scale.set(eC, 1, eC);
@@ -731,12 +1045,11 @@ export function criarPersonagem(cfgInicial, opcoes) {
       if (v.bolsos) quadril.add(malha(geo('bolso', () => new THREE.BoxGeometry(0.03, 0.06, 0.075)), mPernaLisa, lado * 0.066 * eC, -0.085 * Lp, 0));
       const joelho = new THREE.Group();
       joelho.position.y = -0.16 * Lp;
-      const canela = malha(geo('canela', () => alturaLinear(new THREE.CapsuleGeometry(0.06, 0.06, 5, 10))), v.pernas === 'calca' ? (v.soCoxa ? mPernaLisa : mPerna) : mPele, 0, -0.07 * Lp, 0);
-      canela.scale.set(eK, Lp, eK);
-      joelho.add(canela);
+      const mesmaCor = (mCoxa === mPele) === (mCanela === mPele);
+      joelho.add(propria(malha(membroGeo(rJoelho * (mesmaCor ? 0.995 : 0.96), 0.05 * eK, 0.115 * Lp), mCanela)));
       if (v.pernas === 'calca' && v.sino) joelho.add(malha(geo('sino', () => new THREE.CylinderGeometry(0.058, 0.092, 0.1, 14)), mPernaLisa, 0, -0.1 * Lp, 0));
       if (v.pernas === 'calca' && mAnel) {
-        const s = malha(geo('anelPerna', () => new THREE.CylinderGeometry(0.064, 0.064, 0.028, 14)), mAnel, 0, -0.118 * Lp, 0);
+        const s = malha(geo('anelPerna', () => new THREE.CylinderGeometry(0.057, 0.057, 0.028, 14)), mAnel, 0, -0.108 * Lp, 0);
         s.scale.set(eK, 1, eK);
         joelho.add(s);
       }
@@ -908,28 +1221,32 @@ export function criarPersonagem(cfgInicial, opcoes) {
       selo(mat('#3a2418', { roughness: 0.6 }), x, y, 0.0085);
     }
 
-    if (cfg.barba !== 'nenhuma') barba(cabeca, mCabelo);
-    cabelo(cabeca, cfg.cabelo === 'raspado' ? mat(misturar(cfg.corCabelo, cfg.pele, 0.3), { roughness: 1 }) : mCabelo, comChapeu);
+    if (cfg.barba !== 'nenhuma') barba(cabeca, mBarba);
+    cabelo(cabeca, mCabelo, comChapeu, sxC);
     acessorio(cabeca);
 
     const d = braco(1), e = braco(-1);
     tronco.add(d.ombro, e.ombro);
+    // Linha dos ombros: cápsula deitada que termina dentro da esfera de cima de cada braço.
+    const ombreira = propria(malha(new THREE.CapsuleGeometry(rOmbro * 0.985, ombroX * 2, 6, 20), mSup, 0, 0.31 * Lt, 0));
+    ombreira.rotation.z = Math.PI / 2;
+    tronco.add(ombreira);
     // Tatuagem no antebraço (mangas compridas escondem)
     if (cfg.tatuagem && v.manga !== 'longa') {
       const tex = texturaTatuagem(cfg.tatuagem);
       texs.push(tex);
       const mTat = mat('#ffffff', { map: tex, transparent: true, depthWrite: false, roughness: 0.9, polygonOffset: true, polygonOffsetFactor: -2 });
-      const volta = !!VOLTA_INTEIRA[cfg.tatuagem], r = 0.045 * eA + 0.0012;
+      const volta = !!VOLTA_INTEIRA[cfg.tatuagem], h = volta ? 0.05 : 0.068, yc = volta ? -0.06 : -0.07;
+      const rT = raioAnte(yc + h / 2) + 0.0018, rB = raioAnte(yc - h / 2) + 0.0018;
       for (const lado of volta ? [1, -1] : [1]) {
-        const g = volta ? geo('tatVolta', () => new THREE.CylinderGeometry(1, 1, 1, 20, 1, true))
-          : geo('tat' + lado, () => new THREE.CylinderGeometry(1, 1, 1, 12, 1, true, lado * Math.PI / 4 - 0.85, 1.7));
-        const t = new THREE.Mesh(g, mTat);
-        t.scale.set(r, volta ? 0.05 : 0.068, r);
-        t.position.y = volta ? -0.06 : -0.07;
+        const g = volta ? new THREE.CylinderGeometry(rT, rB, h, 24, 1, true)
+          : new THREE.CylinderGeometry(rT, rB, h, 14, 1, true, lado * Math.PI / 4 - 0.85, 1.7);
+        const t = propria(new THREE.Mesh(g, mTat));
+        t.position.y = yc;
         (lado === 1 ? d : e).cotovelo.add(t);
       }
     }
-    if (cfg.pulso) pulseira(e.cotovelo, 0.045 * eA);
+    if (cfg.pulso) pulseira(e.cotovelo, (v.manga === 'longa' ? 0.044 : 0.04) * eAb);
 
     const frente = new THREE.Group();     // âncora para o que se segura com as duas mãos
     frente.position.set(0, 0.2 * Lt, 0.27 + 0.085 * f);
