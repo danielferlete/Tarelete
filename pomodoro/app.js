@@ -6,26 +6,26 @@ import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import {
   criarPersonagem, normalizarChar, charAleatorio, PRESETS,
   PELES, CORES_CABELO, CORES_ROUPA, CORES_CALCA, CORES_OLHOS, CORES_ACESSORIO, ACESSORIO_COR, CABELOS, OLHOS, BARBAS, MAQUIAGENS, MARCAS
-} from './personagem.js?v=63';
-import { criarMesa, CENARIOS, CORES_ASSENTO } from './cenarios.js?v=63';
-import { criarBoneco } from './boneco.js?v=63';
-import { criarEmotes, criarPet, criarItem, miniatura, fotoChar, fotoDe, fotoGueixa, fotoNaFila, descartarObjeto } from './itens3d.js?v=63';
+} from './personagem.js?v=64';
+import { criarMesa, CENARIOS, CORES_ASSENTO } from './cenarios.js?v=64';
+import { criarBoneco } from './boneco.js?v=64';
+import { criarEmotes, criarPet, criarItem, miniatura, fotoChar, fotoDe, fotoGueixa, fotoNaFila, descartarObjeto } from './itens3d.js?v=64';
 import {
   ITENS, ITEM, LIVROS, LIVRO, MS_POR_MOEDA, MS_LIVRO, CATEGORIAS_SNACK, CATEGORIAS_LIVRO, catLivro, ehBebida, EFEITOS,
   EQ_PADRAO, TOTAL_RECOMPENSAS, doSlot, normalizarEq, petsDe, possui, precoDe, raridade
-} from './catalogo.js?v=63';
-import { ATRACOES, atracaoDaVez, criarAtracao } from './atracoes.js?v=63';
-import { criarMusica } from './musica.js?v=63';
-import { criarTelao, lerLink } from './telao.js?v=63';
-import { criarLousa } from './lousa.js?v=63';
-import { HUMORES, HUMOR, REACOES, REACAO, criarEmoji, criarReacao, criarHumores, criarReacoes, PREMIO } from './emojis.js?v=63';
-import { criarBackendFirebase, criarBackendLocal } from './sync.js?v=63';
-import { criarVoz } from './voz.js?v=63';
-import { criarTomate } from './tomate3d.js?v=63';
-import { ehNatal, enfeitarNatal } from './natal.js?v=63';
-import { criarRelogio, ESTILOS, CSS_RELOGIO, estiloValido } from './relogio.js?v=63';
-import { criarRadio, ESTACOES, SONS as SONS_RADIO, nomeDe } from './radio.js?v=63';
-import { criarClima } from './clima.js?v=63';
+} from './catalogo.js?v=64';
+import { ATRACOES, atracaoDaVez, criarAtracao } from './atracoes.js?v=64';
+import { criarMusica } from './musica.js?v=64';
+import { criarTelao, lerLink } from './telao.js?v=64';
+import { criarLousa } from './lousa.js?v=64';
+import { HUMORES, HUMOR, REACOES, REACAO, criarEmoji, criarReacao, criarHumores, criarReacoes, PREMIO } from './emojis.js?v=64';
+import { criarBackendFirebase, criarBackendLocal } from './sync.js?v=64';
+import { criarVoz } from './voz.js?v=64';
+import { criarTomate } from './tomate3d.js?v=64';
+import { ehNatal, enfeitarNatal } from './natal.js?v=64';
+import { criarRelogio, ESTILOS, CSS_RELOGIO, estiloValido } from './relogio.js?v=64';
+import { criarRadio, ESTACOES, SONS as SONS_RADIO, nomeDe } from './radio.js?v=64';
+import { criarClima } from './clima.js?v=64';
 
 const $ = s => document.querySelector(s);
 const LS = {

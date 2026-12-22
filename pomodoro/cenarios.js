@@ -3,7 +3,7 @@
 // Tudo é gerado por código: nenhuma imagem ou modelo externo.
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
-import { criarPet } from './itens3d.js?v=63';
+import { criarPet } from './itens3d.js?v=64';
 
 // Gira um ângulo até outro pelo lado mais curto.
 const giraPara = (a, b, k) => { let d = (b - a) % (Math.PI * 2); if (d > Math.PI) d -= Math.PI * 2; if (d < -Math.PI) d += Math.PI * 2; return a + d * Math.min(1, k); };
@@ -663,7 +663,8 @@ function araraAcampamento() {
 function maquinaSnacks() {
   const g = new THREE.Group();
   const casco = M('#e9edf3', { roughness: 0.35, metalness: 0.2 }), azul = M('#3d6df0', { roughness: 0.4 });
-  g.add(malha(caixa(1.05, 1.9, 0.7), casco, 0, 0.98, 0), malha(caixa(1.07, 0.12, 0.72), azul, 0, 1.87, 0), malha(caixa(1.07, 0.1, 0.72), azul, 0, 0.08, 0));
+  // O corpo acaba um pouco antes das faixas azuis: com as faces na mesma altura, o topo ficava piscando conforme a câmera.
+  g.add(malha(caixa(1.05, 1.84, 0.7), casco, 0, 0.98, 0), malha(caixa(1.07, 0.12, 0.72), azul, 0, 1.87, 0), malha(caixa(1.07, 0.1, 0.72), azul, 0, 0.08, 0));
   const vitrine = B('#8fe9ff');
   g.add(malha(caixa(0.64, 1.15, 0.02), vitrine, -0.14, 1.15, 0.355, false));
   const cores = ['#e5533d', '#f4d35e', '#58b368', '#ff8fab', '#f2a03d', '#ffffff'];
