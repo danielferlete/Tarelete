@@ -1,9 +1,9 @@
 // Modelos 3D dos itens do catálogo (snacks, diversões, plantas, computadores, pets e seus mimos),
 // as miniaturas usadas no guarda-roupa e na geladeira, e os "emotes" que flutuam sobre os personagens.
 import * as THREE from 'three';
-import { quadrupede } from './bichos.js?v=68';
-import { ITEM } from './catalogo.js?v=68';
-import { criarPersonagem } from './personagem.js?v=68';
+import { quadrupede } from './bichos.js?v=69';
+import { ITEM } from './catalogo.js?v=69';
+import { criarPersonagem } from './personagem.js?v=69';
 
 const TAU = Math.PI * 2;
 const suave = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };

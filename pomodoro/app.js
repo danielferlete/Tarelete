@@ -6,29 +6,29 @@ import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import {
   criarPersonagem, normalizarChar, charAleatorio, PRESETS,
   PELES, CORES_CABELO, CORES_ROUPA, CORES_CALCA, CORES_OLHOS, CORES_ACESSORIO, ACESSORIO_COR, CABELOS, OLHOS, BARBAS, MAQUIAGENS, MARCAS
-} from './personagem.js?v=68';
-import { criarMesa, CENARIOS, CORES_ASSENTO } from './cenarios.js?v=68';
-import { criarBoneco } from './boneco.js?v=68';
-import { criarEmotes, criarPet, criarItem, miniatura, fotoChar, fotoDe, fotoGueixa, fotoNaFila, descartarObjeto } from './itens3d.js?v=68';
+} from './personagem.js?v=69';
+import { criarMesa, CENARIOS, CORES_ASSENTO } from './cenarios.js?v=69';
+import { criarBoneco } from './boneco.js?v=69';
+import { criarEmotes, criarPet, criarItem, miniatura, fotoChar, fotoDe, fotoGueixa, fotoNaFila, descartarObjeto } from './itens3d.js?v=69';
 import {
   ITENS, ITEM, LIVROS, LIVRO, MS_POR_MOEDA, MS_LIVRO, PRATELEIRAS_SNACK, CATEGORIAS_LIVRO, catLivro, ehBebida, EFEITOS,
   EQ_PADRAO, TOTAL_RECOMPENSAS, doSlot, normalizarEq, petsDe, possui, precoDe, raridade
-} from './catalogo.js?v=68';
-import { ATRACOES, atracaoDaVez, criarAtracao } from './atracoes.js?v=68';
-import { criarMusica } from './musica.js?v=68';
-import { criarTelao, lerLink } from './telao.js?v=68';
-import { criarLousa } from './lousa.js?v=68';
-import { HUMORES, HUMOR, REACOES, REACAO, criarEmoji, criarReacao, criarHumores, criarReacoes, PREMIO } from './emojis.js?v=68';
-import { criarBackendFirebase, criarBackendLocal } from './sync.js?v=68';
-import { criarVoz } from './voz.js?v=68';
-import { criarTomate } from './tomate3d.js?v=68';
-import { ehNatal, enfeitarNatal } from './natal.js?v=68';
-import { montarTreino, TREINO } from './treino.js?v=68';
-import { criarRelogio, ESTILOS, CSS_RELOGIO, estiloValido } from './relogio.js?v=68';
-import { criarRadio, ESTACOES, SONS as SONS_RADIO, nomeDe } from './radio.js?v=68';
-import { criarClima } from './clima.js?v=68';
-import { criarMapa, encaixarAtracao } from './navegacao.js?v=68';
-import { abrirJapao } from './abertura.js?v=68';
+} from './catalogo.js?v=69';
+import { ATRACOES, atracaoDaVez, criarAtracao } from './atracoes.js?v=69';
+import { criarMusica } from './musica.js?v=69';
+import { criarTelao, lerLink } from './telao.js?v=69';
+import { criarLousa } from './lousa.js?v=69';
+import { HUMORES, HUMOR, REACOES, REACAO, criarEmoji, criarReacao, criarHumores, criarReacoes, PREMIO } from './emojis.js?v=69';
+import { criarBackendFirebase, criarBackendLocal } from './sync.js?v=69';
+import { criarVoz } from './voz.js?v=69';
+import { criarTomate } from './tomate3d.js?v=69';
+import { ehNatal, enfeitarNatal } from './natal.js?v=69';
+import { montarTreino, TREINO } from './treino.js?v=69';
+import { criarRelogio, ESTILOS, CSS_RELOGIO, estiloValido } from './relogio.js?v=69';
+import { criarRadio, ESTACOES, SONS as SONS_RADIO, nomeDe } from './radio.js?v=69';
+import { criarClima } from './clima.js?v=69';
+import { criarMapa, encaixarAtracao } from './navegacao.js?v=69';
+import { abrirJapao } from './abertura.js?v=69';
 
 const $ = s => document.querySelector(s);
 const LS = {
@@ -1672,11 +1672,14 @@ const CSS_MINI = `
 html,body{margin:0;height:100%;background:#fffaf3}
 body{font-family:Nunito,ui-rounded,system-ui,"Segoe UI",sans-serif;color:#2b2622;overflow:hidden;user-select:none;-webkit-font-smoothing:antialiased}
 /* --u: a unidade da janela (cresce com ela). Deitada, o relógio fica à esquerda e o resto à direita; em pé, um embaixo do outro. */
-main{--u:1px;--cor:#8a7f76;position:fixed;inset:0;display:grid;box-sizing:border-box;gap:calc(var(--u)*5);padding:calc(var(--u)*3) calc(var(--u)*5)}
+main{--u:1px;--cor:#8a7f76;position:fixed;inset:0;display:grid;box-sizing:border-box;gap:calc(var(--u)*5);padding:10vh 10vw}
 main[data-fase=foco]{--cor:#e5533d}
 main[data-fase=pausa]{--cor:#3d9a6d}
 main[data-longa]{--cor:#c98a00}
-main.deitada{grid-template-columns:auto minmax(0,1fr)}
+main.deitada{grid-template-columns:auto minmax(0,1fr);gap:calc(var(--u)*11)}
+main.deitada button{width:calc(var(--u)*20);height:calc(var(--u)*20)}
+main.deitada .tarefa{-webkit-line-clamp:1}
+main.deitada .linha{justify-content:space-between}
 main.empe{grid-template-rows:minmax(0,1fr) auto}
 .palco{display:grid;place-items:center;min-width:0;min-height:0}
 .tempo{white-space:nowrap;line-height:1;font-weight:900;font-variant-numeric:tabular-nums;font-size:20px}
@@ -1693,11 +1696,8 @@ main.torre .tempo.rel-ampulheta .gr{width:1.76em}
 main[data-estilo=trilha] .volta{display:block}
 .volta path{fill:none;stroke-linecap:round;stroke:rgba(0,0,0,.09)}
 .volta path+path{stroke:var(--cor);transition:stroke-dasharray 1s linear}
-main[data-estilo=trilha]{padding:calc(var(--u)*7) calc(var(--u)*9)}
 main .tempo.rel-trilha .dgs{padding:0}
 main .tempo.rel-trilha .dgs::before{display:none}
-main.deitada[data-estilo=trilha] button{width:calc(var(--u)*21);height:calc(var(--u)*21)}
-main.deitada[data-estilo=trilha] .tarefa{-webkit-line-clamp:1}
 /* Visor: a janela inteira vira a tela da calculadora. */
 main[data-estilo=visor]{background:#1e2522;color:#dfe9e2}
 main .tempo.rel-visor .dgs{background:none;box-shadow:none;padding:0 0 .22em}
@@ -1739,22 +1739,22 @@ function montarMini(win) {
   mini = { win, m, pontos: m.querySelector('.pontos'), tempo: m.querySelector('.tempo'), botao: m.querySelector('button'), tarefa: m.querySelector('.tarefa'), visto: '', medida: '' };
   mini.rel = criarRelogio(mini.tempo, estiloRelogio);
   mini.botao.onclick = () => $('#btn-principal').click();
-  // O relógio cresce até encostar no que a janela tiver (a pessoa pode puxar a borda): nada fica em branco.
+  // Borda livre de 10% em volta (no CSS). Na menor janela o número tem uns 12 pt; se a pessoa puxar a borda, tudo cresce junto.
   mini.encaixar = () => {
+    if (!mini || mini.win !== win) return;   // a janela já fechou
     const w = win.innerWidth, h = win.innerHeight, palco = m.querySelector('.palco');
     if (!w || !h) return;
     const prop = w / h, deitada = prop >= 2.1;
     m.className = (m.classList.contains('espera') ? 'espera ' : '') + (deitada ? 'deitada' : 'empe') + (prop < 1.25 ? ' torre' : '');
     m.dataset.estilo = estiloRelogio;
-    m.style.setProperty('--u', (deitada ? Math.min(h / 56, w / 200) : Math.max(0.8, Math.min(w / 190, h / 110))) + 'px');
+    m.style.setProperty('--u', (deitada ? Math.min(h / 52, w / 240) : Math.max(0.8, Math.min(w / 210, h / 125))) + 'px');
     const cs = win.getComputedStyle(m), px = parseFloat(cs.paddingLeft) * 2, py = parseFloat(cs.paddingTop) * 2;
     mini.tempo.style.fontSize = '100px';
     const tw = mini.tempo.offsetWidth, th = mini.tempo.offsetHeight;
-    // Deitada: sobra para o lado direito pelo menos o botão com as bolinhas e a tarefa.
-    const larg = deitada ? w - px - Math.max(62, w * 0.27) : w - px, alt = deitada ? h - py : palco.clientHeight;
-    if (tw && th) mini.tempo.style.fontSize = Math.max(8, Math.min(larg / tw, alt / th) * 100) + 'px';
+    const u = parseFloat(m.style.getPropertyValue('--u')), larg = (w - px) * (deitada ? 0.6 : 1), alt = deitada ? h - py : palco.clientHeight;
+    if (tw && th) mini.tempo.style.fontSize = Math.max(8, Math.min(larg / tw * 100, alt / th * 100, u * (deitada ? 16 : 24))) + 'px';
     // Contorno da janela, começando no alto e no meio, no sentido do relógio.
-    const u = parseFloat(m.style.getPropertyValue('--u')), g = 4.2 * u, o = g / 2 + 1.2 * u, r = Math.min(14, h / 4), [a, b, x, y] = [o, o, w - o, h - o], svg = m.querySelector('.volta');
+    const g = 3.2 * u, o = g / 2 + 1.2 * u, r = Math.min(14, h / 4), [a, b, x, y] = [o, o, w - o, h - o], svg = m.querySelector('.volta');
     svg.setAttribute('viewBox', `0 0 ${w} ${h}`);
     for (const c of svg.children) {
       c.setAttribute('d', `M${w / 2} ${b}H${x - r}A${r} ${r} 0 0 1 ${x} ${b + r}V${y - r}A${r} ${r} 0 0 1 ${x - r} ${y}H${a + r}A${r} ${r} 0 0 1 ${a} ${y - r}V${b + r}A${r} ${r} 0 0 1 ${a + r} ${b}Z`);
