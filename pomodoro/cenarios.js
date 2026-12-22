@@ -3,7 +3,7 @@
 // Tudo é gerado por código: nenhuma imagem ou modelo externo.
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
-import { criarPet } from './itens3d.js?v=62';
+import { criarPet } from './itens3d.js?v=63';
 
 // Gira um ângulo até outro pelo lado mais curto.
 const giraPara = (a, b, k) => { let d = (b - a) % (Math.PI * 2); if (d > Math.PI) d -= Math.PI * 2; if (d < -Math.PI) d += Math.PI * 2; return a + d * Math.min(1, k); };
@@ -189,7 +189,7 @@ export function criarMesa() {
 
     // Lugares na mesa para o computador, a planta e o snack de quem senta aqui
     const ancora = (x, z) => { const a = new THREE.Group(); a.position.set(x, ALTURA_TAMPO, z); cad.add(a); return a; };
-    const ancoraPC = ancora(0, 0.47), ancoraPlanta = ancora(-0.27, 0.45), ancoraSnack = ancora(0.27, 0.39);
+    const ancoraPC = ancora(0, 0.43), ancoraPlanta = ancora(-0.27, 0.45), ancoraSnack = ancora(0.27, 0.39);
 
     // Marcador flutuante de assento livre
     const marcador = new THREE.Group();

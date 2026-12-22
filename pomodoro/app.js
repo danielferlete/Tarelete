@@ -6,25 +6,26 @@ import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import {
   criarPersonagem, normalizarChar, charAleatorio, PRESETS,
   PELES, CORES_CABELO, CORES_ROUPA, CORES_CALCA, CORES_OLHOS, CORES_ACESSORIO, ACESSORIO_COR, CABELOS, OLHOS, BARBAS, MAQUIAGENS, MARCAS
-} from './personagem.js?v=62';
-import { criarMesa, CENARIOS, CORES_ASSENTO } from './cenarios.js?v=62';
-import { criarBoneco } from './boneco.js?v=62';
-import { criarEmotes, criarPet, criarItem, miniatura, fotoChar, fotoDe, fotoGueixa, fotoNaFila, descartarObjeto } from './itens3d.js?v=62';
+} from './personagem.js?v=63';
+import { criarMesa, CENARIOS, CORES_ASSENTO } from './cenarios.js?v=63';
+import { criarBoneco } from './boneco.js?v=63';
+import { criarEmotes, criarPet, criarItem, miniatura, fotoChar, fotoDe, fotoGueixa, fotoNaFila, descartarObjeto } from './itens3d.js?v=63';
 import {
-  ITENS, ITEM, LIVROS, LIVRO, MS_POR_MOEDA, MS_LIVRO, CATEGORIAS_SNACK, EFEITOS,
+  ITENS, ITEM, LIVROS, LIVRO, MS_POR_MOEDA, MS_LIVRO, CATEGORIAS_SNACK, CATEGORIAS_LIVRO, catLivro, ehBebida, EFEITOS,
   EQ_PADRAO, TOTAL_RECOMPENSAS, doSlot, normalizarEq, petsDe, possui, precoDe, raridade
-} from './catalogo.js?v=62';
-import { ATRACOES, atracaoDaVez, criarAtracao } from './atracoes.js?v=62';
-import { criarMusica } from './musica.js?v=62';
-import { criarTelao, lerLink } from './telao.js?v=62';
-import { criarLousa } from './lousa.js?v=62';
-import { HUMORES, HUMOR, REACOES, REACAO, criarEmoji, criarReacao, criarHumores, criarReacoes, PREMIO } from './emojis.js?v=62';
-import { criarBackendFirebase, criarBackendLocal } from './sync.js?v=62';
-import { criarVoz } from './voz.js?v=62';
-import { criarTomate } from './tomate3d.js?v=62';
-import { criarRelogio, ESTILOS, CSS_RELOGIO, estiloValido } from './relogio.js?v=62';
-import { criarRadio, ESTACOES, SONS as SONS_RADIO, nomeDe } from './radio.js?v=62';
-import { criarClima } from './clima.js?v=62';
+} from './catalogo.js?v=63';
+import { ATRACOES, atracaoDaVez, criarAtracao } from './atracoes.js?v=63';
+import { criarMusica } from './musica.js?v=63';
+import { criarTelao, lerLink } from './telao.js?v=63';
+import { criarLousa } from './lousa.js?v=63';
+import { HUMORES, HUMOR, REACOES, REACAO, criarEmoji, criarReacao, criarHumores, criarReacoes, PREMIO } from './emojis.js?v=63';
+import { criarBackendFirebase, criarBackendLocal } from './sync.js?v=63';
+import { criarVoz } from './voz.js?v=63';
+import { criarTomate } from './tomate3d.js?v=63';
+import { ehNatal, enfeitarNatal } from './natal.js?v=63';
+import { criarRelogio, ESTILOS, CSS_RELOGIO, estiloValido } from './relogio.js?v=63';
+import { criarRadio, ESTACOES, SONS as SONS_RADIO, nomeDe } from './radio.js?v=63';
+import { criarClima } from './clima.js?v=63';
 
 const $ = s => document.querySelector(s);
 const LS = {
@@ -282,7 +283,23 @@ const diasDaSemana = c => (c && c.login.s === chaveDia(segundaDe(0)) ? c.login.d
 const temPresente = () => { const c = estado.conta, d = diasDaSemana(c); return !!c && !!c.char && d.length < PRESENTE_DIAS && !d.includes(hojeTexto()); };
 // Presente especial: num dia marcado, quem entra ganha um item que não está à venda (fica na conta para sempre).
 // Aparece na mesma janela do presente do dia, depois das moedas.
-const PRESENTES_ESPECIAIS = [{ dias: ['2026-12-19'], item: 'lamen' }];
+// Cada um traz os seus textos; `usar` é o que o segundo botão faz depois de recebido (some quando devolve false em `podeUsar`).
+const PRESENTES_ESPECIAIS = [
+  {
+    dias: ['2026-12-19'], item: 'lamen', receber: 'Receber o lámen', titulo: 'Presente da Kin-Tanuki Lámen!', tituloJa: 'Lámen Kin-Tanuki na sua geladeira',
+    texto: 'Quem abriu a Pomotopia hoje ganha um lámen instantâneo. Ele não está à venda: é seu para sempre.',
+    textoJa: 'Abra a geladeira e pegue: seu personagem leva o lámen para a mesa, e ele fica lá até você comer.',
+    aviso: 'Lámen Kin-Tanuki: já está na sua geladeira!', botao: 'Ir à geladeira', usar: () => botoesDoca.geladeira.click()
+  },
+  {
+    dias: ['2026-12-22'], item: 'noel', receber: 'Receber o gorro', titulo: 'Presente de Natal da Pomotopia!', tituloJa: 'O gorro do Papai Noel é seu',
+    texto: 'Quem abriu a Pomotopia hoje ganha o gorro do Papai Noel, de graça. Ele não está à venda: é seu para sempre.',
+    textoJa: 'Ele fica guardado em Acessórios, no guarda-roupa: é só vestir quando quiser. Ho, ho, foco!',
+    aviso: 'Gorro do Papai Noel: já está no seu guarda-roupa!', botao: 'Vestir agora',
+    podeUsar: c => c.char.acessorio !== 'noel',
+    usar: () => { mudarChar({ acessorio: 'noel' }); toast('Gorro na cabeça. Feliz Natal!'); }
+  }
+];
 const especialDeHoje = () => PRESENTES_ESPECIAIS.find(p => p.dias.includes(hojeTexto()) && ITEM[p.item]) || null;
 const temEspecial = () => { const c = estado.conta, e = especialDeHoje(); return !!c && !!c.char && !!e && !possui(c.inv, e.item); };
 function receberEspecial() {
@@ -290,7 +307,7 @@ function receberEspecial() {
   if (!e || !temEspecial()) return;
   mutarConta(c => { c.inv[e.item] = true; });
   tocar('moeda');
-  toast(`${ITEM[e.item].nome}: já está na sua geladeira!`);
+  toast(e.aviso);
   renderPresente();
 }
 function renderPresente() {
@@ -304,14 +321,14 @@ function renderPresente() {
   const esp = especialDeHoje(), caixaEsp = $('#presente-especial');
   caixaEsp.hidden = pode || !esp;
   if (esp && !pode) {
-    const it = ITEM[esp.item], ja = possui(c.inv, esp.item), img = $('#especial-img');
+    const ja = possui(c.inv, esp.item), img = $('#especial-img');
     if (img.dataset.item !== esp.item) { img.dataset.item = esp.item; porFoto(img, so => miniatura(esp.item, c.char, so)); }
-    $('#especial-titulo').textContent = ja ? `${it.nome} na sua geladeira` : 'Presente da Kin-Tanuki Lámen!';
-    $('#especial-texto').textContent = ja
-      ? 'Abra a geladeira e pegue: seu personagem leva o lámen para a mesa, e ele fica lá até você comer.'
-      : 'Quem abriu a Pomotopia hoje ganha um lámen instantâneo. Ele não está à venda: é seu para sempre.';
+    $('#especial-titulo').textContent = ja ? esp.tituloJa : esp.titulo;
+    $('#especial-texto').textContent = ja ? esp.textoJa : esp.texto;
+    $('#especial-receber').textContent = esp.receber;
     $('#especial-receber').hidden = ja;
-    $('#especial-geladeira').hidden = !ja;
+    $('#especial-usar').textContent = esp.botao;
+    $('#especial-usar').hidden = !ja || (!!esp.podeUsar && !esp.podeUsar(c));
   }
   $('#presente-japao').hidden = pode || !fimDeSemana() || faltaNa('japao') <= 0;
   const barra = $('#presente-barra');
@@ -367,7 +384,7 @@ $('#btn-presente').onclick = () => abrirPresente(true);
 $('#presente-ok').onclick = () => abrirPresente(false);
 $('#presente-resgatar').onclick = resgatarPresente;
 $('#especial-receber').onclick = receberEspecial;
-$('#especial-geladeira').onclick = () => { abrirPresente(false); botoesDoca.geladeira.click(); };
+$('#especial-usar').onclick = () => { const e = especialDeHoje(); abrirPresente(false); if (e) e.usar(); };
 $('#presente-ver-japao').onclick = () => { abrirPresente(false); abrirMeta('japao'); };
 $('#modal-presente').onclick = e => { if (e.target === e.currentTarget) abrirPresente(false); };
 
@@ -649,6 +666,7 @@ function trocarCenario(id) {
   cinema = false;
   if (cenario) { cena.remove(cenario.grupo); descartarObjeto(cenario.grupo); }
   cenario = CENARIOS[id].criar();
+  if (ehNatal()) enfeitarNatal(cenario, id);
   cenaAtual = id;
   clima = criarClima(cenario, id, cena, renderer);
   clima.definir(modoClima, true);
@@ -662,6 +680,7 @@ function trocarCenario(id) {
   mesa.tema(CENARIOS[id].tema);
   for (const o of bonecos) if (o) o.b.reiniciar();
   document.querySelectorAll('.cenario').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.id === id)));
+  $('#cen-atual').textContent = CENARIOS[id] ? CENARIOS[id].nome : '';
   fecharMenuPasseio();
   fecharMenuPet();
   fecharMenuDiv();
@@ -1270,6 +1289,7 @@ function renderSala() {
     const jaEstava = !!o && !!bonecos[i] && bonecos[i].uid === o.uid;
     sincronizarBoneco(i, o);
     humores.definir(i, o ? o.hu : '');
+    if (bonecos[i]) bonecos[i].b.definirHumor(o ? o.hu : '');
     if (o && o.re && o.re.t > (reVisto.get(o.uid) || 0)) {
       reVisto.set(o.uid, o.re.t);
       if (jaEstava && t - o.re.t < 8000) { if (o.re.k === 'feito') reacoes.soltarUm('feito', bonecos[i].b.topo(vProj)); else reacoes.soltar(o.re.k, bonecos[i].b.topo(vProj)); }
@@ -1949,7 +1969,7 @@ for (const id of CENAS) {
   b.dataset.id = id;
   b.append(el('i'), document.createTextNode(CENARIOS[id].nome));
   b.onclick = () => escolherCena(id);
-  $('#cenarios').appendChild(b);
+  $('#cen-lista').appendChild(b);
 }
 
 // ───────────────────────── Cenários por meta coletiva ─────────────────────────
@@ -2117,7 +2137,7 @@ for (const id of Object.keys(METAS)) {
   b.append(el('i'), document.createTextNode(METAS[id].nome));
   // Bloqueado: abre o painel de doações. Desbloqueado: entra no cenário (e, já estando nele, mostra quem doou).
   b.onclick = () => { if (faltaNa(id) > 0 || !CENARIOS[id] || estado.sala.cena === id) abrirMeta(id); else escolherCena(id); };
-  $('#cenarios').appendChild(b);
+  $('#cen-lista').appendChild(b);
 }
 $('#doa-fechar').onclick = fecharMeta;
 $('#modal-doa').addEventListener('click', e => { if (e.target === e.currentTarget) fecharMeta(); });
@@ -2817,7 +2837,7 @@ function campo(titulo) {
   return [c, g];
 }
 function gradeItens(corpo, titulo, slot, opcional) {
-  const itens = doSlot(slot), ch = charAtual(), eq = estado.conta.eq, doChar = SLOTS_CHAR.includes(slot);
+  const itens = doSlot(slot).filter(i => !i.brinde || tem(i.id)), ch = charAtual(), eq = estado.conta.eq, doChar = SLOTS_CHAR.includes(slot);
   const usado = doChar ? ch[slot] : eq[slot], base = manequim(), varios = slot === 'pet' ? petsDe(eq) : null;
   if (titulo) corpo.appendChild(el('div', 'linha-titulo')).appendChild(el('span', '', titulo));
   const g = el('div', 'itens');
@@ -3013,7 +3033,7 @@ function pegarSnack(id) {
   modalGeladeira.hidden = true;
   if (estado.meu >= 0 && id) definirAt({ k: 'geladeira', v: id, t: agora() });
   else definirAt(null);
-  if (it) toast(`${it.nome} vai para a mesa: clique ${it.cat === 'bebida' ? 'no copo para beber' : 'nele para comer'}.`);
+  if (it) toast(`${it.nome} vai para a mesa: clique nele para ${ehBebida(it) ? 'beber' : 'comer'}.`);
 }
 function renderGeladeira() {
   if (modalGeladeira.hidden || !estado.conta) return;
@@ -3027,10 +3047,12 @@ function renderGeladeira() {
     tirar.onclick = () => pegarSnack('');
   }
   CATEGORIAS_SNACK.forEach(([cat, nome]) => {
+    const daqui = doSlot('snack').filter(i => i.cat === cat && (!i.brinde || tem(i.id)));
+    if (!daqui.length) return;
     corpo.appendChild(el('div', 'linha-titulo')).appendChild(el('span', '', nome));
     const g = el('div', 'itens');
     g.style.marginTop = '6px';
-    for (const it of doSlot('snack').filter(i => i.cat === cat && (!i.brinde || tem(i.id)))) {
+    for (const it of daqui) {
       const b = cartaoItem(it, usado === it.id, itemGeladeira);
       b.onclick = () => { itemGeladeira = it.id; renderGeladeira(); };
       g.appendChild(b);
@@ -3069,8 +3091,11 @@ function renderLeitor() {
   const rolagem = corpo.scrollTop;
   corpo.textContent = '';
   corpo.appendChild(el('p', 'vazio', 'Escolha um título: seu personagem lê até a pausa acabar. A leitura só avança durante as pausas, e cada livro leva uns 40 minutos de pausa.')).style.marginBottom = '10px';
-  const lista = el('div', 'livros');
-  for (const l of LIVROS) {
+  for (const [cat, nomeCat] of CATEGORIAS_LIVRO) {
+   const lista = el('div', 'livros');
+   corpo.appendChild(el('div', 'linha-titulo')).appendChild(el('span', '', nomeCat));
+   lista.style.margin = '6px 0 12px';
+   for (const l of LIVROS.filter(x => catLivro(x) === cat)) {
     const meuLivro = tem(l.id), pct = lidoPct(l.id);
     const b = el('button', 'livro', null, { 'aria-current': String(lendo === l.id) });
     b.dataset.estado = meuLivro ? 'tenho' : 'bloqueado';
@@ -3094,8 +3119,9 @@ function renderLeitor() {
     b.append(capa, txt, fim);
     b.onclick = () => { if (meuLivro) lerLivro(lendo === l.id ? '' : l.id); else { livroVisto = l.id; renderLeitor(); } };
     lista.appendChild(b);
+   }
+   corpo.appendChild(lista);
   }
-  corpo.appendChild(lista);
   corpo.scrollTop = rolagem;
   const l = LIVRO[livroVisto];
   mostrarDetalhe($('#leitor-detalhe'), l && !tem(l.id) ? l : null, { capa: true, aoComprar: () => { livroVisto = ''; renderLeitor(); } });
@@ -4347,7 +4373,7 @@ function dicaDe(a) {
     if (!dono || !ITEM[dono.eq.pet]) return '';
     return a.pet === estado.meu ? 'Brincar com ' + nomePet(dono) : `Fazer carinho em ${nomePet(dono)}, pet de ${dono.nome || 'colega'}`;
   }
-  if (a.snack) return ITEM[eq.snack] ? (ITEM[eq.snack].cat === 'bebida' ? 'Beber: ' : 'Comer: ') + ITEM[eq.snack].nome.toLowerCase() : '';
+  if (a.snack) return ITEM[eq.snack] ? (ehBebida(ITEM[eq.snack]) ? 'Beber: ' : 'Comer: ') + ITEM[eq.snack].nome.toLowerCase() : '';
   if (a.atracao) return atracaoAtiva() ? ATRACOES[atracao.id].nome : '';
   return a.objeto && cenario.objetos[a.objeto] ? cenario.objetos[a.objeto].nome : '';
 }
@@ -4641,7 +4667,7 @@ function simular(dt) {
     if (atracao.acabou) { atracao.descartar(); atracao = null; }
   }
   emotes.atualizar(dt);
-  humores.atualizar(t, dt, camera, topoDe);
+  humores.atualizar(t, dt, camera, (i, v) => (bonecos[i] && bonecos[i].b.astral ? null : topoDe(i, v)));   // na projeção astral, o rosto dá lugar ao fantasma
   reacoes.atualizar(dt, camera);
   musica.atualizar(volumesMusica());
 }
@@ -4684,7 +4710,7 @@ async function iniciar() {
   if (new URLSearchParams(location.search).has('local')) {
     estado.backend = criarBackendLocal();
     // Para testar pelo console no modo local.
-    window.pomodoro = { montarMini, nivel: n => (n === undefined ? nivel : definirNivel(n)), medidor, medirQuadro, mostrarResumo, visitarPet, posarParaFoto, quemFotografa, adiantarVariar: ms => { ultimaAcao -= ms; }, removerPessoa, lousa, reagirMsg, lerLivro, comerSnack, mostrarPremio, abrirTarot, consultarTarot, quemLeTarot, telao, humores, reacoes, reagir, definirHumor, passarVideo, pararVideo, verTelao, estado, bonecos, pend, mutar, mutarConta, acoes, tique, calcular, agora, camera, controles, cenario: () => cenario, clima: () => clima, atracao: () => atracao, etapas, cena, mesa, renderer, usar: usarObjeto, usarDiversao, mudarEq, mudarChar, ITEM, ITENS, musica, volumesMusica, usarAtracao, brincarPet, abrirMenuPet, comerSnack, avancar: s => { for (let i = 0; i < s * 20; i++) simular(0.05); } };
+    window.pomodoro = { trocarCenario, abrirGeladeira, abrirLeitor, abrirPresente, montarMini, nivel: n => (n === undefined ? nivel : definirNivel(n)), medidor, medirQuadro, mostrarResumo, visitarPet, posarParaFoto, quemFotografa, adiantarVariar: ms => { ultimaAcao -= ms; }, removerPessoa, lousa, reagirMsg, lerLivro, comerSnack, mostrarPremio, abrirTarot, consultarTarot, quemLeTarot, telao, humores, reacoes, reagir, definirHumor, passarVideo, pararVideo, verTelao, estado, bonecos, pend, mutar, mutarConta, acoes, tique, calcular, agora, camera, controles, cenario: () => cenario, clima: () => clima, atracao: () => atracao, etapas, cena, mesa, renderer, usar: usarObjeto, usarDiversao, mudarEq, mudarChar, ITEM, ITENS, musica, volumesMusica, usarAtracao, brincarPet, abrirMenuPet, comerSnack, avancar: s => { for (let i = 0; i < s * 20; i++) simular(0.05); } };
   } else {
     try {
       estado.backend = await criarBackendFirebase();

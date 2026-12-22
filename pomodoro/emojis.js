@@ -35,7 +35,28 @@ export const HUMORES = [
   { id: 'enjoado', nome: 'Enjoado', o: 'm', b: 'w', s: 't', c: 'v', livro: 'anemicos' },
   { id: 'inspirado', nome: 'Inspirado', o: 'P', b: 'S', s: 'a', x: 'lampada', livro: 'foco' },
   { id: 'vencedor', nome: 'Vencedor', b: 'S', x: 'B trofeus', livro: 'quatro' },
-  { id: 'guerra', nome: 'Em guerra', o: 'p', b: 'O', s: 'b', c: 'r', x: 'chamas', livro: 'despertador' }
+  { id: 'guerra', nome: 'Em guerra', o: 'p', b: 'O', s: 'b', c: 'r', x: 'chamas', livro: 'despertador' },
+  { id: 'rico', nome: 'Milionário', b: 'S', s: 'a', x: 'moedas', livro: 'pairico' },
+  { id: 'santinho', nome: 'Santinho', o: '^', b: 'v', x: 'B aureola', livro: 'monge' },
+  { id: 'zumbi', nome: 'Zumbi de segunda', o: 'm', b: 'w', s: 't', c: 'z', x: 'curativo', livro: 'segunda' },
+  { id: 'festeiro', nome: 'Em festa', o: '^', b: 'D', x: 'B chapeu confete', livro: 'sextou' },
+  { id: 'travado', nome: 'Travado', o: 'g', b: 'r', x: 'carregando', livro: 'devagar' },
+  { id: 'paoduro', nome: 'Pão-duro', o: 'm', b: 'k', s: 'd', x: 'pao', livro: 'filadopao' },
+  { id: 'agoranao', nome: 'Agora não', o: 'u', b: 'r', x: 'proibido', livro: 'agora' },
+  { id: 'insone', nome: 'Três da manhã', o: 'g', b: 'w', s: 't', c: 't', x: 'tresdamanha', livro: 'iluminado' },
+  { id: 'unicornio', nome: 'Unicórnio', o: 'P', b: 'S', s: 'a', x: 'B chifre', livro: 'startup' },
+  { id: 'cavernas', nome: 'Das cavernas', o: 'p', b: 'D', s: 'b', x: 'osso', livro: 'sapiens' },
+  { id: 'narizempe', nome: 'Nariz em pé', o: 'u', b: 'k', s: 'a', x: 'cartola monoculo', livro: 'orgulho' },
+  { id: 'semsinal', nome: 'Sem sinal', o: 'p', b: 't', s: 't', x: 'semsinal', livro: 'wifi' },
+  { id: 'orbita', nome: 'Em órbita', o: 'P', b: 'o', x: 'orbita', livro: 'galaxias' },
+  { id: 'planilha', nome: 'Modo planilha', o: 'g', b: 'r', c: 'c', x: 'antena', livro: 'excel' },
+  { id: 'desconfiado', nome: 'Desconfiado', o: 'm', b: 'r', s: 'd', x: 'lupa', livro: 'lanche' },
+  { id: 'mestrecuca', nome: 'Mestre-cuca', o: '^', b: 'S', x: 'B chef', livro: 'miojo' },
+  { id: 'oitentaabas', nome: 'Com 80 abas', o: 'g', b: 'w', s: 't', x: 'abas suor', livro: 'abas' },
+  { id: 'realeza', nome: 'Realeza', o: 'u', b: 'v', x: 'B coroa', livro: 'principe' },
+  // Diferente dos outros: enquanto a pessoa trabalha, em vez do rosto aparece uma cópia fantasma do personagem,
+  // flutuando sobre a cabeça e presa por um fio (quem desenha é o boneco). Fora do foco, fica este rosto.
+  { id: 'astral', nome: 'Projeção astral', o: 'u', b: 'v', c: 'f', x: 'alma', livro: 'astral', astral: true }
 ];
 export const HUMOR = Object.fromEntries(HUMORES.map(h => [h.id, h]));
 
@@ -61,7 +82,11 @@ const CORES = {
   '': ['#ffe36b', '#ffb52e'],   // amarelo de emoji, de cima para baixo
   r: ['#ff7a5c', '#dc3c2c'],    // vermelho de raiva
   a: ['#7fb8f5', '#ffd04a'],    // testa azul de pânico
-  v: ['#c3dc6e', '#86b23f']     // verde de enjoo
+  v: ['#c3dc6e', '#86b23f'],    // verde de enjoo
+  z: ['#b7c4a4', '#7d9070'],    // verde-acinzentado de zumbi
+  f: ['#c9f6f1', '#74cfc8'],    // azul-claro de quem saiu do corpo
+  t: ['#cfe0ff', '#8fa9e6'],    // rosto iluminado pela tela, de madrugada
+  c: ['#dfe4ec', '#a3adbb']     // cinza de robô
 };
 
 function pintarRosto(h) {
@@ -303,6 +328,238 @@ const EXTRAS = {
     l.position.set(0, 1.42, 0);
     g.add(l);
     an.push(t => { luz.emissiveIntensity = 0.75 + 0.35 * Math.sin(t * 5); l.position.y = 1.42 + Math.sin(t * 2.2) * 0.04; });
+  },
+  // Uma moeda dourada com cifrão no lugar de cada olho
+  moedas(g, an) {
+    const cv = document.createElement('canvas');
+    cv.width = cv.height = 128;
+    const c = cv.getContext('2d');
+    c.fillStyle = '#f7b500'; c.fillRect(0, 0, 128, 128);
+    c.strokeStyle = '#c47f00'; c.lineWidth = 9; c.beginPath(); c.arc(64, 64, 54, 0, TAU); c.stroke();
+    c.fillStyle = '#7a4a00'; c.font = '900 92px system-ui, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('$', 64, 70);
+    const tx = new THREE.CanvasTexture(cv);
+    tx.colorSpace = THREE.SRGBColorSpace;
+    const borda = M('#e09a00', { roughness: 0.3, metalness: 0.4 });
+    const ms = [-1, 1].map(s => {
+      const h = new THREE.Group(), moeda = malha(cil(0.25, 0.25, 0.07, 28), borda);
+      moeda.rotation.x = Math.PI / 2;
+      const face = malha(new THREE.CircleGeometry(0.245, 28), new THREE.MeshStandardMaterial({ map: tx, roughness: 0.3, metalness: 0.3, emissive: '#7a4a00', emissiveIntensity: 0.35 }), 0, 0, 0.037);
+      h.add(moeda, face);
+      noRosto(h, s * 0.37, 0.16, 1.02);
+      g.add(h);
+      return h;
+    });
+    an.push(t => ms.forEach((h, i) => h.scale.setScalar(1 + 0.1 * Math.sin(t * 5 + i * 0.6))));
+  },
+  // Auréola dourada flutuando em cima da cabeça
+  aureola(g, an) {
+    const a = malha(new THREE.TorusGeometry(0.52, 0.075, 10, 36), M('#ffe066', { roughness: 0.25, emissive: '#ffc400', emissiveIntensity: 0.9 }), 0, 1.3, 0);
+    a.rotation.x = Math.PI / 2 - 0.18;
+    g.add(a);
+    an.push(t => { a.position.y = 1.3 + Math.sin(t * 2) * 0.05; a.material.emissiveIntensity = 0.8 + 0.3 * Math.sin(t * 3); });
+  },
+  // Curativo cruzado na testa e uma mosca rondando
+  curativo(g, an) {
+    const m = M('#f0c9a0', { roughness: 0.8 });
+    for (const r of [0.6, -0.6]) { const c = new THREE.Group(), tira = malha(caixa(0.42, 0.13, 0.04), m); tira.rotation.z = r; c.add(tira); noRosto(c, 0.5, 0.62, 1.0); g.add(c); }
+    const mosca = new THREE.Group(), asa = M('#dfefff', { roughness: 0.2, transparent: true, opacity: 0.7 });
+    mosca.add(malha(esf(0.07, 8, 6), M('#2a2a2a', { roughness: 0.5 })), malha(esf(0.05, 6, 5), asa, 0.06, 0.06, 0), malha(esf(0.05, 6, 5), asa, -0.06, 0.06, 0));
+    g.add(mosca);
+    an.push(t => mosca.position.set(Math.cos(t * 3.1) * 1.25, 0.9 + Math.sin(t * 5.3) * 0.25, Math.sin(t * 3.1) * 1.25));
+  },
+  // Chapéu de festa listrado, com pompom
+  chapeu(g) {
+    const c = new THREE.Group();
+    c.add(malha(cone(0.42, 0.95, 20), M('#7b6cf0', { roughness: 0.5 }), 0, 0.47, 0), malha(esf(0.11, 10, 8), M('#ffd23f', { roughness: 0.5 }), 0, 0.97, 0), malha(new THREE.TorusGeometry(0.41, 0.05, 6, 24), M('#ffd23f', { roughness: 0.5 }), 0, 0.03, 0));
+    c.children[2].rotation.x = Math.PI / 2;
+    for (let i = 0; i < 3; i++) { const f = malha(new THREE.TorusGeometry(0.33 - i * 0.1, 0.035, 6, 20), M('#ff6f9c', { roughness: 0.5 }), 0, 0.22 + i * 0.23, 0); f.rotation.x = Math.PI / 2; c.add(f); }
+    c.position.set(0.28, 0.86, 0);
+    c.rotation.z = -0.32;
+    g.add(c);
+  },
+  // Confetes coloridos rodopiando em volta
+  confete(g, an) {
+    const cores = ['#e5533d', '#ffd23f', '#2a9d8f', '#7b6cf0', '#ff6f9c', '#58b368'];
+    const ps = cores.concat(cores).map((cor, i) => { const p = malha(caixa(0.13, 0.13, 0.02), M(cor, { roughness: 0.5, emissive: cor, emissiveIntensity: 0.2 })); p.userData = { a: i * 0.52, h: (i % 4) * 0.42 - 0.5, r: 1.3 + (i % 3) * 0.14 }; g.add(p); return p; });
+    an.push(t => ps.forEach(p => { const u = p.userData, a = u.a + t * 0.9; p.position.set(Math.cos(a) * u.r, u.h + ((t * 0.35 + u.a) % 1) * -0.5 + 0.6, Math.sin(a) * u.r); p.rotation.set(t * 3 + u.a, t * 2.2, u.a); }));
+  },
+  // Rodinha de "carregando" girando em cima da cabeça
+  carregando(g, an) {
+    const roda = new THREE.Group();
+    const bs = Array.from({ length: 8 }, (_, i) => { const a = (i / 8) * TAU, b = malha(new THREE.CapsuleGeometry(0.055, 0.16, 3, 8), new THREE.MeshStandardMaterial({ color: '#5b8def', roughness: 0.4, emissive: '#2a4fa8', emissiveIntensity: 0.5, transparent: true }), Math.cos(a) * 0.34, Math.sin(a) * 0.34, 0); b.rotation.z = a - Math.PI / 2; roda.add(b); return b; });
+    roda.position.set(0, 1.62, 0);
+    g.add(roda);
+    // Anda aos trancos, como um vídeo travando.
+    an.push(t => { const passo = Math.floor(t * 5); bs.forEach((b, i) => { b.material.opacity = 0.2 + 0.8 * (((i - passo) % 8 + 8) % 8) / 7; }); });
+  },
+  // A alma saindo: uma bolinha translúcida subindo, presa por um fio de pontinhos
+  alma(g, an) {
+    const m = new THREE.MeshStandardMaterial({ color: '#dffcff', emissive: '#7fe9e0', emissiveIntensity: 0.9, roughness: 0.3, transparent: true, opacity: 0.6 });
+    const alma = malha(esf(0.36, 16, 12), m), fio = Array.from({ length: 5 }, () => { const b = malha(esf(0.05, 8, 6), m); g.add(b); return b; });
+    g.add(alma);
+    an.push(t => {
+      const x = 0.55 + Math.sin(t * 1.1) * 0.12, y = 1.75 + Math.sin(t * 1.7) * 0.08;
+      alma.position.set(x, y, 0);
+      alma.scale.set(1, 1 + Math.sin(t * 2.3) * 0.06, 1);
+      fio.forEach((b, i) => { const u = (i + 0.5) / 5; b.position.set(x * u + Math.sin(u * 7 + t * 2) * 0.1 * Math.sin(u * Math.PI), 0.95 + (y - 1.3) * u, 0); });
+    });
+  },
+  // Pão francês debaixo do braço (que o emoji não tem): encostado do lado
+  pao(g, an) {
+    const p = new THREE.Group(), casca = M('#d79b52', { roughness: 0.8 }), miolo = M('#f3d9a4', { roughness: 0.9 });
+    p.add(malha(new THREE.CapsuleGeometry(0.2, 0.95, 6, 14), casca));
+    for (let i = -1; i <= 1; i++) { const c = malha(caixa(0.27, 0.05, 0.06), miolo, 0, i * 0.3, 0.17); c.rotation.z = 0.6; p.add(c); }
+    p.position.set(1.05, -0.15, 0.5);
+    g.add(p);
+    an.push(t => { p.rotation.z = -0.5 + Math.sin(t * 2) * 0.05; });
+  },
+  // Placa de proibido balançando em cima da cabeça
+  proibido(g, an) {
+    const p = new THREE.Group(), verm = M('#e0302a', { roughness: 0.4, emissive: '#7a0d0d', emissiveIntensity: 0.3 });
+    const fundo = malha(cil(0.4, 0.4, 0.05, 28), M('#ffffff', { roughness: 0.5 })), barra = malha(caixa(0.78, 0.13, 0.08), verm);
+    fundo.rotation.x = Math.PI / 2;
+    barra.rotation.z = -Math.PI / 4;
+    p.add(fundo, malha(new THREE.TorusGeometry(0.42, 0.075, 8, 30), verm), barra);
+    g.add(p);
+    an.push(t => { p.rotation.z = Math.sin(t * 2.4) * 0.14; p.position.set(0, 1.62 + Math.sin(t * 2) * 0.04, 0.1); });
+  },
+  // Rádio-relógio marcando 3:00, com os dois pontos piscando
+  tresdamanha(g, an) {
+    const cv = document.createElement('canvas');
+    cv.width = 160; cv.height = 80;
+    const c = cv.getContext('2d'), tx = new THREE.CanvasTexture(cv);
+    tx.colorSpace = THREE.SRGBColorSpace;
+    const pintar = pontos => {
+      c.fillStyle = '#14161b'; c.fillRect(0, 0, 160, 80);
+      c.fillStyle = '#ff4b3a'; c.font = '900 60px ui-monospace, Menlo, Consolas, monospace'; c.textAlign = 'center'; c.textBaseline = 'middle';
+      c.fillText(pontos ? '3:00' : '3 00', 80, 44);
+      tx.needsUpdate = true;
+    };
+    pintar(true);
+    const r = new THREE.Group();
+    r.add(malha(caixa(0.9, 0.5, 0.22), M('#2a2d36', { roughness: 0.5 })), malha(new THREE.PlaneGeometry(0.78, 0.38), new THREE.MeshStandardMaterial({ map: tx, emissive: '#ffffff', emissiveMap: tx, emissiveIntensity: 0.9, roughness: 0.4 }), 0, 0, 0.112));
+    r.position.set(0.12, 1.42, 0.2);
+    r.rotation.z = -0.1;
+    g.add(r);
+    let antes = true;
+    an.push(t => { const agora = Math.floor(t * 2) % 2 === 0; if (agora !== antes) { antes = agora; pintar(agora); } });
+  },
+  // Chifre de unicórnio na testa
+  chifre(g, an) {
+    const c = new THREE.Group(), ouro = M('#fff1c2', { roughness: 0.3, emissive: '#ffc94a', emissiveIntensity: 0.5 }), rosa = M('#ff7fc8', { roughness: 0.4 });
+    const cn = malha(cone(0.17, 0.85, 14), ouro, 0, 0, 0.42);
+    cn.rotation.x = Math.PI / 2;
+    c.add(cn);
+    for (let i = 0; i < 4; i++) c.add(malha(new THREE.TorusGeometry(0.148 - i * 0.034, 0.02, 6, 16), rosa, 0, 0, 0.1 + i * 0.17));
+    noRosto(c, 0, 0.95, 0.95);
+    g.add(c);
+    an.push(t => { ouro.emissiveIntensity = 0.4 + 0.3 * Math.sin(t * 4); });
+  },
+  // Osso atravessado no alto da cabeça
+  osso(g) {
+    const o = new THREE.Group(), m = M('#f4efe2', { roughness: 0.7 }), h = malha(cil(0.07, 0.07, 0.9, 10), m);
+    h.rotation.z = Math.PI / 2;
+    o.add(h);
+    for (const s of [-1, 1]) for (const k of [-1, 1]) o.add(malha(esf(0.115, 10, 8), m, s * 0.47, k * 0.085, 0));
+    o.position.set(0, 1.12, 0.1);
+    o.rotation.z = 0.16;
+    g.add(o);
+  },
+  cartola(g) {
+    const c = new THREE.Group(), preto = M('#23252d', { roughness: 0.45 });
+    c.add(malha(cil(0.66, 0.66, 0.06, 26), preto, 0, 0.03, 0), malha(cil(0.42, 0.4, 0.66, 22), preto, 0, 0.36, 0), malha(cil(0.415, 0.415, 0.12, 22), M('#b3262e', { roughness: 0.5 }), 0, 0.13, 0));
+    c.position.set(-0.1, 0.9, 0);
+    c.rotation.z = 0.14;
+    g.add(c);
+  },
+  // Monóculo com correntinha
+  monoculo(g) {
+    const ouro = M('#e7b93c', { roughness: 0.25, metalness: 0.6 }), h = new THREE.Group();
+    h.add(malha(new THREE.TorusGeometry(0.2, 0.03, 8, 24), ouro), malha(new THREE.CircleGeometry(0.2, 24), new THREE.MeshStandardMaterial({ color: '#cfeaff', transparent: true, opacity: 0.28, roughness: 0.1 })));
+    for (let i = 1; i <= 7; i++) h.add(malha(esf(0.022, 6, 5), ouro, 0.2 + i * 0.012, -i * 0.085, -i * 0.008));
+    noRosto(h, 0.36, 0.17, 1.05);
+    g.add(h);
+  },
+  // Wi-Fi tentando conectar, com um xis vermelho
+  semsinal(g, an) {
+    const w = new THREE.Group(), cinza = '#9aa3ad', verm = M('#e0302a', { roughness: 0.4, emissive: '#7a0d0d', emissiveIntensity: 0.4 }), x = new THREE.Group();
+    const ms = [0, 1, 2].map(i => {
+      const m = new THREE.MeshStandardMaterial({ color: cinza, roughness: 0.4, transparent: true }), a = malha(new THREE.TorusGeometry(0.2 + i * 0.18, 0.055, 6, 16, Math.PI / 2), m);
+      a.rotation.z = Math.PI / 4;
+      w.add(a);
+      return m;
+    });
+    w.add(malha(esf(0.075, 10, 8), M(cinza)));
+    for (const r of [0.785, -0.785]) { const b = malha(caixa(0.36, 0.085, 0.085), verm); b.rotation.z = r; x.add(b); }
+    x.position.set(0.44, 0.06, 0.1);
+    w.add(x);
+    w.position.set(0, 1.26, 0.1);
+    g.add(w);
+    an.push(t => { const n = Math.floor(t * 2.2) % 4; ms.forEach((m, i) => { m.opacity = i < n ? 1 : 0.22; }); });
+  },
+  // Um planeta de anel e duas estrelas girando em volta da cabeça
+  orbita(g, an) {
+    const o = new THREE.Group(), pl = new THREE.Group(), anel = malha(new THREE.TorusGeometry(0.27, 0.03, 6, 24), M('#ffd23f', { roughness: 0.4 }));
+    anel.rotation.x = 1.2;
+    pl.add(malha(esf(0.17, 14, 10), M('#7b6cf0', { roughness: 0.5, emissive: '#3a2fa0', emissiveIntensity: 0.3 })), anel);
+    const est = [0, 1].map(() => malha(new THREE.OctahedronGeometry(0.16), M('#fff3a0', { roughness: 0.3, emissive: '#ffd23f', emissiveIntensity: 0.9 })));
+    o.add(pl, ...est);
+    o.rotation.set(0.3, 0, 0.22);
+    g.add(o);
+    an.push(t => {
+      const a = t * 1.4;
+      pl.position.set(Math.cos(a) * 1.45, 0.7, Math.sin(a) * 1.45);
+      est.forEach((e, i) => { const b = a + 2.1 * (i + 1); e.position.set(Math.cos(b) * 1.4, 0.7, Math.sin(b) * 1.4); e.rotation.y = t * 3; });
+    });
+  },
+  // Antena de robô com luz piscando e parafusos nas orelhas
+  antena(g, an) {
+    const metal = M('#8d95a3', { roughness: 0.35, metalness: 0.6 }), luz = M('#ff4b3a', { roughness: 0.3, emissive: '#ff2a1a', emissiveIntensity: 1 });
+    g.add(malha(cil(0.035, 0.035, 0.5, 8), metal, 0, 1.22, 0), malha(cil(0.14, 0.18, 0.1, 12), metal, 0, 1.0, 0), malha(esf(0.11, 12, 8), luz, 0, 1.52, 0));
+    for (const s of [-1, 1]) { const p = malha(cil(0.17, 0.17, 0.16, 12), metal, s * 1.02, 0.05, 0); p.rotation.z = Math.PI / 2; g.add(p); }
+    an.push(t => { luz.emissiveIntensity = Math.floor(t * 2.5) % 2 ? 1.3 : 0.12; });
+  },
+  // Lupa na frente de um olho
+  lupa(g, an) {
+    const l = new THREE.Group(), h = new THREE.Group(), cabo = malha(cil(0.05, 0.06, 0.5, 8), M('#7a4a22', { roughness: 0.6 }), -0.39, -0.39, 0);
+    cabo.rotation.z = -Math.PI / 4;
+    l.add(malha(new THREE.TorusGeometry(0.3, 0.045, 8, 28), M('#3a3f4b', { roughness: 0.3, metalness: 0.5 })), malha(new THREE.CircleGeometry(0.3, 28), new THREE.MeshStandardMaterial({ color: '#cfeaff', transparent: true, opacity: 0.3, roughness: 0.1 })), cabo);
+    h.add(l);
+    noRosto(h, -0.36, 0.17, 1.14);
+    g.add(h);
+    an.push(t => { l.rotation.z = Math.sin(t * 1.5) * 0.12; });
+  },
+  // Chapéu de cozinheiro
+  chef(g) {
+    const c = new THREE.Group(), br = M('#ffffff', { roughness: 0.9 });
+    c.add(malha(cil(0.5, 0.52, 0.42, 20), br, 0, 0.21, 0), malha(esf(0.34, 12, 10), br, 0, 0.7, 0));
+    for (let i = 0; i < 5; i++) { const a = (i / 5) * TAU; c.add(malha(esf(0.3, 12, 10), br, Math.cos(a) * 0.32, 0.56, Math.sin(a) * 0.32)); }
+    c.position.set(0, 0.8, 0);
+    c.rotation.z = -0.12;
+    g.add(c);
+  },
+  // Janelinhas de navegador rodando em volta da cabeça
+  abas(g, an) {
+    const js = ['#e5533d', '#5b8def', '#58b368', '#ffd23f', '#7b6cf0'].map((cor, i) => {
+      const j = new THREE.Group();
+      j.add(malha(caixa(0.46, 0.34, 0.03), M('#ffffff', { roughness: 0.5, emissive: '#ffffff', emissiveIntensity: 0.15 })), malha(caixa(0.46, 0.09, 0.036), M(cor, { roughness: 0.5 }), 0, 0.125, 0));
+      g.add(j);
+      return j;
+    });
+    an.push(t => js.forEach((j, i) => { const a = (i / 5) * TAU + t * 0.6; j.position.set(Math.cos(a) * 1.38, 0.85 + (i % 2) * 0.32 + Math.sin(t * 1.7 + i) * 0.1, Math.sin(a) * 1.38); j.rotation.y = Math.PI / 2 - a; }));
+  },
+  // Coroa dourada com pedras
+  coroa(g, an) {
+    const c = new THREE.Group(), ouro = M('#ffcf3f', { roughness: 0.25, metalness: 0.5, emissive: '#b97800', emissiveIntensity: 0.35 });
+    c.add(malha(cil(0.5, 0.46, 0.26, 20), ouro, 0, 0.13, 0));
+    for (let i = 0; i < 6; i++) {
+      const a = (i / 6) * TAU, pedra = i % 2 ? ['#e0302a', '#7a0d0d'] : ['#3f8fe0', '#123a7a'];
+      c.add(malha(cone(0.1, 0.3, 10), ouro, Math.cos(a) * 0.4, 0.4, Math.sin(a) * 0.4), malha(esf(0.055, 8, 6), M(pedra[0], { roughness: 0.2, emissive: pedra[1], emissiveIntensity: 0.4 }), Math.cos(a) * 0.5, 0.14, Math.sin(a) * 0.5));
+    }
+    c.position.set(0, 0.86, 0);
+    c.rotation.z = -0.15;
+    g.add(c);
+    an.push(t => { ouro.emissiveIntensity = 0.3 + 0.15 * Math.sin(t * 3); });
   },
   // Alvo com um dardo no meio
   alvo(g) {

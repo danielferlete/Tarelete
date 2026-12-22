@@ -1,8 +1,8 @@
 // Personagem "chibi" (cabeça grande, corpo curto), montado só com primitivas do three.js.
 // Origem do grupo = ponto do chão onde ele está; o personagem olha para +Z.
 import * as THREE from 'three';
-import { ITENS } from './catalogo.js?v=62';
-import { resolverRoupa, texturaRoupa, texturaTatuagem, VOLTA_INTEIRA, misturar } from './roupas.js?v=62';
+import { ITENS } from './catalogo.js?v=63';
+import { resolverRoupa, texturaRoupa, texturaTatuagem, VOLTA_INTEIRA, misturar } from './roupas.js?v=63';
 
 export const PELES = ['#ffe3cc', '#f7cba4', '#e3ab7e', '#c98a5a', '#9c623c', '#6d4329'];
 export const CORES_CABELO = ['#1f1b1b', '#4b2e1f', '#8b5a2b', '#d6a544', '#b8402a', '#e9e5dd', '#7b61ff', '#ff7eb6', '#27a69a'];
@@ -110,7 +110,7 @@ const geo = (chave, criar) => G[chave] || (G[chave] = criar());
 const R = 0.25;              // raio da cabeça
 export const QUADRIL = 0.36; // altura do quadril em pé (corpo de altura média)
 export const ALTURA = 1.22;  // altura total em pé (idem)
-const CHAPEUS = ['bone', 'gorro', 'chapeu', 'mago'];
+const CHAPEUS = ['bone', 'gorro', 'chapeu', 'mago', 'noel'];
 const TAU = Math.PI * 2;
 const EIXO_Z = new THREE.Vector3(0, 0, 1);
 const TAM_OLHO = {
@@ -145,6 +145,51 @@ const suave = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a)
 const mistura = (a, b, t) => a + (b - a) * t;
 const saltar = x => { const c = 1.70158; return 1 + (c + 1) * Math.pow(x - 1, 3) + c * Math.pow(x - 1, 2); };
 // Sobe e desce uma vez dentro de cada ciclo de `periodo` segundos (0..1).
+// Gestos que quebram a rotina de quem está trabalhando (bocejar, espreguiçar, coçar a cabeça...):
+// um a cada `periodo` segundos do relógio do personagem. Só os testes mexem neste número.
+export const GESTOS = { periodo: 300, duracao: 5.5, total: 6, teste: null };
+// Ponta dos dedos no braço direito, a partir do ombro: gira o ombro (oX, zr), dobra o cotovelo (c) e vira o antebraço (g).
+// f é a ponta medida no antebraço. O braço esquerdo usa a mesma conta com o x espelhado.
+const BRACO_L1 = 0.15, PONTA_DEDOS = [0, -0.214, 0.006];
+function pontaDaMao(oX, zr, c, g, f, o) {
+  const cg = Math.cos(g), sg = -Math.sin(g), x = f[0] * cg - f[1] * sg, y = f[0] * sg + f[1] * cg;
+  const cc = Math.cos(c), sc = Math.sin(c), y2 = y * cc - f[2] * sc - BRACO_L1, z2 = y * sc + f[2] * cc;
+  const cz = Math.cos(zr), sz = Math.sin(zr), x3 = x * cz - y2 * sz, y3 = x * sz + y2 * cz;
+  const co = Math.cos(oX), so = Math.sin(oX);
+  o[0] = x3; o[1] = y3 * co - z2 * so; o[2] = y3 * so + z2 * co;
+  return o;
+}
+const IK_A = [0, 0, 0], IK_B = [0, 0, 0], IK_J = [[0, 0, 0], [0, 0, 0], [0, 0, 0]], IK_LIM = [[-2.6, 0.5], [-0.35, 1.3], [-2.5, -0.04]];
+// Ajusta ang = [oX, zr, c] para a ponta chegar em alvo (relativo ao ombro). Poucas voltas por quadro: parte da solução anterior.
+function resolverBraco(ang, alvo, g, f) {
+  const alcance = BRACO_L1 + Math.hypot(f[0], f[1], f[2]) - 0.006, d = Math.hypot(alvo[0], alvo[1], alvo[2]);
+  const k = d > alcance ? alcance / d : 1, tx = alvo[0] * k, ty = alvo[1] * k, tz = alvo[2] * k;
+  for (let volta = 0; volta < 4; volta++) {
+    pontaDaMao(ang[0], ang[1], ang[2], g, f, IK_A);
+    const rx = tx - IK_A[0], ry = ty - IK_A[1], rz = tz - IK_A[2];
+    if (rx * rx + ry * ry + rz * rz < 1e-8) break;
+    for (let i = 0; i < 3; i++) {
+      const e = 1e-3, v = ang[i];
+      ang[i] = v + e;
+      pontaDaMao(ang[0], ang[1], ang[2], g, f, IK_B);
+      ang[i] = v;
+      IK_J[0][i] = (IK_B[0] - IK_A[0]) / e; IK_J[1][i] = (IK_B[1] - IK_A[1]) / e; IK_J[2][i] = (IK_B[2] - IK_A[2]) / e;
+    }
+    const [a, b, c] = IK_J[0], [d2, e2, f2] = IK_J[1], [g2, h2, i2] = IK_J[2];
+    const det = a * (e2 * i2 - f2 * h2) - b * (d2 * i2 - f2 * g2) + c * (d2 * h2 - e2 * g2);
+    let p0, p1, p2;
+    if (Math.abs(det) > 1e-7) {
+      p0 = (rx * (e2 * i2 - f2 * h2) - b * (ry * i2 - f2 * rz) + c * (ry * h2 - e2 * rz)) / det;
+      p1 = (a * (ry * i2 - f2 * rz) - rx * (d2 * i2 - f2 * g2) + c * (d2 * rz - ry * g2)) / det;
+      p2 = (a * (e2 * rz - ry * h2) - b * (d2 * rz - ry * g2) + rx * (d2 * h2 - e2 * g2)) / det;
+    } else {       // braço esticado ou dobrado demais: anda um pouco na direção que diminui o erro
+      p0 = (a * rx + d2 * ry + g2 * rz) * 4; p1 = (b * rx + e2 * ry + h2 * rz) * 4; p2 = (c * rx + f2 * ry + i2 * rz) * 4;
+    }
+    const passo = [p0, p1, p2];
+    for (let i = 0; i < 3; i++) ang[i] = Math.min(IK_LIM[i][1], Math.max(IK_LIM[i][0], ang[i] + Math.min(0.4, Math.max(-0.4, passo[i]))));
+  }
+}
+const V_IK = new THREE.Vector3();
 const pulso = (s, periodo, a, b, c, d) => { const u = (s % periodo) / periodo; return suave(a, b, u) * (1 - suave(c, d, u)); };
 
 // ---------- Cabelo: texturas, casca contínua e mechas ----------
@@ -381,6 +426,7 @@ export function criarPersonagem(cfgInicial, opcoes) {
   let relogio = fase;      // tempo próprio: corre mais rápido com café, mais devagar com chá
   let nasceu = opcoes && opcoes.pronto ? -1e9 : performance.now();
   let efeitoAtual = '';
+  const ikD = [-0.92, 0.25, -0.72], ikE = [-0.92, 0.25, -0.72], IK_GIRO = 0.35;   // última solução de cada braço
   let ku = 1;              // escala geral (altura)
   let hQ = QUADRIL;        // altura do quadril deste corpo
   let abre = 0;            // braços mais afastados em corpos largos
@@ -728,6 +774,27 @@ export function criarPersonagem(cfgInicial, opcoes) {
         const barra = malha(geo('barraGorro', () => new THREE.TorusGeometry(R * 1.08, 0.04, 8, 26)), creme, 0, 0.052, 0);
         barra.rotation.x = Math.PI / 2 - 0.2;
         grupo.add(copa, barra, malha(geo('pompom', () => new THREE.SphereGeometry(0.07, 10, 8)), creme, 0, R * 1.28, -0.058));
+        break;
+      }
+      case 'noel': {   // gorro do Papai Noel: copa vermelha que afina e cai para o lado, barra felpuda e pompom
+        const m = mat('#d62f2f', { roughness: 0.85 }), branco = mat('#fbf8f2', { roughness: 1 });
+        const copa = malha(geo('copaGorro', () => new THREE.SphereGeometry(R * 1.11, 24, 12, 0, TAU, 0, Math.PI * 0.5)), m, 0, 0.035, 0);
+        copa.rotation.x = -0.2;
+        const barra = malha(geo('barraNoel', () => new THREE.TorusGeometry(R * 1.09, 0.052, 10, 28)), branco, 0, 0.052, 0);
+        barra.rotation.x = Math.PI / 2 - 0.2;
+        // A ponta: um tubo que afina, sobe e tomba para o lado direito.
+        const ponta = malha(geo('pontaNoel', () => {
+          const curva = new THREE.CatmullRomCurve3([new THREE.Vector3(0, R * 0.62, -0.03), new THREE.Vector3(0.03, R * 1.12, -0.05), new THREE.Vector3(0.14, R * 1.36, -0.05), new THREE.Vector3(0.27, R * 1.2, -0.03), new THREE.Vector3(0.32, R * 0.86, -0.01)]);
+          const g = new THREE.TubeGeometry(curva, 20, 1, 14, false), pos = g.attributes.position, c = new THREE.Vector3(), v = new THREE.Vector3();
+          for (let i = 0; i <= 20; i++) {
+            curva.getPoint(i / 20, c);
+            const r = R * 0.8 * Math.pow(1 - i / 20, 1.15) + 0.028;
+            for (let j = 0; j <= 14; j++) { const k = i * 15 + j; v.fromBufferAttribute(pos, k).sub(c).multiplyScalar(r).add(c); pos.setXYZ(k, v.x, v.y, v.z); }
+          }
+          g.computeVertexNormals();
+          return g;
+        }), m);
+        grupo.add(copa, ponta, barra, malha(geo('pompomNoel', () => new THREE.SphereGeometry(0.062, 12, 10)), branco, 0.322, R * 0.8, -0.01));
         break;
       }
       case 'chapeu': {
@@ -1198,6 +1265,11 @@ export function criarPersonagem(cfgInicial, opcoes) {
     boca.position.set(0, -0.088, 0.232);
     boca.rotation.z = Math.PI;
     cabeca.add(boca);
+    // Boca aberta (bocejo): só aparece nessa hora.
+    const bocejo = new THREE.Mesh(esferaGeo(), mat('#5a2622', { roughness: 0.85 }));
+    bocejo.position.set(0, -0.094, 0.226);
+    bocejo.visible = false;
+    cabeca.add(bocejo);
 
     // Sardas e pintas: selinhos achatados colados na curva do rosto.
     const selo = (mm, x, y, r) => {
@@ -1255,7 +1327,7 @@ export function criarPersonagem(cfgInicial, opcoes) {
     ombroPet.position.set(-(ombroX + 0.035), 0.31 * Lt + 0.075, 0);
     tronco.add(ombroPet);
 
-    p = { corpo, tronco, torso, cabeca, olhos, mOlho, boca, d, e, pd, pe, frente, ombroPet, chao, saia, Lt };
+    p = { corpo, tronco, torso, cabeca, olhos, mOlho, boca, bocejo, d, e, pd, pe, frente, ombroPet, chao, saia, Lt };
     if (guardados) [d.mao, e.mao, frente, ombroPet, chao].forEach((a, i) => guardados[i].forEach(x => a.add(x)));
     efeitoAtual = '';
     if (pose) aplicarPose();
@@ -1285,16 +1357,60 @@ export function criarPersonagem(cfgInicial, opcoes) {
   // Braços: oX gira para a frente (negativo), oZ abre para o lado, c dobra o cotovelo, g vira o antebraço para dentro.
   let gole = 0;    // 0..1 enquanto leva a comida à boca
   let sinal = 0;   // 0..1, o "momento" do gesto: sopro das bolhas, clique da câmera...
+  let variando = 0;   // 0..1 enquanto um gesto de descanso (bocejo, espreguiçada...) toma o lugar do trabalho
+  // Nesses gestos a mão vai até um ponto do rosto: [x, y, z] medido a partir do centro da cabeça (x para fora, no lado do braço).
+  const alvoG = { d: null, e: null }, ikGD = [-1.4, 0.3, -1.8], ikGE = [-1.4, 0.3, -1.8], PALMA = [0, -0.175, 0.03];
+  // De tempos em tempos, quem trabalha para um instante: boceja, espreguiça, coça a cabeça, alonga o pescoço,
+  // pensa com a mão no queixo ou estica os braços para a frente. Cada vez é um, em rodízio.
+  function variar(a, s) {
+    const P = GESTOS.periodo, D = Math.min(GESTOS.duracao, P * 0.5), tt = s + fase * 7, u = tt % P;
+    const teste = GESTOS.teste;          // só nos testes: segura um gesto parado no meio
+    if (teste == null && u < P - D) return;
+    const x = teste != null ? 0.5 : (u - (P - D)) / D, w = teste != null ? 1 : suave(0, 0.16, x) * (1 - suave(0.84, 1, x)), qual = teste != null ? teste : Math.floor(tt / P) % GESTOS.total;
+    const b = {}, meio = Math.sin(Math.min(1, Math.max(0, (x - 0.12) / 0.76)) * Math.PI);
+    let soltaD = 1, soltaE = 1;
+    switch (qual) {
+      case 0:   // bocejo, com a mão na frente da boca
+        Object.assign(b, { incl: -0.06, cabX: -0.2, cabY: 0, cabZ: 0.04, oDx: -1.38, cD: -1.85, gD: 0.95, oDz: 0.34, oEx: -0.5, cE: -0.9, gE: 0.25, boc: meio, fecha: 1 });
+        alvoG.d = [0.03, -0.1, 0.31];
+        break;
+      case 1:   // espreguiça: braços para o alto, corpo para trás
+        Object.assign(b, { incl: -0.22, cabX: -0.26, cabY: 0, torZ: Math.sin(x * TAU) * 0.07, oDx: -2.9 + Math.sin(x * TAU) * 0.08, oEx: -2.9 - Math.sin(x * TAU) * 0.08, cD: -0.22, cE: -0.22, gD: 0.15, gE: 0.15, oDz: 0.42, oEz: 0.42, boc: meio * 0.45, fecha: 1 });
+        break;
+      case 2:   // coça a cabeça, sem tirar a outra mão do trabalho
+        Object.assign(b, { cabX: 0.1, cabZ: 0.1, cabY: 0.12, oEx: -2.45, cE: -2.15, gE: 0.55, oEz: 0.5 });
+        alvoG.e = [0.2 + Math.sin(s * 14) * 0.012, 0.15 + Math.sin(s * 14) * 0.03, 0.1 + Math.cos(s * 14) * 0.02];
+        soltaD = 0;
+        break;
+      case 3:   // alonga o pescoço de um lado para o outro, mãos no colo
+        Object.assign(b, { incl: 0, cabX: 0.04, cabY: 0, cabZ: Math.sin(x * TAU * 1.5) * 0.5, torZ: Math.sin(x * TAU * 1.5) * 0.04, oDx: -0.4, oEx: -0.4, cD: -0.95, cE: -0.95, gD: 0.3, gE: 0.3, fecha: 0.7 });
+        break;
+      case 4:   // pensa: mão no queixo, olhar para cima
+        Object.assign(b, { incl: 0.02, cabX: -0.14, cabY: -0.28, cabZ: 0.08, oDx: -1.15, cD: -2.05, gD: 0.8, oDz: 0.22 });
+        alvoG.d = [0.07, -0.25, 0.2];
+        soltaE = 0;
+        break;
+      default:  // dedos entrelaçados, braços esticados para a frente
+        Object.assign(b, { incl: 0.2, cabX: -0.12, cabY: 0, torZ: Math.sin(x * TAU) * 0.04, oDx: -1.45 - meio * 0.06, oEx: -1.45 - meio * 0.06, cD: -0.08, cE: -0.08, gD: 0.72, gE: 0.72, oDz: -0.04, oEz: -0.04, fecha: meio > 0.5 ? 1 : 0 });
+    }
+    for (const c in b) a[c] = mistura(a[c], b[c], w);
+    a.mD *= 1 - w * soltaD;
+    a.mE *= 1 - w * soltaE;
+    variando = w;
+  }
   function calcular(st, s) {
     const a = {
       y: hQ, z: 0, incl: 0, torY: 0, torZ: 0, cabX: 0, cabY: 0, cabZ: 0,
       oDx: 0.04, oDz: 0.17, cD: -0.18, gD: 0, oEx: 0.04, oEz: 0.17, cE: -0.18, gE: 0,
-      pD: 0, jD: 0, pE: 0, jE: 0, ab: 0.03, salto: 0
+      pD: 0, jD: 0, pE: 0, jE: 0, ab: 0.03, salto: 0,
+      mD: 0, mE: 0, boc: 0, fecha: 0   // mãos presas a um alvo (teclado, papel), boca de bocejo e olhos fechados
     };
     const bracos = (ox, c, g = 0, oz = 0.12) => { a.oDx = a.oEx = ox; a.cD = a.cE = c; a.gD = a.gE = g; a.oDz = a.oEz = oz; };
     const balancar = (v, amp) => { a.jD = 1.45 + Math.sin(s * v) * amp; a.jE = 1.45 - Math.sin(s * v) * amp; };
     gole = 0;
     sinal = 0;
+    variando = 0;
+    alvoG.d = alvoG.e = null;
 
     switch (st.base) {
       case 'sentado':
@@ -1325,9 +1441,23 @@ export function criarPersonagem(cfgInicial, opcoes) {
       // ── Sentado à mesa
       case 'foco': {
         const w = Math.sin(s * 13), w2 = Math.sin(s * 13 + 2.1);
-        a.incl = 0.12; a.cabX = 0.2 + Math.sin(s * 0.7) * 0.02; a.cabY = Math.sin(s * 0.31) * 0.07;
+        a.incl = 0.22; a.cabX = 0.18 + Math.sin(s * 0.7) * 0.02; a.cabY = Math.sin(s * 0.31) * 0.07;
         a.oDx = -0.92 + w * 0.04; a.cD = -0.72 + w * 0.07; a.oEx = -0.92 + w2 * 0.04; a.cE = -0.72 + w2 * 0.07;
         a.gD = a.gE = 0.3; a.oDz = a.oEz = 0.1;
+        a.mD = a.mE = 1;   // as mãos vão para as teclas (st.maos)
+        variar(a, s);
+        break;
+      }
+      case 'papel': {      // papel e caneta: debruçado sobre a folha, a mão que grifa segue a linha e a outra segura o papel
+        a.incl = 0.2; a.cabX = 0.3 + Math.sin(s * 0.6) * 0.02; a.cabY = Math.sin(s * 0.4) * 0.05;
+        a.oDx = a.oEx = -0.9; a.cD = a.cE = -0.8; a.gD = a.gE = 0.35; a.oDz = a.oEz = 0.1;
+        a.mD = a.mE = 1;
+        variar(a, s);
+        break;
+      }
+      case 'papelLer': {   // levanta a folha com as duas mãos e lê, acompanhando as linhas com a cabeça
+        a.incl = 0.04; a.cabX = 0.28 + Math.sin(s * 0.5) * 0.03; a.cabY = Math.sin(s * 1.1) * 0.13;
+        bracos(-0.95, -1.25, 0.62, 0.05);
         break;
       }
       case 'pausa': { // relaxado, balançando as pernas; espreguiça de vez em quando
@@ -1514,6 +1644,7 @@ export function criarPersonagem(cfgInicial, opcoes) {
       case 'carinho':
         a.incl = 0.4; a.cabX = 0.3;
         a.oDx = -0.85 + Math.sin(s * 3.2) * 0.22; a.cD = -0.35;
+        a.mD = st.maos && st.maos.d ? 1 : 0;        // a mão acompanha o dorso do bicho
         a.oEx = -0.3; a.cE = -0.8;
         break;
       case 'pescar': {
@@ -1706,6 +1837,29 @@ export function criarPersonagem(cfgInicial, opcoes) {
       for (const c in a) pose[c] += (a[c] - pose[c]) * k;
     }
     aplicarPose();
+    // Mãos presas a um alvo do mundo (teclas, linha do papel): o braço se ajusta para a ponta dos dedos chegar lá.
+    if (st.maos && (pose.mD > 0.01 || pose.mE > 0.01)) {
+      p.tronco.updateWorldMatrix(true, false);
+      for (const [b, lado, alvo, peso, ang, ponta] of [[p.d, 1, st.maos.d, pose.mD, ikD, st.maos.pontaD], [p.e, -1, st.maos.e, pose.mE, ikE, st.maos.pontaE]]) {
+        if (!alvo || peso <= 0.01) continue;
+        p.tronco.worldToLocal(V_IK.copy(alvo)).sub(b.ombro.position);
+        resolverBraco(ang, [V_IK.x * lado, V_IK.y, V_IK.z], IK_GIRO, ponta || PONTA_DEDOS);
+        const o = b.ombro.rotation, c = b.cotovelo.rotation;
+        o.x += (ang[0] - o.x) * peso; o.z += (lado * ang[1] - o.z) * peso;
+        c.x += (ang[2] - c.x) * peso; c.z += (-lado * IK_GIRO - c.z) * peso;
+      }
+    }
+    // Gestos em que a mão vai ao rosto (bocejo, coçar a cabeça, mão no queixo).
+    if (variando > 0.01 && (alvoG.d || alvoG.e)) {
+      for (const [b, lado, alvo, ang] of [[p.d, 1, alvoG.d, ikGD], [p.e, -1, alvoG.e, ikGE]]) {
+        if (!alvo) continue;
+        const c0 = p.cabeca.position, o0 = b.ombro.position;
+        resolverBraco(ang, [alvo[0] - o0.x * lado, c0.y + alvo[1] - o0.y, c0.z + alvo[2] - o0.z], 0.7, PALMA);
+        const o = b.ombro.rotation, c = b.cotovelo.rotation, w = variando;
+        o.x += (ang[0] - o.x) * w; o.z += (lado * ang[1] - o.z) * w;
+        c.x += (ang[2] - c.x) * w; c.z += (-lado * 0.7 - c.z) * w;
+      }
+    }
     p.torso.scale.y = p.Lt * (1 + Math.sin(s * 1.8) * 0.014);
 
     if (efeitoAtual !== efeito + cfg.olhos) {
@@ -1716,10 +1870,13 @@ export function criarPersonagem(cfgInicial, opcoes) {
       p.mOlho.contorno.color.set(misturar(c, '#101014', 0.72));
       for (const o of p.olhos) o.palpebra.visible = efeito === 'zen' || cfg.olhos === 'sono';
     }
-    const fechado = st.dormindo || (cfg.olhos !== 'feliz' && efeito !== 'acelerado' && (s % 4.3) < 0.13);
+    const fechado = st.dormindo || (cfg.olhos !== 'feliz' && (pose.fecha > 0.5 || (efeito !== 'acelerado' && (s % 4.3) < 0.13)));
     const esc = efeito === 'acelerado' ? 1.22 : 1;
     for (const o of p.olhos) o.globo.scale.set(esc, cfg.olhos === 'feliz' ? esc : esc * (fechado ? 0.1 : 1), 1);
     p.boca.scale.setScalar(efeito === 'acelerado' ? 1.25 : 1);
+    p.boca.visible = pose.boc < 0.25;
+    p.bocejo.visible = !p.boca.visible;
+    if (p.bocejo.visible) p.bocejo.scale.set(0.02 + 0.012 * pose.boc, 0.012 + 0.034 * pose.boc, 0.008);
 
     const idade = Math.min(1, (performance.now() - nasceu) / 480);
     raiz.scale.setScalar(Math.max(0.001, saltar(idade)) * ku);
@@ -1747,6 +1904,9 @@ export function criarPersonagem(cfgInicial, opcoes) {
     },
     get gole() { return gole; },
     get sinal() { return sinal; },
+    get variando() { return variando; },
+    // Segundos até o próximo gesto de descanso (0 enquanto ele acontece).
+    get ateGesto() { const P = GESTOS.periodo, D = Math.min(GESTOS.duracao, P * 0.5); return Math.max(0, P - D - (relogio + fase * 7) % P); },
     get tempo() { return relogio; },
     get escala() { return ku; },
     get altura() { return topo; },

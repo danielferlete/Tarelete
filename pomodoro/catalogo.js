@@ -5,8 +5,8 @@ export const MS_POR_MOEDA = 60000;   // 1 moeda por minuto de foco
 export const MS_LIVRO = 40 * 60000;  // tempo de pausa para terminar um livro
 
 // slot: cada personagem usa 1 item de cada slot por vez.
-// gratis: já vem liberado. preco: de 150 a 500 moedas, conforme a raridade.
-// cat: prateleira da geladeira. efeito: vale no pomodoro seguinte a beber.
+// gratis: já vem liberado. preco: de 150 a 500 moedas, conforme a raridade (comidas e livros custam a metade: de 60 a 150).
+// cat: prateleira da geladeira. beber: é de beber, mesmo fora da prateleira de bebidas. efeito: vale no pomodoro seguinte a beber.
 // brinde: não se compra; só chega como presente (e não conta no total de recompensas).
 export const ITENS = [
   // Acessórios e chapéus
@@ -16,6 +16,7 @@ export const ITENS = [
   { id: 'bone', slot: 'acessorio', nome: 'Boné', gratis: true, desc: 'Aba para a frente, foco para a frente.' },
   { id: 'gorro', slot: 'acessorio', nome: 'Gorro', gratis: true, desc: 'Ideias quentinhas.' },
   { id: 'chapeu', slot: 'acessorio', nome: 'Chapéu de palha', gratis: true, desc: 'Sombra portátil.' },
+  { id: 'noel', slot: 'acessorio', nome: 'Gorro do Papai Noel', brinde: true, desc: 'Presente de Natal da Pomotopia: vermelho, com barra branca e pompom. Ho, ho, foco!' },
   { id: 'escuros', slot: 'acessorio', nome: 'Óculos escuros', preco: 200, desc: 'Ninguém vê para onde você está olhando. Nem você.' },
   { id: 'flores', slot: 'acessorio', nome: 'Coroa de flores', preco: 220, desc: 'Primavera o ano inteiro na sua cabeça.' },
   { id: 'gatinho', slot: 'acessorio', nome: 'Orelhas de gato', preco: 260, desc: 'Tiara com orelhinhas. Miar é opcional.' },
@@ -157,6 +158,7 @@ export const ITENS = [
   { id: 'bonsai', slot: 'planta', nome: 'Bonsai', preco: 350, desc: 'Paciência em forma de árvore.' },
   { id: 'carnivora', slot: 'planta', nome: 'Planta carnívora', preco: 400, desc: 'Cuida das moscas e das distrações.' },
   { id: 'notebook', slot: 'computador', nome: 'Notebook', gratis: true, desc: 'O de sempre.' },
+  { id: 'papel', slot: 'computador', nome: 'Papel e caneta', gratis: true, desc: 'Uma pilha de folhas, um marca-texto e nenhuma notificação. Seu personagem lê e grifa em vez de digitar.' },
   { id: 'retro', slot: 'computador', nome: 'Computador retrô', preco: 400, desc: 'Tela de tubo e teclado que faz clique.' },
   { id: 'maquina', slot: 'computador', nome: 'Máquina de escrever', preco: 420, desc: 'Sem abas, sem notificações.' },
   { id: 'gamer', slot: 'computador', nome: 'Notebook gamer', preco: 450, desc: 'Luzes coloridas deixam tudo mais rápido.' },
@@ -165,42 +167,94 @@ export const ITENS = [
 
   // Geladeira
   { id: 'ovo', slot: 'snack', cat: 'proteico', nome: 'Ovo cozido', gratis: true, desc: 'Simples e honesto.' },
-  { id: 'iogurte', slot: 'snack', cat: 'proteico', nome: 'Iogurte', preco: 150, desc: 'Cremoso, com colherzinha.' },
-  { id: 'barrinha', slot: 'snack', cat: 'proteico', nome: 'Barrinha de proteína', preco: 180, desc: 'Gosto de dever cumprido.' },
-  { id: 'sanduiche', slot: 'snack', cat: 'proteico', nome: 'Sanduíche natural', preco: 220, desc: 'Frango, cenoura e boas intenções.' },
+  { id: 'iogurte', slot: 'snack', cat: 'proteico', nome: 'Iogurte', preco: 75, desc: 'Cremoso, com colherzinha.' },
+  { id: 'barrinha', slot: 'snack', cat: 'proteico', nome: 'Barrinha de proteína', preco: 90, desc: 'Gosto de dever cumprido.' },
+  { id: 'sanduiche', slot: 'snack', cat: 'proteico', nome: 'Sanduíche natural', preco: 110, desc: 'Frango, cenoura e boas intenções.' },
   { id: 'pipoca', slot: 'snack', cat: 'gorduroso', nome: 'Pipoca', gratis: true, desc: 'Amanteigada na medida.' },
-  { id: 'batata', slot: 'snack', cat: 'gorduroso', nome: 'Batata frita', preco: 150, desc: 'Impossível comer uma só.' },
-  { id: 'coxinha', slot: 'snack', cat: 'gorduroso', nome: 'Coxinha', preco: 180, desc: 'A base da pirâmide alimentar.' },
-  { id: 'donut', slot: 'snack', cat: 'gorduroso', nome: 'Rosquinha', preco: 200, desc: 'Com cobertura e granulado.' },
-  { id: 'sorvete', slot: 'snack', cat: 'gorduroso', nome: 'Sorvete', preco: 200, desc: 'Casquinha de duas bolas, com calda e cereja. Coma antes que derreta.' },
-  { id: 'pizza', slot: 'snack', cat: 'gorduroso', nome: 'Fatia de pizza', preco: 250, desc: 'Fria também vale.' },
-  { id: 'lamen', slot: 'snack', cat: 'gorduroso', nome: 'Lámen Kin-Tanuki', brinde: true, desc: 'Presente da Kin-Tanuki Lámen: o único lámen instantâneo que fica pronto em 25 minutos. Exatamente um pomodoro.' },
+  { id: 'batata', slot: 'snack', cat: 'gorduroso', nome: 'Batata frita', preco: 75, desc: 'Impossível comer uma só.' },
+  { id: 'coxinha', slot: 'snack', cat: 'gorduroso', nome: 'Coxinha', preco: 90, desc: 'A base da pirâmide alimentar.' },
+  { id: 'donut', slot: 'snack', cat: 'gorduroso', nome: 'Rosquinha', preco: 100, desc: 'Com cobertura e granulado.' },
+  { id: 'sorvete', slot: 'snack', cat: 'gorduroso', nome: 'Sorvete', preco: 100, desc: 'Casquinha de duas bolas, com calda e cereja. Coma antes que derreta.' },
+  { id: 'pizza', slot: 'snack', cat: 'gorduroso', nome: 'Fatia de pizza', preco: 125, desc: 'Fria também vale.' },
+  { id: 'lamen', slot: 'snack', cat: 'japonesa', nome: 'Lámen Kin-Tanuki', brinde: true, desc: 'Presente da Kin-Tanuki Lámen: o único lámen instantâneo que fica pronto em 25 minutos. Exatamente um pomodoro.' },
   { id: 'agua', slot: 'snack', cat: 'bebida', nome: 'Água', gratis: true, desc: 'Hidrate-se.' },
-  { id: 'suco', slot: 'snack', cat: 'bebida', nome: 'Suco de laranja', preco: 150, desc: 'Vitamina C e nenhum efeito colateral.' },
-  { id: 'cafe', slot: 'snack', cat: 'bebida', efeito: 'acelerado', nome: 'Café', preco: 200, desc: 'Beba antes de começar: você fica acelerado no próximo pomodoro.' },
-  { id: 'cha', slot: 'snack', cat: 'bebida', efeito: 'zen', nome: 'Chá tranquilizante', preco: 250, desc: 'Calma até demais: olhos vermelhos no próximo pomodoro.' },
-  { id: 'energetico', slot: 'snack', cat: 'bebida', efeito: 'acelerado', nome: 'Energético', preco: 300, desc: 'Asas não incluídas. Acelera o próximo pomodoro.' }
+  { id: 'suco', slot: 'snack', cat: 'bebida', nome: 'Suco de laranja', preco: 75, desc: 'Vitamina C e nenhum efeito colateral.' },
+  { id: 'cafe', slot: 'snack', cat: 'bebida', efeito: 'acelerado', nome: 'Café', preco: 100, desc: 'Beba antes de começar: você fica acelerado no próximo pomodoro.' },
+  { id: 'cha', slot: 'snack', cat: 'bebida', efeito: 'zen', nome: 'Chá tranquilizante', preco: 125, desc: 'Calma até demais: olhos vermelhos no próximo pomodoro.' },
+  { id: 'energetico', slot: 'snack', cat: 'bebida', efeito: 'acelerado', nome: 'Energético', preco: 150, desc: 'Asas não incluídas. Acelera o próximo pomodoro.' },
+  // Prateleiras novas
+  { id: 'banana', slot: 'snack', cat: 'frutas', nome: 'Banana', gratis: true, desc: 'Já vem com embalagem.' },
+  { id: 'melancia', slot: 'snack', cat: 'frutas', nome: 'Fatia de melancia', preco: 70, desc: 'Metade água, metade caroço para cuspir longe.' },
+  { id: 'uvas', slot: 'snack', cat: 'frutas', nome: 'Cacho de uvas', preco: 80, desc: 'Uma a uma, como as tarefas.' },
+  { id: 'brigadeiro', slot: 'snack', cat: 'doces', nome: 'Brigadeiro', preco: 60, desc: 'De festa de aniversário, sem precisar cantar parabéns.' },
+  { id: 'pudim', slot: 'snack', cat: 'doces', nome: 'Pudim de leite', preco: 90, desc: 'Sem furinhos. Ou com. A discussão continua.' },
+  { id: 'bolo', slot: 'snack', cat: 'doces', nome: 'Bolo de cenoura', preco: 100, desc: 'Com cobertura de chocolate dura por cima, como manda a lei.' },
+  { id: 'paoqueijo', slot: 'snack', cat: 'padaria', nome: 'Pão de queijo', preco: 70, desc: 'Três saídos do forno. Nunca são só três.' },
+  { id: 'croissant', slot: 'snack', cat: 'padaria', nome: 'Croissant', preco: 90, desc: 'Folhado, amanteigado e cheio de migalhas no teclado.' },
+  { id: 'acai', slot: 'snack', cat: 'brasil', nome: 'Açaí na tigela', preco: 110, desc: 'Com banana e granola. Sorria de boca fechada depois.' },
+  { id: 'pastel', slot: 'snack', cat: 'brasil', nome: 'Pastel de feira', preco: 80, desc: 'Metade recheio, metade vento.' },
+  { id: 'sushi', slot: 'snack', cat: 'japonesa', nome: 'Sushi', preco: 120, desc: 'Dois niguiris e um hossomaki, com hashi.' },
+  { id: 'onigiri', slot: 'snack', cat: 'japonesa', nome: 'Onigiri', preco: 80, desc: 'Bolinho de arroz com alga: o sanduíche do Japão.' },
+  { id: 'taco', slot: 'snack', cat: 'mexicana', nome: 'Taco', preco: 100, desc: 'Crocante até a primeira mordida. Depois, cada um por si.' },
+  { id: 'nachos', slot: 'snack', cat: 'mexicana', nome: 'Nachos', preco: 90, desc: 'Com queijo derretido e guacamole para dividir. Ou não.' },
+  { id: 'espaguete', slot: 'snack', cat: 'massas', nome: 'Espaguete', preco: 110, desc: 'Ao sugo, com almôndega e manjericão.' },
+  { id: 'lasanha', slot: 'snack', cat: 'massas', nome: 'Lasanha', preco: 120, desc: 'Camadas de massa, molho e sono depois do almoço.' },
+  { id: 'sopa', slot: 'snack', cat: 'sopas', nome: 'Sopa de legumes', preco: 80, desc: 'Abraço em forma de comida.' },
+  { id: 'caldo', slot: 'snack', cat: 'sopas', nome: 'Caldo verde', preco: 90, desc: 'Couve, batata e uma rodela de linguiça no meio.' },
+  { id: 'cappuccino', slot: 'snack', cat: 'cafeteria', beber: true, efeito: 'acelerado', nome: 'Cappuccino', preco: 100, desc: 'Espuma, canela e coraçãozinho. Acelera o próximo pomodoro.' },
+  { id: 'chocolate', slot: 'snack', cat: 'cafeteria', beber: true, nome: 'Chocolate quente', preco: 90, desc: 'Com marshmallows boiando.' },
+  { id: 'coco', slot: 'snack', cat: 'vitaminas', beber: true, nome: 'Água de coco', preco: 70, desc: 'Direto do coco, com canudinho.' },
+  { id: 'vitamina', slot: 'snack', cat: 'vitaminas', beber: true, nome: 'Vitamina de morango', preco: 90, desc: 'Batida na hora, com um morango na borda.' }
 ];
 
-export const CATEGORIAS_SNACK = [['proteico', 'Proteicos'], ['gorduroso', 'Gordurosos'], ['bebida', 'Bebidas']];
+export const CATEGORIAS_SNACK = [['proteico', 'Proteicos'], ['gorduroso', 'Gordurosos'], ['bebida', 'Bebidas'],
+  ['frutas', 'Frutas'], ['doces', 'Doces'], ['padaria', 'Padaria'], ['brasil', 'Do Brasil'], ['japonesa', 'Japonesa'], ['mexicana', 'Mexicana'],
+  ['massas', 'Massas'], ['sopas', 'Sopas e caldos'], ['cafeteria', 'Cafeteria'], ['vitaminas', 'Sucos e vitaminas']];
+// É de beber (copo, xícara, canudo) ou de comer?
+export const ehBebida = it => !!it && (it.cat === 'bebida' || it.beber === true);
 export const EFEITOS = { acelerado: 'Acelerado pela cafeína', zen: 'Tranquilo demais' };
 
-// Leitor: só os títulos existem. Cada um leva MS_LIVRO de pausa para terminar.
+// Leitor: só os títulos existem. Cada um leva MS_LIVRO de pausa para terminar. cat: prateleira da estante (sem cat: autoajuda).
 export const LIVROS = [
   { id: 'inimigos', gratis: true, cor: '#c8553d', titulo: 'Como Fazer Inimigos e Desinfluenciar Pessoas', autor: 'Dr. Agripino Ranzinza' },
   { id: 'atrasadas', gratis: true, cor: '#2a7f8f', titulo: 'Os 7 Hábitos das Pessoas Altamente Atrasadas', autor: 'Profa. Tardia Lemos' },
   { id: 'depois', gratis: true, cor: '#d99a2b', titulo: 'O Poder do Depois', autor: 'Mestre Adiado' },
-  { id: 'aviao', preco: 150, cor: '#3b4a6b', titulo: 'A Sutil Arte de Ligar o Modo Avião', autor: 'Offline da Silva', desc: 'Capítulo 1: desligue. Capítulo 2: continue desligado.' },
-  { id: 'sofa', preco: 150, cor: '#d9668a', titulo: 'Mindset de Sofá', autor: 'Dra. Almofada Reis', desc: 'Pense grande, levante pouco.' },
-  { id: 'manha', preco: 160, cor: '#e07a3f', titulo: 'O Milagre da Manhã Seguinte', autor: 'Hal Soneca', desc: 'Acorde às 5h. De amanhã.' },
-  { id: 'prazo', preco: 170, cor: '#5b6b3a', titulo: 'Quem Mexeu no Meu Prazo?', autor: 'Equipe do Financeiro', desc: 'Uma fábula corporativa com queijo e cronograma.' },
-  { id: 'anemicos', preco: 180, cor: '#8a5fbf', titulo: 'Hábitos Anêmicos: Pequenas Mudanças, Nenhum Resultado', autor: 'J. Fraquinho', desc: '1% pior a cada dia.' },
-  { id: 'menos', preco: 190, cor: '#4d8fd1', titulo: 'Essencialismo Extremo: A Arte de Fazer Menos Ainda', autor: 'G. Mínimo', desc: 'O livro tem só uma página. De propósito.' },
-  { id: 'quatro', preco: 200, cor: '#58a05c', titulo: 'Trabalhe 4 Horas por Semana (e Finja as Outras 36)', autor: 'Tim Fingido', desc: 'Inclui atalhos de teclado para parecer ocupado.' },
-  { id: 'foco', preco: 220, cor: '#7a1f2b', titulo: 'Foco Total: O Livro que Você Não Vai Terminar', autor: 'Ana Distraída', desc: 'O marcador de página vem preso na página 12.' },
-  { id: 'reuniao', preco: 240, cor: '#1f2a44', titulo: 'Essa Reunião Podia Ser um E-mail: Edição de Luxo', autor: 'Todos em Cópia', desc: 'Capa dura, 400 páginas e nenhuma pauta.' },
-  { id: 'despertador', preco: 250, cor: '#2b2b2b', titulo: 'A Arte da Guerra Contra o Despertador', autor: 'Sun Tzzz', desc: 'Táticas milenares para mais cinco minutinhos.' }
+  { id: 'aviao', preco: 75, cor: '#3b4a6b', titulo: 'A Sutil Arte de Ligar o Modo Avião', autor: 'Offline da Silva', desc: 'Capítulo 1: desligue. Capítulo 2: continue desligado.' },
+  { id: 'sofa', preco: 75, cor: '#d9668a', titulo: 'Mindset de Sofá', autor: 'Dra. Almofada Reis', desc: 'Pense grande, levante pouco.' },
+  { id: 'manha', preco: 80, cor: '#e07a3f', titulo: 'O Milagre da Manhã Seguinte', autor: 'Hal Soneca', desc: 'Acorde às 5h. De amanhã.' },
+  { id: 'prazo', preco: 85, cor: '#5b6b3a', titulo: 'Quem Mexeu no Meu Prazo?', autor: 'Equipe do Financeiro', desc: 'Uma fábula corporativa com queijo e cronograma.' },
+  { id: 'anemicos', preco: 90, cor: '#8a5fbf', titulo: 'Hábitos Anêmicos: Pequenas Mudanças, Nenhum Resultado', autor: 'J. Fraquinho', desc: '1% pior a cada dia.' },
+  { id: 'menos', preco: 95, cor: '#4d8fd1', titulo: 'Essencialismo Extremo: A Arte de Fazer Menos Ainda', autor: 'G. Mínimo', desc: 'O livro tem só uma página. De propósito.' },
+  { id: 'quatro', preco: 100, cor: '#58a05c', titulo: 'Trabalhe 4 Horas por Semana (e Finja as Outras 36)', autor: 'Tim Fingido', desc: 'Inclui atalhos de teclado para parecer ocupado.' },
+  { id: 'foco', preco: 110, cor: '#7a1f2b', titulo: 'Foco Total: O Livro que Você Não Vai Terminar', autor: 'Ana Distraída', desc: 'O marcador de página vem preso na página 12.' },
+  { id: 'reuniao', preco: 120, cor: '#1f2a44', titulo: 'Essa Reunião Podia Ser um E-mail: Edição de Luxo', autor: 'Todos em Cópia', desc: 'Capa dura, 400 páginas e nenhuma pauta.' },
+  { id: 'despertador', preco: 125, cor: '#2b2b2b', titulo: 'A Arte da Guerra Contra o Despertador', autor: 'Sun Tzzz', desc: 'Táticas milenares para mais cinco minutinhos.' },
+  // Prateleiras novas
+  { id: 'pairico', cat: 'financas', preco: 100, cor: '#1f6f54', titulo: 'Pai Rico, Pai Parcelado', autor: 'Roberto Carnê', desc: 'Em 12 vezes sem juros. O livro, não a riqueza.' },
+  { id: 'filadopao', cat: 'financas', preco: 80, cor: '#b8860b', titulo: 'O Homem Mais Rico da Fila do Pão', autor: 'Jorge Trocado', desc: 'Segredos milenares de quem sempre tem moedinha.' },
+  { id: 'monge', cat: 'zen', preco: 100, cor: '#c9772b', titulo: 'O Monge e o Executivo que Só Queria Férias', autor: 'Frei Folga', desc: 'Uma jornada espiritual até o banco de horas.' },
+  { id: 'astral', cat: 'zen', preco: 500, cor: '#3fb8b0', titulo: 'Projeção Astral para Quem Não Pode Sair da Mesa', autor: 'Mestre Desdobrado', desc: 'O corpo fica no pomodoro, o espírito vai dar uma volta. Libera o humor mais raro da casa: uma cópia sua flutuando sobre a cabeça enquanto você trabalha.' },
+  { id: 'agora', cat: 'zen', preco: 75, cor: '#6aa6a0', titulo: 'O Poder do Agora Não', autor: 'Eckhart Depois', desc: 'Respire fundo e remarque.' },
+  { id: 'segunda', cat: 'terror', preco: 110, cor: '#3d4a2f', titulo: 'A Noite da Segunda-feira Viva', autor: 'Jorge A. Ressaca', desc: 'Eles acordam cedo. Eles querem café.' },
+  { id: 'iluminado', cat: 'terror', preco: 85, cor: '#5a1e1e', titulo: 'O Iluminado pela Tela às 3 da Manhã', autor: 'Estêvão Reis', desc: 'Só mais um episódio. Só mais um.' },
+  { id: 'sextou', cat: 'negocios', preco: 110, cor: '#d14a8b', titulo: 'Sextou: A Semana de 1 Dia', autor: 'Tim Feriado', desc: 'Como emendar tudo, inclusive a quarta.' },
+  { id: 'startup', cat: 'negocios', preco: 90, cor: '#2f7fbf', titulo: 'A Startup Enxutíssima: Sem Produto, Sem Cliente, Sem Problema', autor: 'E. Rascunho', desc: 'O pitch cabe num guardanapo. A empresa também.' },
+  { id: 'devagar', cat: 'ciencia', preco: 100, cor: '#445a8c', titulo: 'Rápido e Devagar, Mas Principalmente Devagar', autor: 'Daniel Carregando', desc: 'Duas formas de pensar. Uma ainda está abrindo.' },
+  { id: 'sapiens', cat: 'ciencia', preco: 90, cor: '#8c6a3f', titulo: 'Sapiens: Uma Breve História da Reunião', autor: 'Yuval Pauta', desc: 'Do fogo à chamada de vídeo com o microfone fechado.' },
+  { id: 'orgulho', cat: 'romance', preco: 80, cor: '#b56576', titulo: 'Orgulho e Procrastinação', autor: 'Joana Austera', desc: 'É uma verdade universalmente reconhecida que um prazo distante pede uma soneca.' },
+  { id: 'wifi', cat: 'romance', preco: 75, cor: '#e08e79', titulo: 'Como Eu Era Antes do Wi-Fi', autor: 'Jô Sinal', desc: 'Uma história de amor com três barrinhas.' },
+  { id: 'galaxias', cat: 'ficcao', preco: 95, cor: '#2c2f6b', titulo: 'O Guia do Procrastinador das Galáxias', autor: 'Douglas Adiamos', desc: 'Não entre em pânico: a resposta é 42 abas abertas.' },
+  { id: 'excel', cat: 'ficcao', preco: 85, cor: '#1e6b3a', titulo: '2001: Uma Odisseia na Planilha', autor: 'Artur C. Célula', desc: 'Desculpe, Dave. Não posso desfazer essa fórmula.' },
+  { id: 'lanche', cat: 'suspense', preco: 90, cor: '#3a3a4a', titulo: 'Quem Comeu Meu Lanche da Geladeira?', autor: 'Ágata Cristal', desc: 'Doze suspeitos, um pote com nome e nenhum álibi.' },
+  { id: 'miojo', cat: 'culinaria', preco: 70, cor: '#e0a526', titulo: 'Miojo Gourmet: 101 Receitas de 3 Minutos', autor: 'Chef Instantâneo', desc: 'A receita 57 é igual à 12, com orégano.' },
+  { id: 'abas', cat: 'viagem', preco: 85, cor: '#3f9bb5', titulo: 'A Volta ao Mundo em 80 Abas', autor: 'Júlio Navegador', desc: 'Sem sair da cadeira, nem fechar nenhuma.' },
+  { id: 'principe', cat: 'infantil', preco: 60, cor: '#f2c14e', titulo: 'O Pequeno Príncipe do Home Office', autor: 'Antônio de São Pijama', desc: 'O essencial é invisível na câmera desligada.' }
 ];
+
+// Prateleiras da estante, na ordem em que aparecem.
+export const CATEGORIAS_LIVRO = [['autoajuda', 'Autoajuda ao contrário'], ['financas', 'Finanças'], ['negocios', 'Negócios'], ['zen', 'Espiritualidade'], ['ciencia', 'Ciência'],
+  ['terror', 'Terror'], ['suspense', 'Suspense'], ['romance', 'Romance'], ['ficcao', 'Ficção científica'], ['culinaria', 'Culinária'], ['viagem', 'Viagem'], ['infantil', 'Infantil']];
+export const catLivro = l => l.cat || 'autoajuda';
 
 export const ITEM = Object.fromEntries(ITENS.map(i => [i.id, i]));
 export const LIVRO = Object.fromEntries(LIVROS.map(l => [l.id, l]));

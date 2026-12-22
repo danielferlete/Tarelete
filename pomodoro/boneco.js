@@ -2,15 +2,16 @@
 // busca o snack na geladeira e come quando clicam nele, marca o quadro de pomodoros, descansa
 // no cantinho, brinca com o pet e participa da atração do intervalo longo.
 import * as THREE from 'three';
-import { criarPersonagem } from './personagem.js?v=62';
-import { criarItem, criarPet, criarLivro, criarProp, criarTarot, descartarObjeto } from './itens3d.js?v=62';
-import { ITEM, LIVRO, normalizarEq } from './catalogo.js?v=62';
+import { criarPersonagem } from './personagem.js?v=63';
+import { criarItem, criarPet, criarLivro, criarProp, criarTarot, descartarObjeto, PAPEL } from './itens3d.js?v=63';
+import { ITEM, LIVRO, normalizarEq } from './catalogo.js?v=63';
 
 const ANEL = 2.05;    // raio do caminho em volta da mesa
 const OBST = 1.9;     // mesa + cadeiras: ninguém atravessa
 const RAIO_PET = 2.5;  // o mais perto da mesa que um pet passa quando vai brincar com outro
 const VOLTA = 2.45;   // raio da corrida com o pet
 const MORDIDA = 2.3, MORDIDAS = 1;   // comer o lanche: uma mordida (ou gole) por clique; ele não acaba
+const COR_ASTRAL = new THREE.Color('#8ff2ea'), GEO_FIO = new THREE.SphereGeometry(0.014, 8, 6);
 const V = new THREE.Vector3(), V2 = new THREE.Vector3(), Q = new THREE.Quaternion(), Q2 = new THREE.Quaternion(), E = new THREE.Euler();
 
 const difAng = (a, b) => Math.atan2(Math.sin(b - a), Math.cos(b - a));
@@ -303,6 +304,120 @@ export function criarBoneco(o) {
     obj.quaternion.copy(Q.multiply(Q2.setFromEuler(E.set(inclinacao, rot, 0, 'YXZ'))));
   }
 
+  // ── Mãos no trabalho: para onde vai a ponta dos dedos de cada mão (no mundo), a cada quadro.
+  const MAOS = { d: new THREE.Vector3(), e: new THREE.Vector3(), pontaD: null, pontaE: null }, EIXO = new THREE.Vector3();
+  const acaso = n => { const v = Math.sin(n * 127.1 + 311.7) * 43758.5453; return v - Math.floor(v); };
+  function alvosDasMaos(gesto) {
+    const pc = mesa.computador;
+    if (!pc || !pc.visible) return null;
+    const u = pc.userData, s = pers.tempo;
+    // De que lado do computador fica a mão que segura as coisas (o braço "d").
+    pc.getWorldQuaternion(Q).invert();
+    const lado = EIXO.set(1, 0, 0).applyQuaternion(grupo.quaternion).applyQuaternion(Q).x >= 0 ? 1 : -1;
+    if (u.trabalho) {            // papel e caneta
+      if (tPapel === null) tPapel = s;
+      const passou = Math.max(0, Math.min(0.2, s - tPapel));
+      tPapel = s;
+      const antes = cPapel;
+      cPapel += passou;
+      // Na hora de levantar a folha, se um gesto de descanso está chegando, começa outra folha em vez de ler.
+      if (antes < PAPEL.ler0 && cPapel >= PAPEL.ler0 && pers.ateGesto < PAPEL.ler1 - PAPEL.ler0 + 2) cPapel = 0;
+      if (cPapel >= PAPEL.ciclo) cPapel -= PAPEL.ciclo;
+      const lendo = lendoPapel(), alvo = u.trabalho(cPapel, lado, lendo);
+      if (lendo || gesto !== 'papel') return null;
+      pc.localToWorld(MAOS.d.copy(alvo.d));
+      pc.localToWorld(MAOS.e.copy(alvo.e));
+      MAOS.pontaD = naMao && naMao.userData.ponta || null;
+      MAOS.pontaE = null;
+      return MAOS;
+    }
+    const k = u.teclado;
+    if (!k) return null;
+    // Digitando: cada mão pula de tecla em tecla na sua metade do teclado e desce para apertar. De vez em quando, uma pausa.
+    const pensa = pulso(s, 13, 0.72, 0.76, 0.93, 0.97);
+    [MAOS.d, MAOS.e].forEach((v, i) => {
+      const lx = i ? -lado : lado, f0 = s * 3.1 + i * 0.5, n = Math.floor(f0), f = f0 - n;
+      const tecla = m => [k.x + lx * k.w * (0.07 + 0.4 * acaso(m * 2 + i * 31)), k.z + k.d * (acaso(m * 2 + 1 + i * 17) - 0.5)];
+      const a = tecla(n - 1), b = tecla(n), vai = degrau(0, 0.45, f), aperta = Math.sin(Math.PI * Math.min(1, Math.max(0, (f - 0.4) / 0.5))) * (1 - pensa);
+      const x = a[0] + (b[0] - a[0]) * vai, z = a[1] + (b[1] - a[1]) * vai;
+      v.set(x, k.y + (k.sobe || 0) * (z - k.z) + 0.034 - 0.022 * aperta + pensa * 0.012, z);
+      pc.localToWorld(v);
+    });
+    MAOS.pontaD = MAOS.pontaE = null;
+    return MAOS;
+  }
+  const degrau = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+  const pulso = (s, periodo, a, b, c, d) => { const u = (s % periodo) / periodo; return degrau(a, b, u) * (1 - degrau(c, d, u)); };
+
+  // ── Projeção astral: uma cópia fantasma do personagem flutuando sobre a cabeça, presa por um fio, enquanto ele trabalha.
+  let astral = null, querAstral = false, charAstral = o.char;
+  function vestirFantasma(d) {
+    for (const m of d.mats) m.dispose();
+    d.mats = [];
+    const feitos = new Map();
+    d.pers.grupo.traverse(n => {
+      if (!n.isMesh) return;
+      let m = feitos.get(n.material);
+      if (!m) {
+        m = n.material.clone();
+        if (m.color) m.color.lerp(COR_ASTRAL, 0.72);
+        if (m.emissive) { m.emissive.copy(COR_ASTRAL); m.emissiveIntensity = 0.45; }
+        m.transparent = true;
+        m.opacity = 0;
+        m.userData.cheio = n.material.transparent ? Math.min(0.5, n.material.opacity) : 0.5;
+        feitos.set(n.material, m);
+        d.mats.push(m);
+      }
+      n.material = m;
+      n.castShadow = n.receiveShadow = false;
+    });
+    d.mao = d.pers.maoD;
+  }
+  function atualizarAstral(t, dt, mostra) {
+    if (mostra && !astral) {
+      const p2 = criarPersonagem(charAstral, { pronto: true }), g = new THREE.Group(), fio = [];
+      g.add(p2.grupo);
+      g.scale.setScalar(0.62);
+      const mFio = new THREE.MeshBasicMaterial({ color: '#e4fffc', transparent: true, opacity: 0, depthWrite: false });
+      for (let i = 0; i < 14; i++) { const b = new THREE.Mesh(GEO_FIO, mFio); fio.push(b); o.pai.add(b); }
+      o.pai.add(g);
+      astral = { pers: p2, g, fio, mFio, mats: [], k: 0, mao: null, char: charAstral, st: { base: 'pe', gesto: 'emPe', hip: 0, passo: 0, grav: 0.3, efeito: '', carregando: false, dormindo: true } };
+      vestirFantasma(astral);
+    }
+    const d = astral;
+    if (!d) return;
+    d.k = Math.max(0, Math.min(1, d.k + (mostra ? dt : -dt) * 0.9));
+    if (!mostra && d.k <= 0) { descartarAstral(); return; }
+    if (d.char !== charAstral) { d.char = charAstral; d.pers.definir(charAstral); }
+    if (d.pers.maoD !== d.mao) vestirFantasma(d);       // o personagem mudou de roupa: refaz o fantasma
+    const k = d.k * d.k * (3 - 2 * d.k);
+    for (const m of d.mats) m.opacity = m.userData.cheio * k;
+    d.mFio.opacity = 0.75 * k;
+    // Sai pela cabeça e sobe: deitado de costas no ar, balançando devagar.
+    cabecaNoMundo(V, 0.26);
+    d.g.position.set(V.x - Math.sin(rot) * 0.2, V.y + (0.1 + 0.3 * k) + Math.sin(t * 1.1) * 0.035, V.z - Math.cos(rot) * 0.2);
+    d.g.rotation.set(-1.25 * k + Math.sin(t * 0.7) * 0.05, rot, Math.sin(t * 0.9) * 0.07, 'YXZ');
+    d.pers.atualizar(t, dt, d.st);
+    d.g.updateMatrixWorld(true);
+    d.pers.cabeca.getWorldPosition(V2);
+    // O fio: pontinhos da cabeça de quem trabalha até a cabeça de quem flutua, ondulando.
+    d.fio.forEach((b, i) => {
+      const u = (i + 0.5) / d.fio.length, onda = Math.sin(u * 9 - t * 2.2) * 0.07 * Math.sin(u * Math.PI);
+      b.position.set(V.x + (V2.x - V.x) * u + Math.cos(rot) * onda, V.y + (V2.y - V.y) * u * u, V.z + (V2.z - V.z) * u - Math.sin(rot) * onda);
+      b.scale.setScalar(0.7 + 0.5 * Math.sin(u * 5 + t * 3) ** 2);
+    });
+  }
+  function descartarAstral() {
+    const d = astral;
+    if (!d) return;
+    astral = null;
+    for (const b of d.fio) b.removeFromParent();
+    d.mFio.dispose();
+    d.g.removeFromParent();
+    for (const m of d.mats) m.dispose();
+    d.pers.descartar();
+  }
+
   // ── Itens equipados
   function trocar(guarda, slot, id, pai, pos) {
     if (guarda[slot] && guarda[slot].userData.id === id) return;
@@ -388,8 +503,12 @@ export function criarBoneco(o) {
 
   const snackPendente = () => !!(at && at.k === 'geladeira' && at.v && pegou !== chaveAt());
   const comendo = () => !!(at && at.k === 'comer' && eq.snack && tComer < MORDIDA * MORDIDAS && comido !== chaveAt());
+  // Papel e caneta: em que ponto do ciclo (grifar, ler) a pessoa está.
+  let cPapel = 0, tPapel = null;
+  const noPapel = () => eq.computador === 'papel' && !!mesa.computador;
+  const lendoPapel = () => cPapel >= PAPEL.ler0 && cPapel < PAPEL.ler1;
   function gestoSentado() {
-    if (fase === 'foco') return pausado ? 'ocioso' : 'foco';
+    if (fase === 'foco') return pausado ? 'ocioso' : noPapel() ? (lendoPapel() ? 'papelLer' : 'papel') : 'foco';
     if (divNaMesa()) return 'folhear';
     if (at && at.k === 'ler' && LIVRO[at.v]) return 'ler';
     if (comendo()) return 'comer';
@@ -452,6 +571,16 @@ export function criarBoneco(o) {
   }
   const lance = () => (!busca ? 0 : busca.fase === 'arma' ? busca.t / T_LANCE : busca.fase === 'voo' ? Math.min(1, (T_SOLTA + busca.t) / T_LANCE) : 1);
 
+  // Carinho: a mão desliza do alto da cabeça até o meio das costas do bicho, indo e voltando.
+  const V_AFAGO = new THREE.Vector3(), MAO_AFAGO = { d: V_AFAGO, e: null, pontaD: [0, -0.19, 0.02] };
+  function maoNoBicho(t) {
+    const info = aqui.id && aqui.id.startsWith('petde') ? (o.petDe ? o.petDe(Number(aqui.id.slice(5))) : null) : pet ? { afago: pet.afago } : null;
+    if (!info || !info.afago) return null;
+    info.afago(0.5 - 0.5 * Math.cos(t * 2.6), V_AFAGO);
+    V_AFAGO.y += 0.012;
+    return MAO_AFAGO;
+  }
+
   function atualizarPet(t, dt, vel) {
     if (!pet) return;
     if (pet.noOmbro) { pet.atualizar(t, dt, 'parado', 0); return; }
@@ -487,9 +616,9 @@ export function criarBoneco(o) {
     let modo = 'parado';
     if (andando) modo = 'andando';
     else if (acao && acao !== 'correr') {
-      modo = modoParado;
+      modo = acao === 'carinho' ? 'carinho' : modoParado;
       if (olhar) petRot = aprox(petRot, olharDe(petPos, olhar), dt * 8);
-    } else if (visita) petRot = aprox(petRot, olharDe(petPos, visita), dt * 8);
+    } else if (visita) { modo = 'carinho'; petRot = aprox(petRot, olharDe(petPos, visita), dt * 8); }
     else if (enc) { modo = enc.brinca ? 'brincando' : 'parado'; petRot = aprox(petRot, olharDe(petPos, enc.olhar), dt * 8); }
     else if (parado && aqui.id === 'assento') {
       const vez = Math.floor(t / 9) % 2;
@@ -610,12 +739,16 @@ export function criarBoneco(o) {
     y += (alvoY - y) * Math.min(1, dt * 12);
     grupo.position.set(x, y + subida, z);
     grupo.rotation.y = rot;
+    const trabalhando = estado === 'lugar' && aqui.id === 'assento' && (st.gesto === 'foco' || st.gesto === 'papel' || st.gesto === 'papelLer');
+    if (trabalhando) st.maos = alvosDasMaos(st.gesto);
+    else if (estado === 'lugar' && st.gesto === 'carinho') st.maos = maoNoBicho(t);
+    else st.maos = null;
     pers.atualizar(t, dt, st);
 
     // Mão: livro, diversão ou o objeto da interação
     let chave = '';
     if (estado === 'lugar') {
-      if (aqui.id === 'assento') { if (st.gesto === 'ler') chave = 'livro:' + at.v; }
+      if (aqui.id === 'assento') { if (st.gesto === 'ler') chave = 'livro:' + at.v; else if (st.gesto === 'papel') chave = 'prop:marcatexto'; else if (st.gesto === 'papelLer') chave = 'prop:folha'; }
       else if (aqui.ref === 'descanso') { if (st.gesto === 'ler') chave = 'livro:' + at.v; else if (at && at.k === 'div') chave = comFone() ? 'prop:fone' : 'item:' + divId(); }
       else if (aqui.foto) { if (aqui.gesto === 'camera') chave = 'item:' + divId(); }
       else if (aqui.prop) chave = 'prop:' + aqui.prop;
@@ -654,6 +787,7 @@ export function criarBoneco(o) {
     const pc = mesa.computador;
     if (pc) {
       if (pc.userData.animar) pc.userData.animar(t);
+      if (pc.userData.trabalho && !trabalhando) pc.userData.trabalho(cPapel, 1, false);   // fora do foco a folha fica na pilha
       // Lendo, o computador sai da frente para dar para ver o livro.
       const u = pc.userData;
       if (u.escala0 === undefined) { u.escala0 = pc.scale.x; u.aberto = 1; }
@@ -668,6 +802,7 @@ export function criarBoneco(o) {
       }
     }
     if (mesa.planta && mesa.planta.userData.animar) mesa.planta.userData.animar(t);
+    if (querAstral || astral) atualizarAstral(t, dt, querAstral && trabalhando);
 
     mimos();
     if (chao.brinquedo && !(estado === 'lugar' && aqui.id === 'petbuscar')) {
@@ -713,12 +848,15 @@ export function criarBoneco(o) {
     definir(d) {
       const antes = pers.maoD;
       pers.definir(d.char);
+      charAstral = d.char;
       if (pers.maoD !== antes) segurar('');     // o personagem foi refeito: pega de novo o que segurava
       if (JSON.stringify(normalizarEq(d.eq)) !== JSON.stringify(eq)) equipar(d.eq);
       at = d.at || null;
       efeito = d.efeito || '';
     },
     definirFase(f, p) { fase = f; pausado = !!p; },
+    definirHumor(id) { querAstral = id === 'astral'; },
+    get astral() { return !!astral && astral.k > 0.4; },
     marcarQuadro(cb) { concluirTarefa(); tarefa = { cb, t: 0, vida: 0, feito: false }; },
     topo: v => cabecaNoMundo(v, 0.42),
     get x() { return x; },
@@ -743,7 +881,7 @@ export function criarBoneco(o) {
     ganharMoedas(n) { o.emotes.moedas(cabecaNoMundo(V, 0.3), '+' + n); },
     get alvoPet() { return pet ? pet.alvo : null; },
     // Onde o pet está, para quem vem fazer carinho nele (o de ombro fica com o dono).
-    get petInfo() { return pet ? { pos: pet.noOmbro ? [x, z] : petPos.slice(), dono: [x, z], noOmbro: !!pet.noOmbro } : null; },
+    get petInfo() { return pet ? { pos: pet.noOmbro ? [x, z] : petPos.slice(), dono: [x, z], noOmbro: !!pet.noOmbro, afago: pet.afago } : null; },
     get pos() { return [x, z]; },
     get parado() { return estado === 'lugar'; },
     get alvoSnack() { return mesa.snack && mesa.snack.visible && mesa.snack.parent === a.ancoraSnack ? alvoSnack : null; },
@@ -758,6 +896,7 @@ export function criarBoneco(o) {
       alvoSnack.removeFromParent();
       alvoSnack.geometry.dispose();
       alvoSnack.material.dispose();
+      descartarAstral();
       pers.descartar();
       o.pai.remove(grupo);
     }

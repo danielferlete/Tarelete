@@ -4,15 +4,25 @@
 // lareira), que não dependem de internet nem de direitos de ninguém.
 
 const RF = n => `https://icecast.radiofrance.fr/${n}-midfi.mp3`;
+const NTS = n => `https://stream-mixtape-geo.ntslive.net/mixtape${n}`;   // Infinite Mixtapes da NTS: 24h, sem locução
+// hls: transmissão em pedaços (.m3u8). Safari e celulares tocam sozinhos; nos outros navegadores entra a hls.js, baixada só nessa hora.
+const HLS_JS = 'https://cdn.jsdelivr.net/npm/hls.js@1.5.17/dist/hls.mjs';
 export const ESTACOES = [
+  { id: 'ntsfoco', grupo: 'Foco', nome: 'Slow Focus', desc: 'Ambiente e drones para se concentrar · NTS', url: NTS('') },
   { id: 'swissclassic', grupo: 'Clássica', nome: 'Radio Swiss Classic', desc: 'Clássica tranquila, quase sem locução', url: 'https://stream.srg-ssr.ch/m/rsc_de/mp3_128' },
   { id: 'pianozen', grupo: 'Clássica', nome: 'Piano Zen', desc: 'Piano calmo · France Musique', url: RF('francemusiquepianozen') },
   { id: 'classicaleve', grupo: 'Clássica', nome: 'Clássica leve', desc: 'Peças conhecidas · France Musique', url: RF('francemusiqueeasyclassique') },
   { id: 'barroco', grupo: 'Clássica', nome: 'Barroco', desc: 'Bach, Vivaldi e companhia · France Musique', url: RF('francemusiquebaroque') },
+  { id: 'mecfm', grupo: 'Clássica', nome: 'Rádio MEC FM', desc: 'Clássica e instrumental brasileira, com locução · EBC', url: 'https://radiomecfm-stream.ebc.com.br/ebc/radiomecfm/playlist.m3u8', hls: true },
   { id: 'swissjazz', grupo: 'Jazz', nome: 'Radio Swiss Jazz', desc: 'Jazz e soul suaves', url: 'https://stream.srg-ssr.ch/m/rsj/mp3_128' },
   { id: 'fipjazz', grupo: 'Jazz', nome: 'FIP Jazz', desc: 'Jazz de todas as épocas · Radio France', url: RF('fipjazz') },
+  { id: 'ntsjazz', grupo: 'Jazz', nome: 'Expansions', desc: 'Jazz e suas variações mais viajantes · NTS', url: NTS(3) },
   { id: 'fipgroove', grupo: 'Groove', nome: 'FIP Groove', desc: 'Soul, funk e hip-hop instrumental · Radio France', url: RF('fipgroove') },
-  { id: 'fipelectro', grupo: 'Groove', nome: 'FIP Electro', desc: 'Eletrônica tranquila · Radio France', url: RF('fipelectro') }
+  { id: 'fipelectro', grupo: 'Groove', nome: 'FIP Electro', desc: 'Eletrônica tranquila · Radio France', url: RF('fipelectro') },
+  { id: 'ntshouse', grupo: 'House', nome: '4 To The Floor', desc: 'House e techno, de ontem e de hoje · NTS', url: NTS(5) },
+  { id: 'bpm', grupo: 'House', nome: 'BPM Radio', desc: 'Música eletrônica 24h, do Brasil', url: 'https://stm12.xcast.com.br:9594/stream' },
+  { id: 'ntswave', grupo: 'Wave', nome: 'Sweat', desc: 'A nova onda da música de festa pelo mundo · NTS', url: NTS(24) },
+  { id: 'ntsilha', grupo: 'Músicas da ilha', nome: 'Island Time', desc: 'Reggae, dub e companhia, sem pressa · NTS', url: NTS(21) }
 ];
 export const SONS = [
   { id: 'lofi', nome: 'Lo-fi da casa', desc: 'Batida lo-fi que nunca se repete igual' },
@@ -29,7 +39,7 @@ function rng(seed) { return () => { seed = (seed * 16807) % 2147483647; return (
 
 // pegarCtx: o AudioContext da página. aoErro(msg): a estação não respondeu.
 export function criarRadio(pegarCtx, aoErro) {
-  let atual = '', vol = 0.6, elAudio = null, ctx = null, saida = null, parar = null;
+  let atual = '', vol = 0.6, elAudio = null, hls = null, ctx = null, saida = null, parar = null;
   const buffers = {};
 
   function contexto() {
@@ -218,6 +228,7 @@ export function criarRadio(pegarCtx, aoErro) {
   }
 
   function pararTudo() {
+    if (hls) { hls.destroy(); hls = null; }
     if (elAudio) { elAudio.pause(); elAudio.removeAttribute('src'); elAudio.load(); elAudio = null; }
     if (parar) { parar(); parar = null; }
   }
@@ -229,11 +240,25 @@ export function criarRadio(pegarCtx, aoErro) {
       const a = new Audio();
       a.preload = 'none';
       a.volume = vol;
-      a.src = est.url;
-      a.addEventListener('error', () => { if (elAudio === a) { pararTudo(); atual = ''; if (aoErro) aoErro(`${est.nome} não respondeu agora. Tente outra estação.`); } });
-      a.play().catch(() => {});
+      const falhou = () => { if (elAudio === a) { pararTudo(); atual = ''; if (aoErro) aoErro(`${est.nome} não respondeu agora. Tente outra estação.`); } };
+      a.addEventListener('error', falhou);
       elAudio = a;
       atual = id;
+      if (est.hls && !a.canPlayType('application/vnd.apple.mpegurl')) {
+        import(HLS_JS).then(m => {
+          const Hls = m.default;
+          if (elAudio !== a) return;                      // trocou de estação enquanto baixava
+          if (!Hls || !Hls.isSupported()) return falhou();
+          hls = new Hls({ enableWorker: false });
+          hls.on(Hls.Events.ERROR, (_, d) => { if (d && d.fatal) falhou(); });
+          hls.loadSource(est.url);
+          hls.attachMedia(a);
+          a.play().catch(() => {});
+        }).catch(falhou);
+        return true;
+      }
+      a.src = est.url;
+      a.play().catch(() => {});
       return true;
     }
     if (!AMBIENTES[id] || !contexto()) return false;

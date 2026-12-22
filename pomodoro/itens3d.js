@@ -1,10 +1,12 @@
 // Modelos 3D dos itens do catálogo (snacks, diversões, plantas, computadores, pets e seus mimos),
 // as miniaturas usadas no guarda-roupa e na geladeira, e os "emotes" que flutuam sobre os personagens.
 import * as THREE from 'three';
-import { ITEM } from './catalogo.js?v=62';
-import { criarPersonagem } from './personagem.js?v=62';
+import { quadrupede } from './bichos.js?v=63';
+import { ITEM } from './catalogo.js?v=63';
+import { criarPersonagem } from './personagem.js?v=63';
 
 const TAU = Math.PI * 2;
+const suave = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 const M = (cor, o) => new THREE.MeshStandardMaterial(Object.assign({ color: cor, roughness: 0.7, metalness: 0 }, o));
 const L = (cor, o) => new THREE.MeshBasicMaterial(Object.assign({ color: cor }, o));
 function malha(geo, mat, x = 0, y = 0, z = 0) {
@@ -28,7 +30,8 @@ const girar = (o, x = 0, y = 0, z = 0) => { o.rotation.set(x, y, z); return o; }
 
 export function descartarObjeto(obj) {
   obj.traverse(o => {
-    if (o.geometry) o.geometry.dispose();
+    if (o.geometry && !o.geometry.userData.compartilhada) o.geometry.dispose();
+    if (o.isSkinnedMesh && o.skeleton) o.skeleton.dispose();
     // Luz que projeta sombra guarda um mapa de sombra na placa de vídeo: sem isto ele ficava para trás a cada troca de cenário.
     if (o.isLight && o.dispose) o.dispose();
     if (o.isInstancedMesh) o.dispose();
@@ -65,6 +68,16 @@ function osso(cor, escala = 1) {
 }
 
 // ───────────────────────── Snacks e bebidas ─────────────────────────
+
+// Vapor subindo de um prato ou xícara quente (duas bolinhas que sobem e somem).
+function vapor(g, y, x = 0, z = 0) {
+  const fumaca = L('#ffffff', { transparent: true, opacity: 0.35, depthWrite: false });
+  const f1 = new THREE.Mesh(esf(0.012, 8, 6), fumaca), f2 = new THREE.Mesh(esf(0.009, 8, 6), fumaca);
+  g.add(f1, f2);
+  g.userData.animar = t => {
+    [f1, f2].forEach((f, i) => { const k = (t * 0.5 + i * 0.5) % 1; f.position.set(x + Math.sin(k * 6 + i) * 0.008, y + k * 0.07, z); f.scale.setScalar(0.6 + k); });
+  };
+}
 
 const SNACKS = {
   ovo() {
@@ -214,6 +227,195 @@ const SNACKS = {
       malha(cil(0.041, 0.041, 0.004, 16), M('#b5651d', { roughness: 0.3 }), 0, 0.055, 0),
       girar(malha(cil(0.0015, 0.0015, 0.05, 4), M('#ffffff'), -0.04, 0.045, 0.01), 0, 0, 0.5),
       malha(caixa(0.018, 0.022, 0.003), M('#f4d35e'), -0.055, 0.022, 0.01));
+    return g;
+  },
+
+  // ── Prateleiras novas ──
+  banana() {
+    const m = M('#f6d23c', { roughness: 0.55 }), ponta = M('#5a3f1e', { roughness: 0.8 });
+    const b = grupo(malha(new THREE.TorusGeometry(0.055, 0.0145, 10, 18, 1.7), m), malha(esf(0.0075, 8, 6), ponta, 0.055, 0, 0),
+      girar(malha(cil(0.005, 0.007, 0.016, 6), ponta, Math.cos(1.7) * 0.055 - 0.008, Math.sin(1.7) * 0.055 + 0.002, 0), 0, 0, 1.7));
+    b.rotation.set(Math.PI / 2, 0, 0);
+    b.position.set(-0.022, 0.0145, -0.03);
+    return grupo(b);
+  },
+  melancia() {
+    const g = grupo(prato(0.07)), fatia = new THREE.Group();
+    const meia = (r, h, cor) => girar(malha(new THREE.CylinderGeometry(r, r, h, 24, 1, false, -Math.PI / 2, Math.PI), M(cor, { roughness: 0.5 })), Math.PI / 2);
+    fatia.add(meia(0.06, 0.024, '#3f9b4b'), meia(0.054, 0.0245, '#eaf5d3'), meia(0.05, 0.025, '#ef4b58'));
+    const semente = M('#2a1c18', { roughness: 0.4 });
+    for (const [x, y] of [[-0.026, -0.012], [0, -0.022], [0.026, -0.012], [-0.012, -0.034], [0.014, -0.036]]) for (const z of [-0.0128, 0.0128]) fatia.add(bola(semente, 0.003, 0.0045, 0.0015, x, y, z));
+    fatia.position.set(0, 0.071, 0);
+    fatia.rotation.y = 0.35;
+    g.add(fatia);
+    return g;
+  },
+  uvas() {
+    const g = grupo(prato(0.07)), roxo = M('#6b3fa0', { roughness: 0.3 }), claro = M('#8a5cc2', { roughness: 0.3 });
+    let n = 0;
+    for (let camada = 0; camada < 2; camada++) for (let l = 0; l < 4 - camada; l++) for (let i = 0; i < 4 - camada - l; i++) {
+      const x = (i - (3 - camada - l) / 2) * 0.021, z = -0.024 + l * 0.019 + camada * 0.009;
+      g.add(malha(esf(0.0115, 10, 8), n++ % 3 ? roxo : claro, x, 0.021 + camada * 0.017, z));
+    }
+    g.add(girar(malha(cil(0.0025, 0.0025, 0.03, 5), M('#6b4a2b'), 0, 0.04, -0.04), 1.0), girar(bola(M('#58a05c'), 0.016, 0.002, 0.012, 0.018, 0.046, -0.045), 0.3, 0.4, 0.2));
+    return g;
+  },
+  brigadeiro() {
+    const g = grupo(prato(0.06)), doce = M('#4a2c1a', { roughness: 0.6 }), granulado = M('#2a1810', { roughness: 0.5 }), forminha = M('#ff8fab', { roughness: 0.8 });
+    [[-0.022, 0.012, 1], [0.024, 0.006, 0.9], [0, -0.026, 0.95]].forEach(([x, z, k], n) => {
+      g.add(malha(cil(0.024 * k, 0.015 * k, 0.014, 12), n === 1 ? M('#fff3d6', { roughness: 0.8 }) : forminha, x, 0.017, z), malha(esf(0.019 * k, 14, 10), doce, x, 0.034, z));
+      for (let i = 0; i < 12; i++) {
+        const a = i * 2.4 + n, e = 0.25 + (i % 4) * 0.33, r = 0.0192 * k;
+        g.add(girar(malha(caixa(0.006, 0.002, 0.002), granulado, x + Math.cos(a) * Math.cos(e) * r, 0.034 + Math.sin(e) * r, z + Math.sin(a) * Math.cos(e) * r), a, e, a * 2));
+      }
+    });
+    return g;
+  },
+  pudim() {
+    const g = grupo(prato(0.075));
+    g.add(malha(cil(0.062, 0.062, 0.003, 22), M('#b5651d', { roughness: 0.2 }), 0, 0.0115, 0),
+      malha(cil(0.034, 0.05, 0.042, 22), M('#f4cf7c', { roughness: 0.35 }), 0, 0.033, 0),
+      malha(cil(0.0345, 0.038, 0.012, 22), M('#a85a1e', { roughness: 0.2 }), 0, 0.0495, 0),
+      malha(cil(0.011, 0.011, 0.004, 14), M('#7a3d12', { roughness: 0.25 }), 0, 0.0545, 0));
+    return g;
+  },
+  bolo() {
+    const g = grupo(prato(0.075)), massa = M('#e8963c', { roughness: 0.95 }), choco = M('#4a2c1a', { roughness: 0.3 });
+    g.add(malha(caixa(0.066, 0.042, 0.046), massa, 0, 0.032, 0), malha(caixa(0.07, 0.011, 0.05), choco, 0, 0.0585, 0));
+    for (const [x, h] of [[-0.022, 0.018], [0.004, 0.026], [0.024, 0.014]]) g.add(malha(caixa(0.011, h, 0.004), choco, x, 0.054 - h / 2, 0.0245));
+    for (const [x, y] of [[-0.018, 0.03], [0.01, 0.022], [0.022, 0.04], [-0.006, 0.042]]) g.add(malha(caixa(0.005, 0.004, 0.002), M('#f2a03d'), x, y, 0.0232));
+    return g;
+  },
+  paoqueijo() {
+    const g = grupo(prato(0.072)), m = M('#ecc96f', { roughness: 0.95 }), tostado = M('#d9a441', { roughness: 0.95 });
+    for (const [x, z, k] of [[-0.022, 0.012, 1], [0.024, 0.008, 0.92], [0.002, -0.026, 1.06]]) { g.add(bola(m, 0.025 * k, 0.02 * k, 0.025 * k, x, 0.028, z)); for (let i = 0; i < 4; i++) g.add(bola(tostado, 0.006, 0.002, 0.005, x + Math.cos(i * 1.9 + k * 9) * 0.011, 0.0465 * (0.93 + k * 0.07) - (i % 2) * 0.002, z + Math.sin(i * 1.9 + k * 9) * 0.011)); }
+    return g;
+  },
+  croissant() {
+    const g = grupo(prato(0.078)), m = M('#dba052', { roughness: 0.75 }), risco = M('#b97a34', { roughness: 0.75 });
+    for (let i = -4; i <= 4; i++) {
+      const a = i * 0.27, k = 1 - Math.pow(Math.abs(i) / 4, 1.6) * 0.72, x = Math.sin(a) * 0.05, z = 0.034 - Math.cos(a) * 0.05;
+      g.add(girar(bola(i % 2 ? risco : m, 0.011 * k + 0.003, 0.02 * k + 0.004, 0.025 * k + 0.004, x, 0.012 + 0.02 * k, z), 0, -a, 0));
+    }
+    return g;
+  },
+  acai() {
+    const g = grupo(malha(cil(0.054, 0.032, 0.046, 20), M('#f5f1e8', { roughness: 0.4 }), 0, 0.023, 0), malha(cil(0.05, 0.05, 0.005, 20), M('#4a1e5c', { roughness: 0.35 }), 0, 0.0455, 0));
+    const banana = M('#f8e7a0', { roughness: 0.6 }), granola = M('#c99a5b', { roughness: 0.95 });
+    for (const [x, z] of [[-0.022, 0.016], [-0.002, 0.028], [0.02, 0.02]]) g.add(malha(cil(0.011, 0.011, 0.005, 12), banana, x, 0.05, z));
+    for (let i = 0; i < 11; i++) g.add(malha(esf(0.0045, 6, 5), granola, -0.006 + Math.cos(i * 2.1) * 0.022, 0.05, -0.02 + Math.sin(i * 1.7) * 0.014));
+    g.add(girar(malha(cil(0.0035, 0.0035, 0.08, 6), M('#cfd4da', { metalness: 0.6, roughness: 0.3 }), 0.034, 0.068, -0.006), 0, 0, -0.5));
+    return g;
+  },
+  pastel() {
+    const g = grupo(girar(malha(caixa(0.12, 0.002, 0.09), M('#ffffff', { roughness: 0.9 }), 0, 0.002, 0), 0, 0.3, 0));
+    const m = M('#e6b65c', { roughness: 0.85 }), borda = M('#cf9a3f', { roughness: 0.85 });
+    g.add(malha(caixa(0.1, 0.008, 0.058), borda, 0, 0.008, 0), bola(m, 0.044, 0.014, 0.024, 0, 0.014, 0));
+    for (let i = 0; i < 6; i++) for (const z of [-0.027, 0.027]) g.add(malha(caixa(0.003, 0.0095, 0.008), m, -0.042 + i * 0.0168, 0.008, z));
+    for (const [x, z] of [[-0.02, 0.004], [0.012, -0.006], [0.026, 0.008]]) g.add(bola(borda, 0.005, 0.002, 0.004, x, 0.0275, z));
+    return g;
+  },
+  sushi() {
+    const g = grupo(malha(caixa(0.13, 0.008, 0.075), M('#2a2f3a', { roughness: 0.35 }), 0, 0.004, 0));
+    const arroz = M('#fbf8f0', { roughness: 0.9 }), salmao = M('#ff8a5c', { roughness: 0.4 }), nori = M('#1f2a22', { roughness: 0.6 });
+    for (const x of [-0.04, -0.004]) {
+      g.add(bola(arroz, 0.019, 0.011, 0.011, x, 0.018, -0.008), girar(bola(salmao, 0.022, 0.006, 0.012, x, 0.03, -0.008), 0, 0, 0));
+      for (const dx of [-0.009, 0, 0.009]) g.add(girar(malha(caixa(0.0018, 0.0125, 0.022), M('#ffd9c4'), x + dx, 0.0305, -0.008), 0, 0.5, 0));
+    }
+    g.add(malha(cil(0.0135, 0.0135, 0.018, 14), nori, 0.04, 0.017, -0.012), malha(cil(0.0115, 0.0115, 0.0185, 14), arroz, 0.04, 0.0172, -0.012), malha(cil(0.0045, 0.0045, 0.019, 8), salmao, 0.04, 0.0174, -0.012));
+    g.add(bola(M('#7ab648', { roughness: 0.8 }), 0.008, 0.006, 0.008, 0.05, 0.013, 0.02));
+    const hashi = M('#b9874f', { roughness: 0.6 });
+    for (const z of [0.022, 0.03]) g.add(girar(malha(cil(0.0022, 0.0016, 0.11, 6), hashi, -0.01, 0.0105, z), 0, 0, Math.PI / 2));
+    return g;
+  },
+  onigiri() {
+    const g = grupo(prato(0.065));
+    g.add(girar(malha(cil(0.044, 0.044, 0.03, 3), M('#fbf8f0', { roughness: 0.95 }), 0, 0.033, 0), -Math.PI / 2), malha(caixa(0.034, 0.026, 0.0325), M('#1f2a22', { roughness: 0.6 }), 0, 0.023, 0));
+    for (const [x, y] of [[-0.012, 0.045], [0.01, 0.052], [0, 0.064]]) g.add(malha(esf(0.002, 5, 4), M('#2a1c18'), x, y, 0.0152));
+    return g;
+  },
+  taco() {
+    const g = grupo(prato(0.075)), casca = M('#f2c14e', { roughness: 0.8, side: THREE.DoubleSide });
+    for (const l of [1, -1]) g.add(girar(malha(new THREE.CylinderGeometry(0.048, 0.048, 0.004, 20, 1, false, -Math.PI / 2, Math.PI), casca, 0, 0.064, l * 0.015), Math.PI / 2 + l * 0.3));
+    g.add(malha(caixa(0.07, 0.014, 0.014), M('#7a4a2b', { roughness: 0.95 }), 0, 0.03, 0));
+    for (let i = 0; i < 6; i++) g.add(bola(M(i % 2 ? '#6fbf5f' : '#8fd06f', { roughness: 0.8 }), 0.011, 0.007, 0.009, -0.03 + i * 0.012, 0.043 + (i % 2) * 0.004, (i % 3 - 1) * 0.004));
+    for (const x of [-0.022, 0.002, 0.024]) g.add(malha(caixa(0.008, 0.008, 0.008), M('#e5433a', { roughness: 0.5 }), x, 0.054, 0.002));
+    for (const x of [-0.01, 0.014]) g.add(girar(malha(caixa(0.016, 0.003, 0.004), M('#ffd23f'), x, 0.057, -0.003), 0, 0.6, 0.3));
+    return g;
+  },
+  nachos() {
+    const g = grupo(prato(0.08)), m = M('#f2b93b', { roughness: 0.85 });
+    for (let i = 0; i < 11; i++) {
+      const a = i * 2.4, r = 0.012 + (i % 4) * 0.011;
+      g.add(girar(malha(cil(0.024, 0.024, 0.003, 3), m, Math.cos(a) * r, 0.016 + (i % 3) * 0.006, Math.sin(a) * r), 0.25 * Math.sin(i * 1.3), a, 0.3 * Math.cos(i * 2.1)));
+    }
+    g.add(bola(M('#ffcf3f', { roughness: 0.3 }), 0.026, 0.006, 0.022, -0.004, 0.034, 0), bola(M('#ffcf3f', { roughness: 0.3 }), 0.012, 0.004, 0.014, 0.022, 0.03, 0.012));
+    g.add(malha(cil(0.02, 0.015, 0.016, 12), M('#fbf7ef', { roughness: 0.4 }), 0.05, 0.018, 0.035), bola(M('#7ab648', { roughness: 0.8 }), 0.017, 0.006, 0.017, 0.05, 0.027, 0.035));
+    return g;
+  },
+  espaguete() {
+    const g = grupo(prato(0.08)), fio = M('#f4dc9a', { roughness: 0.6 });
+    for (let i = 0; i < 9; i++) {
+      const a = i * 0.7, r = 0.036 - i * 0.0026;
+      g.add(girar(malha(new THREE.TorusGeometry(r, 0.0042, 6, 18), fio, Math.cos(a * 3) * 0.004, 0.016 + i * 0.0036, Math.sin(a * 2) * 0.004), Math.PI / 2 + Math.sin(a) * 0.12, 0, a));
+    }
+    g.add(bola(M('#c8372d', { roughness: 0.4 }), 0.026, 0.008, 0.024, 0, 0.05, 0), malha(esf(0.012, 10, 8), M('#7a4a2b', { roughness: 0.9 }), 0.004, 0.06, -0.002),
+      girar(bola(M('#3f9b4b', { roughness: 0.6 }), 0.009, 0.0015, 0.006, -0.012, 0.059, 0.008), 0.2, 0.5, 0.3));
+    return g;
+  },
+  lasanha() {
+    const g = grupo(prato(0.08)), massa = M('#f2d58a', { roughness: 0.7 }), molho = M('#c8372d', { roughness: 0.5 });
+    for (let i = 0; i < 4; i++) g.add(malha(caixa(0.074, 0.006, 0.056), massa, 0, 0.015 + i * 0.012, 0), malha(caixa(0.071, 0.006, 0.053), molho, 0, 0.021 + i * 0.012, 0));
+    g.add(malha(caixa(0.076, 0.006, 0.058), M('#f6e3a1', { roughness: 0.45 }), 0, 0.063, 0));
+    for (const [x, z, r] of [[-0.02, 0.01, 0.009], [0.016, -0.012, 0.011], [0.022, 0.016, 0.006], [-0.008, -0.016, 0.007]]) g.add(bola(M('#d9963c', { roughness: 0.5 }), r, 0.0015, r, x, 0.0662, z));
+    g.add(bola(molho, 0.012, 0.004, 0.01, 0.04, 0.014, 0.02));
+    return g;
+  },
+  sopa() {
+    const g = grupo(malha(cil(0.07, 0.055, 0.008, 22), M('#e8ebf0', { roughness: 0.4 }), 0, 0.004, 0), malha(cil(0.056, 0.036, 0.042, 20), M('#fbf7ef', { roughness: 0.4 }), 0, 0.029, 0),
+      malha(cil(0.052, 0.052, 0.004, 20), M('#e58b2a', { roughness: 0.3 }), 0, 0.049, 0));
+    const cores = ['#f2a03d', '#58a05c', '#f6e3a1', '#58a05c', '#f2a03d', '#e5433a'];
+    cores.forEach((c, i) => g.add(girar(malha(caixa(0.008, 0.005, 0.008), M(c), Math.cos(i * 1.9) * 0.026, 0.0515, Math.sin(i * 1.9) * 0.026), 0, i, 0)));
+    g.add(girar(malha(cil(0.0035, 0.0035, 0.085, 6), M('#cfd4da', { metalness: 0.6, roughness: 0.3 }), 0.04, 0.07, 0), 0, 0, -0.55));
+    vapor(g, 0.06);
+    return g;
+  },
+  caldo() {
+    const g = grupo(malha(cil(0.058, 0.04, 0.046, 20), M('#8a4b2a', { roughness: 0.7 }), 0, 0.023, 0), malha(cil(0.06, 0.058, 0.006, 20), M('#6e3a1f', { roughness: 0.7 }), 0, 0.046, 0),
+      malha(cil(0.053, 0.053, 0.004, 20), M('#8aa84a', { roughness: 0.35 }), 0, 0.047, 0));
+    for (let i = 0; i < 7; i++) g.add(girar(malha(caixa(0.016, 0.0015, 0.003), M('#3f7a3a'), Math.cos(i * 2.3) * 0.028, 0.0495, Math.sin(i * 2.3) * 0.028), 0, i * 1.1, 0));
+    g.add(malha(cil(0.012, 0.012, 0.005, 12), M('#a8402f', { roughness: 0.5 }), 0, 0.0505, 0), malha(cil(0.007, 0.007, 0.0055, 10), M('#c8654f', { roughness: 0.5 }), 0, 0.0505, 0));
+    vapor(g, 0.058);
+    return g;
+  },
+  cappuccino() {
+    const m = M('#fbf4e6', { roughness: 0.4 });
+    const g = grupo(malha(cil(0.066, 0.05, 0.008, 22), m, 0, 0.004, 0), malha(cil(0.048, 0.03, 0.052, 18), m, 0, 0.034, 0),
+      girar(malha(new THREE.TorusGeometry(0.02, 0.0065, 6, 12, Math.PI), m, 0.046, 0.036, 0), 0, 0, -Math.PI / 2),
+      malha(cil(0.044, 0.044, 0.004, 18), M('#f3e3c8', { roughness: 0.7 }), 0, 0.0585, 0));
+    const cacau = M('#8a5a36', { roughness: 0.8 });
+    for (const l of [1, -1]) g.add(girar(bola(cacau, 0.011, 0.001, 0.015, l * 0.0075, 0.0608, -0.004), 0, -l * 0.5, 0));
+    vapor(g, 0.07);
+    return g;
+  },
+  chocolate() {
+    const m = M('#c8372d', { roughness: 0.4 });
+    const g = grupo(malha(cil(0.042, 0.038, 0.085, 16), m, 0, 0.0425, 0), girar(malha(new THREE.TorusGeometry(0.026, 0.008, 6, 12, Math.PI), m, 0.042, 0.044, 0), 0, 0, -Math.PI / 2),
+      malha(cil(0.037, 0.037, 0.004, 16), M('#5a3320', { roughness: 0.3 }), 0, 0.082, 0), malha(cil(0.0425, 0.0425, 0.008, 16), M('#fbf4e6', { roughness: 0.4 }), 0, 0.02, 0));
+    for (const [x, z, r] of [[-0.012, 0.006, 0.3], [0.012, -0.004, 1.1], [0, 0.018, 2]]) g.add(girar(malha(cil(0.0085, 0.0085, 0.009, 10), M('#ffffff', { roughness: 0.8 }), x, 0.087, z), 0.3, r, 0.2));
+    vapor(g, 0.098);
+    return g;
+  },
+  coco() {
+    const g = grupo(malha(cil(0.03, 0.036, 0.012, 16), M('#c99a5b', { roughness: 0.9 }), 0, 0.006, 0), bola(M('#58a05c', { roughness: 0.6 }), 0.05, 0.052, 0.05, 0, 0.058, 0));
+    g.add(girar(malha(cil(0.024, 0.024, 0.004, 16), M('#fbf8f0', { roughness: 0.6 }), 0.008, 0.108, 0), 0, 0, -0.18), girar(malha(cil(0.016, 0.016, 0.0045, 14), M('#dff3ff', { roughness: 0.15 }), 0.008, 0.1085, 0), 0, 0, -0.18));
+    g.add(girar(malha(cil(0.0038, 0.0038, 0.08, 6), M('#ff6f9c', { roughness: 0.5 }), 0.018, 0.135, 0), 0, 0, -0.3));
+    return g;
+  },
+  vitamina() {
+    const g = copo('#ff9fbd', 0.078);
+    g.add(malha(cil(0.029, 0.029, 0.006, 18), M('#fff0f5', { roughness: 0.8 }), 0, 0.087, 0), girar(malha(cil(0.004, 0.004, 0.13, 6), M('#58b368'), 0.008, 0.08, 0), 0, 0, -0.2));
+    g.add(girar(malha(cone(0.013, 0.024, 10), M('#e5433a', { roughness: 0.45 }), -0.03, 0.096, 0), Math.PI, 0, 0.25), bola(M('#3f9b4b'), 0.011, 0.003, 0.011, -0.033, 0.109, 0));
     return g;
   }
 };
@@ -656,12 +858,23 @@ const PLANTAS = {
   },
   carnivora() {
     const g = vaso('#7b6cf0', 0.042, 0.05);
-    const verde = M('#58b368');
-    g.add(girar(malha(cil(0.007, 0.009, 0.1, 6), verde, 0.01, 0.1, 0), 0, 0, -0.2));
+    const verde = M('#58b368'), escuro = M('#3f9150');
+    // Caule em três gomos: cada um gira um pouco, e a cabeça vai junto.
+    const gomos = [];
+    let pai = g;
+    for (let i = 0; i < 3; i++) {
+      const j = new THREE.Group();
+      j.position.set(0, i ? 0.034 : 0.05, 0);
+      j.add(malha(cil(0.0072, 0.0086, 0.038, 7), i % 2 ? escuro : verde, 0, 0.017, 0), malha(esf(0.0078, 8, 6), verde, 0, 0.034, 0));
+      pai.add(j);
+      gomos.push(j);
+      pai = j;
+    }
     const cab = new THREE.Group();
-    cab.position.set(0.02, 0.155, 0);
-    cab.rotation.set(0.2, Math.PI, 0);
+    cab.position.set(0, 0.046, 0);
     const meia = () => new THREE.SphereGeometry(0.04, 14, 8, 0, TAU, 0, Math.PI / 2);
+    const boca = new THREE.Group();      // a boca abre para -Z (para quem está sentado à mesa)
+    boca.rotation.y = Math.PI;
     const cima = grupo(malha(meia(), verde), malha(cil(0.036, 0.036, 0.004, 14), M('#c8372d'), 0, 0.002, 0));
     const baixo = grupo(girar(malha(meia(), verde), Math.PI), malha(cil(0.036, 0.036, 0.004, 14), M('#c8372d'), 0, -0.002, 0));
     const dente = M('#ffffff');
@@ -670,15 +883,46 @@ const PLANTAS = {
       cima.add(girar(malha(cone(0.006, 0.016, 5), dente, Math.sin(a) * 0.034, -0.006, Math.cos(a) * 0.034), Math.PI));
       baixo.add(malha(cone(0.006, 0.016, 5), dente, Math.sin(a + 0.18) * 0.034, 0.006, Math.cos(a + 0.18) * 0.034));
     }
-    cab.add(cima, baixo);
-    g.add(cab);
-    for (const [x, c] of [[-0.02, 0.5], [0.03, -0.6]]) g.add(girar(bola(verde, 0.028, 0.004, 0.012, x, 0.075, 0), 0, 0, c));
+    for (const [x, z] of [[-0.016, 0.004], [0.014, -0.006], [0.002, 0.018], [-0.006, -0.02]]) cima.add(bola(M('#8fd69a'), 0.006, 0.003, 0.006, x * 1.2, 0.036 - Math.hypot(x, z) * 0.35, z * 1.2));
+    const lingua = bola(M('#ff6f9c', { roughness: 0.5 }), 0.012, 0.004, 0.02, 0, 0.004, 0.02);
+    baixo.add(lingua);
+    for (const m of [cima, baixo]) { for (const f of m.children) f.position.z += 0.03; m.position.z = -0.03; }   // a dobradiça fica na nuca
+    boca.add(cima, baixo);
+    cab.add(boca);
+    pai.add(cab);
+    const folhas = [[-0.02, 0.5], [0.03, -0.6]].map(([x, c]) => { const f = girar(bola(verde, 0.028, 0.004, 0.012, x, 0.075, 0), 0, 0, c); f.userData.c = c; g.add(f); return f; });
+    // A mosca
+    const mosca = new THREE.Group(), asa = M('#e8f4ff', { roughness: 0.2, transparent: true, opacity: 0.75 });
+    const asas = [-1, 1].map(l => bola(asa, 0.006, 0.001, 0.004, l * 0.006, 0.004, 0));
+    mosca.add(malha(esf(0.005, 8, 6), M('#2a2a2a', { roughness: 0.5 })), ...asas);
+    g.add(mosca);
+    const CICLO = 9, V = new THREE.Vector3();
     g.userData.animar = t => {
-      const abre = 0.12 + Math.max(0, Math.sin(t * 1.7)) * 0.5;
-      cima.rotation.x = -abre;
-      baixo.rotation.x = abre * 0.5;
-      cab.rotation.z = Math.sin(t * 0.8) * 0.15;
+      const c = t % CICLO, volta = Math.floor(t / CICLO);
+      // 0–5,6 s: a mosca ronda e a planta acompanha · 5,6–6 s: o bote · 6–8 s: mastiga · 8–9 s: arroto e sossego
+      const voando = c < 5.75, bote = suave(5.5, 5.75, c) * (1 - suave(5.8, 6.3, c)), mastiga = suave(5.8, 6, c) * (1 - suave(7.8, 8.1, c)), arroto = suave(8.1, 8.25, c) * (1 - suave(8.4, 8.8, c));
+      const lado = volta % 2 ? -1 : 1, ang = lado * (c * 1.9 + volta), raio = 0.085 + Math.sin(c * 3.1) * 0.02;
+      mosca.visible = voando;
+      mosca.position.set(Math.sin(ang) * raio, 0.2 + Math.sin(c * 4.3) * 0.025 - suave(4.6, 5.7, c) * 0.02, -Math.abs(Math.cos(ang)) * raio * 0.9 - 0.02);
+      asas.forEach((a, i) => { a.rotation.z = (i ? 1 : -1) * Math.sin(t * 70) * 0.9; });
+      // Para onde a cabeça olha: a mosca enquanto ela voa; depois, de volta para a frente.
+      const olha = voando ? 1 : 1 - suave(5.8, 6.4, c);
+      const yaw = Math.atan2(-mosca.position.x, -mosca.position.z) * olha, sobe = (mosca.position.y - 0.19) * 3 * olha;
+      const balanco = Math.sin(t * 1.3) * 0.06;
+      gomos[0].rotation.set(-0.1 - bote * 0.16, yaw * 0.25, balanco * 0.5 - yaw * 0.12);
+      gomos[1].rotation.set(-0.18 - bote * 0.2 + sobe * 0.2, yaw * 0.25, balanco * 0.6);
+      gomos[2].rotation.set(0.1 - bote * 0.12 + sobe * 0.2, yaw * 0.2, balanco * 0.4);
+      cab.rotation.set(0.25 + sobe * 0.5 + bote * 0.1 + arroto * 0.35, yaw * 0.3, Math.sin(t * 0.8) * 0.1 + Math.sin(t * 9) * 0.05 * mastiga);
+      cab.scale.setScalar(1 + bote * 0.12 + arroto * 0.08);
+      // Boca: ofegante enquanto espreita, escancarada no bote, mastigando depois.
+      const espreita = 0.1 + Math.max(0, Math.sin(t * 1.7)) * 0.22 + suave(4.6, 5.5, c) * 0.35;
+      const abre = voando ? espreita + bote * 0.5 : mastiga * (0.06 + Math.abs(Math.sin(t * 9)) * 0.2) + arroto * 0.75 + (1 - mastiga) * (1 - arroto) * 0.08;
+      cima.rotation.x = -abre * (c > 5.72 && c < 5.8 ? 0.1 : 1);
+      baixo.rotation.x = abre * 0.55;
+      lingua.scale.z = 0.02 * (1 + arroto * 0.8);
+      folhas.forEach((f, i) => { f.rotation.z = f.userData.c + Math.sin(t * 1.6 + i * 2) * 0.12 + bote * (i ? -0.3 : 0.3); });
     };
+    g.userData.animar(0);
     return g;
   },
   samambaia() {
@@ -761,15 +1005,81 @@ function notebook(corCaixa, corTela, opc = {}) {
   tampa.position.set(0, 0.016, 0.1);
   tampa.rotation.x = 0.28;
   const g = grupo(malha(caixa(0.31, 0.016, 0.21), m, 0, 0.008, 0), malha(caixa(0.26, 0.002, 0.1), M(opc.teclas || '#b9bec6', { roughness: 0.6 }), 0, 0.017, -0.03), tampa);
+  // Teclas em relevo, para dar para ver onde os dedos batem.
+  const tecla = M(opc.tecla || '#7f8794', { roughness: 0.5 }), teclas = new THREE.InstancedMesh(caixa(0.0185, 0.003, 0.0185), tecla, 44), mt = new THREE.Matrix4();
+  for (let l = 0; l < 4; l++) for (let c = 0; c < 11; c++) teclas.setMatrixAt(l * 11 + c, mt.makeTranslation(-0.115 + c * 0.023 + (l % 2) * 0.004, 0.0185, -0.066 + l * 0.024));
+  teclas.castShadow = false;
+  g.add(teclas);
   g.userData.tela = tela;
+  g.userData.teclado = { x: 0, y: 0.018, z: -0.03, w: 0.24, d: 0.08 };
   return g;
 }
 
+// Folha de papel com as linhas do texto e as que já foram grifadas (de 0 a 1 cada uma).
+const LINHAS_PAPEL = 9, GRIFADAS = [1, 3, 4, 6], FOLHA = [0.17, 0.23];
+const zLinha = i => 0.085 - i * 0.0205;
+function folhaEscrita() {
+  const g = grupo(malha(caixa(FOLHA[0], 0.0016, FOLHA[1]), M('#fffdf6', { roughness: 0.9 })));
+  const tinta = M('#5b6170', { roughness: 0.9 }), marca = M('#ffe14d', { roughness: 0.6, emissive: '#b89600', emissiveIntensity: 0.35 });
+  const larg = [0.13, 0.12, 0.135, 0.1, 0.13, 0.125, 0.09, 0.13, 0.06];
+  for (let i = 0; i < LINHAS_PAPEL; i++) g.add(malha(caixa(larg[i], 0.0006, 0.0045), tinta, 0.07 - larg[i] / 2 - 0.004, 0.0011, zLinha(i)));
+  // Quem lê fica do lado -Z: a linha começa no +X (a esquerda de quem lê) e o grifo cresce para o -X.
+  const grifos = GRIFADAS.map(i => {
+    const eixo = new THREE.Group();
+    eixo.position.set(0.068, 0.00125, zLinha(i));
+    eixo.add(malha(caixa(larg[i] + 0.004, 0.0005, 0.013), marca, -(larg[i] + 0.004) / 2, 0, 0));
+    eixo.scale.x = 0.0001;
+    eixo.userData.larg = larg[i] + 0.004;
+    g.add(eixo);
+    return eixo;
+  });
+  g.userData.grifar = ks => grifos.forEach((e, i) => { const k = Math.max(0.0001, Math.min(1, ks[i] || 0)); e.scale.x = k; e.visible = k > 0.001; });
+  g.userData.grifos = grifos;
+  return g;
+}
+// Ritmo de quem trabalha no papel (segundos): grifa quatro linhas, levanta a folha para ler e pega a próxima.
+export const PAPEL = { linha: 3.6, ir: 0.7, risco: 2.2, grifar: 14.4, ler0: 15.2, ler1: 23.2, ciclo: 24 };
+
 const COMPUTADORES = {
+  // Papel e caneta: uma pilha de folhas, um porta-lápis e um bloquinho. Em vez de tela, o trabalho é ler e grifar.
+  papel() {
+    const g = new THREE.Group(), pilha = new THREE.Group();
+    pilha.position.set(0, 0, -0.01);
+    pilha.rotation.y = 0.05;
+    for (let i = 0; i < 4; i++) pilha.add(girar(malha(caixa(FOLHA[0], 0.003, FOLHA[1]), M(i % 2 ? '#f4efe2' : '#fffaf0', { roughness: 0.9 }), (i % 2 ? 0.004 : -0.003), 0.0015 + i * 0.003, (i - 1) * 0.002), 0, (i - 1.5) * 0.02, 0));
+    const folha = folhaEscrita();
+    folha.position.y = 0.0128;
+    pilha.add(folha);
+    g.add(pilha);
+    // Porta-lápis
+    const copoM = M('#3d7fd9', { roughness: 0.5 });
+    g.add(malha(cil(0.026, 0.023, 0.06, 14), copoM, -0.125, 0.03, 0.1));
+    [['#e5533d', -0.01, 0.2], ['#58b368', 0.01, -0.15], ['#f2a03d', 0, 0.05]].forEach(([cor, dx, rz], i) => g.add(girar(malha(cil(0.0042, 0.0042, 0.09, 6), M(cor), -0.125 + dx, 0.07, 0.1 + (i - 1) * 0.008), 0.1 * (i - 1), 0, rz)));
+    // Bloquinho de recados e um clipe
+    g.add(girar(malha(caixa(0.05, 0.012, 0.05), M('#ffd23f', { roughness: 0.8 }), 0.135, 0.006, 0.095), 0, 0.3, 0), girar(malha(caixa(0.05, 0.0015, 0.05), M('#ff8fab', { roughness: 0.8 }), 0.135, 0.0128, 0.095), 0, 0.42, 0));
+    g.userData.tela = null;
+    const ks = [0, 0, 0, 0], alvo = { d: new THREE.Vector3(), e: new THREE.Vector3() };
+    // c: segundos dentro do ciclo. lado: +1 se a mão que grifa está do lado +X do papel.
+    g.userData.trabalho = (c, lado, lendo) => {
+      const n = Math.min(GRIFADAS.length - 1, Math.floor(c / PAPEL.linha)), u = c - n * PAPEL.linha;
+      const k = c >= PAPEL.grifar ? 1 : Math.min(1, Math.max(0, (u - PAPEL.ir) / PAPEL.risco));
+      for (let i = 0; i < ks.length; i++) ks[i] = i < n || c >= PAPEL.grifar ? 1 : i === n ? k : 0;
+      folha.userData.grifar(ks);
+      folha.visible = !lendo;
+      const e = folha.userData.grifos[n], noPapel = c < PAPEL.grifar && u > PAPEL.ir - 0.12 && u < PAPEL.ir + PAPEL.risco + 0.1;
+      alvo.d.set(e.position.x - e.userData.larg * k, folha.position.y + (noPapel ? 0.004 : 0.04), e.position.z);
+      pilha.localToWorld(alvo.d);
+      g.worldToLocal(alvo.d);
+      alvo.e.set(-lado * 0.105, 0.03, -0.085 + Math.sin(c * 0.4) * 0.004);
+      return alvo;
+    };
+    return g;
+  },
   notebook: () => notebook('#d9dde3', '#cfe6ff'),
   gamer() {
-    const g = notebook('#1d1f26', '#7ef0c0', { teclas: '#2b2e38' });
+    const g = notebook('#1d1f26', '#7ef0c0', { teclas: '#2b2e38', tecla: '#454a59' });
     const rgb = L('#ff3d7f');
+    g.userData.teclado = { x: 0, y: 0.019, z: -0.03, w: 0.24, d: 0.08 };
     g.add(malha(caixa(0.3, 0.006, 0.006), rgb, 0, 0.004, -0.106), malha(caixa(0.26, 0.003, 0.1), rgb, 0, 0.0165, -0.03));
     g.children[g.children.length - 1].scale.set(1, 0.5, 1);
     g.userData.animar = t => rgb.color.setHSL((t * 0.2) % 1, 0.9, 0.55);
@@ -787,6 +1097,7 @@ const COMPUTADORES = {
     vidro.rotation.y = Math.PI;
     g.add(vidro);
     g.userData.tela = tela;
+    g.userData.teclado = { x: 0, y: 0.028, z: -0.085, w: 0.23, d: 0.06 };
     return g;
   },
   maquina() {
@@ -799,6 +1110,7 @@ const COMPUTADORES = {
     const tecla = M('#f5f1e8', { roughness: 0.5 });
     for (let l = 0; l < 3; l++) for (let c = 0; c < 9; c++) g.add(malha(cil(0.01, 0.01, 0.008, 8), tecla, -0.108 + c * 0.027 + l * 0.006, 0.054 + l * 0.006, -0.075 + l * 0.03));
     g.userData.tela = null;
+    g.userData.teclado = { x: 0, y: 0.064, z: -0.045, w: 0.23, d: 0.05, sobe: 0.2 };   // as fileiras sobem para o fundo
     return g;
   },
   desktop() {
@@ -813,6 +1125,7 @@ const COMPUTADORES = {
     vidro.rotation.y = Math.PI;
     g.add(vidro);
     g.userData.tela = tela;
+    g.userData.teclado = { x: -0.02, y: 0.016, z: -0.05, w: 0.23, d: 0.055 };
     return g;
   },
   holo() {
@@ -834,6 +1147,7 @@ const COMPUTADORES = {
       g.add(l);
     }
     g.userData.tela = tela;
+    g.userData.teclado = { x: 0, y: 0.034, z: -0.05, w: 0.24, d: 0.07 };
     g.userData.animar = t => { painel.position.y = 0.2 + Math.sin(t * 1.6) * 0.006; anel.scale.setScalar(1 + Math.sin(t * 3) * 0.08); };
     return g;
   }
@@ -892,6 +1206,22 @@ export function criarItem(id) {
 // com o chão, apontando para onde o personagem olha, por mais que a mão gire.
 
 const PROPS = {
+  // Marca-texto: ponta para baixo, saindo da mão fechada. `ponta` é onde ele risca, medido no antebraço.
+  marcatexto() {
+    const g = grupo(malha(cil(0.0105, 0.0105, 0.075, 10), M('#ffd23f', { roughness: 0.4 }), 0, -0.005, 0), malha(cil(0.0112, 0.0112, 0.022, 10), M('#2b2e38', { roughness: 0.5 }), 0, 0.042, 0),
+      malha(cil(0.0075, 0.0095, 0.014, 8), M('#2b2e38', { roughness: 0.5 }), 0, -0.049, 0), malha(caixa(0.009, 0.01, 0.005), M('#ffe14d', { emissive: '#b89600', emissiveIntensity: 0.4 }), 0, -0.06, 0));
+    g.userData = { onde: 'mao', pos: [0, -0.022, 0.03], incl: 0.25, ponta: [0, -0.244, 0.034] };
+    return g;
+  },
+  // A folha que saiu da pilha para ser lida, já com as linhas grifadas.
+  folha() {
+    const f = folhaEscrita();
+    f.userData.grifar([1, 1, 1, 1]);
+    f.rotation.x = -Math.PI / 2;     // em pé, com o texto virado para quem segura
+    const g = grupo(f);
+    g.userData = { onde: 'frente', pos: [0, 0.07, 0.03], incl: 0.75 };
+    return g;
+  },
   regador() {
     const m = M('#4ab3c9', { roughness: 0.4 });
     const gotas = [0, 1, 2].map(() => malha(esf(0.012, 6, 5), L('#8fd8ff')));
@@ -1018,155 +1348,6 @@ export function criarProp(nome) {
 // ───────────────────────── Pets ─────────────────────────
 // Origem no chão, olhando para +Z. modo: 'parado' | 'andando' | 'dormindo' | 'brincando' | 'comendo'
 
-const DIRS_MANCHAS = [[0.6, 0.7, 0.3], [-0.5, 0.8, 0.1], [0.2, 0.9, -0.4], [-0.7, 0.5, -0.5], [0.8, 0.3, -0.3], [-0.8, 0.3, 0.4], [0.1, 0.95, 0.3], [0.5, 0.5, -0.7], [-0.3, 0.6, 0.7], [0.75, 0.1, 0.55], [-0.75, 0.05, -0.1], [0.3, 0.8, 0]];
-
-// o: cores (cor, cor2 = barriga/focinho/patas, cor3 = orelhas), medidas e opcionais de pelagem:
-// corCabeca, corFocinho, corPata, corOlho, peito, costas, testa, mascara, listras (tigrado), manchas (pintas).
-function quadrupede(o) {
-  const g = new THREE.Group(), tudo = new THREE.Group();
-  g.add(tudo);
-  const pelo = { roughness: 0.85 };
-  const m = M(o.cor, pelo), m2 = M(o.cor2, pelo), escuro = M('#1d1b1f', { roughness: 0.3 });
-  const mCab = o.corCabeca ? M(o.corCabeca, pelo) : m, mFoc = o.corFocinho ? M(o.corFocinho, pelo) : m2, mPata = o.corPata ? M(o.corPata, pelo) : m2;
-  const mLis = o.listras ? M(o.listras, pelo) : null, mMan = o.manchas ? M(o.manchas, pelo) : null;
-  const [cx, cy, cz] = o.corpo, r = o.cabeca, yc = o.pernaH + cy * 0.82, fase = Math.random() * 10;
-  const tronco = new THREE.Group();
-  tronco.position.y = yc;
-  tudo.add(tronco);
-  tronco.add(bola(m, cx, cy, cz), bola(m2, cx * 0.82, cy * 0.7, cz * 0.75, 0, -cy * 0.32, cz * 0.1));
-  if (o.peito) tronco.add(bola(M(o.peito, pelo), cx * 0.7, cy * 0.75, cz * 0.4, 0, -cy * 0.1, cz * 0.72));
-  if (o.costas) tronco.add(bola(M(o.costas, pelo), cx * 0.9, cy * 0.62, cz * 0.93, 0, cy * 0.44, -cz * 0.03));
-  if (mLis) for (let i = 0; i < 4; i++) {
-    const zi = cz * (-0.5 + i * 0.33), s = Math.sqrt(1 - Math.pow(zi / cz, 2)) * 1.015;
-    const faixa = malha(new THREE.TorusGeometry(1, 0.085, 5, 14, Math.PI), mLis, 0, 0, zi);
-    faixa.scale.set(cx * s, cy * s, cx * 0.9);
-    tronco.add(faixa);
-  }
-  if (mMan) for (const d of DIRS_MANCHAS) {
-    const n = Math.hypot(d[0], d[1], d[2]) / 0.87;
-    tronco.add(bola(mMan, cx * 0.2, cx * 0.2, cx * 0.2, d[0] / n * cx, d[1] / n * cy, d[2] / n * cz));
-  }
-
-  const yCab = yc + cy * 0.5 + r * 0.4;
-  const cab = new THREE.Group();
-  cab.position.set(0, yCab, cz * 0.8);
-  tudo.add(cab);
-  cab.add(bola(mCab, r, r * 0.92, r * 0.95));
-  const [fx, fy, fz] = o.focinho;
-  cab.add(bola(mFoc, r * fx, r * fy, r * fz, 0, -r * 0.22, r * 0.8));
-  cab.add(bola(M(o.nariz || '#3a2a2a', { roughness: 0.4 }), r * 0.13, r * 0.1, r * 0.1, 0, -r * 0.13, r * (0.8 + fz * 0.9)));
-  if (o.testa) cab.add(bola(M(o.testa, pelo), r * 0.15, r * 0.42, r * 0.16, 0, r * 0.4, r * 0.8));
-  if (o.mascara) for (const l of [1, -1]) cab.add(bola(M(o.mascara, pelo), r * 0.4, r * 0.38, r * 0.3, l * r * 0.42, -r * 0.2, r * 0.66));
-  if (mLis) {       // o "M" na testa e os riscos das bochechas
-    cab.add(girar(bola(mLis, r * 0.05, r * 0.2, r * 0.05, 0, r * 0.66, r * 0.66), -0.75));
-    for (const l of [1, -1]) {
-      cab.add(girar(bola(mLis, r * 0.045, r * 0.17, r * 0.05, l * r * 0.27, r * 0.62, r * 0.62), -0.75, 0, -l * 0.3));
-      cab.add(girar(bola(mLis, r * 0.16, r * 0.035, r * 0.05, l * r * 0.78, 0, r * 0.5), 0, l * 0.6, l * 0.2));
-    }
-  }
-  if (mMan) for (const d of [[0.5, 0.6, 0.5], [-0.62, 0.25, 0.55], [0.1, 0.9, 0.1], [-0.3, 0.7, -0.4]]) {
-    const n = Math.hypot(d[0], d[1], d[2]) / 0.88;
-    cab.add(bola(mMan, r * 0.19, r * 0.19, r * 0.19, d[0] / n * r, d[1] / n * r * 0.92, d[2] / n * r * 0.95));
-  }
-  const olhos = [1, -1].map(l => {
-    const e = new THREE.Group();
-    e.position.set(l * r * 0.4, r * 0.12, r * 0.86);
-    if (o.corOlho) e.add(bola(M(o.corOlho, { roughness: 0.3 }), r * 0.15, r * 0.17, r * 0.06), bola(escuro, r * 0.06, r * 0.13, r * 0.05, 0, 0, r * 0.03));
-    else e.add(bola(escuro, r * 0.12, r * 0.16, r * 0.06));
-    cab.add(e);
-    return e;
-  });
-
-  const oT = o.orelhaTam || 1;
-  const orelhas = [1, -1].map(l => {
-    const pv = new THREE.Group();
-    if (o.orelha === 'gato') {
-      pv.position.set(l * r * 0.55, r * 0.72, 0);
-      pv.add(girar(malha(cone(r * 0.34, r * 0.55, 4), mCab, 0, r * 0.2, 0), 0, Math.PI / 4, 0), girar(malha(cone(r * 0.2, r * 0.34, 4), M('#ffb4b4'), 0, r * 0.17, r * 0.07), 0, Math.PI / 4, 0));
-      pv.rotation.z = -l * 0.3;
-    } else if (o.orelha === 'pontuda') {
-      pv.position.set(l * r * 0.55, r * 0.7, -r * 0.05);
-      pv.add(girar(malha(cone(r * 0.36, r * 0.75, 4), M(o.cor3 || o.cor, pelo), 0, r * 0.3, 0), 0, Math.PI / 4, 0), girar(malha(cone(r * 0.2, r * 0.48, 4), M('#f4f4f2'), 0, r * 0.25, r * 0.09), 0, Math.PI / 4, 0));
-      pv.rotation.z = -l * 0.22;
-    } else if (o.orelha === 'cao') {
-      pv.position.set(l * r * 0.8, r * 0.55, 0);
-      pv.add(bola(M(o.cor3, { roughness: 0.9 }), r * 0.26 * oT, r * 0.52 * oT, r * 0.16, 0, -r * 0.4 * oT, 0));
-      pv.rotation.z = l * 0.3;
-    } else if (o.orelha === 'coelho') {
-      pv.position.set(l * r * 0.38, r * 0.75, -r * 0.1);
-      pv.add(bola(m, r * 0.22, r * 0.85, r * 0.13, 0, r * 0.75, 0), bola(M('#ffb4c2'), r * 0.12, r * 0.65, r * 0.05, 0, r * 0.75, r * 0.1));
-      pv.rotation.z = -l * 0.14;
-    } else {
-      pv.position.set(l * r * 0.78, r * 0.62, -r * 0.1);
-      pv.add(bola(m, r * 0.52, r * 0.52, r * 0.1), bola(M('#ffb4c2'), r * 0.36, r * 0.36, r * 0.06, 0, 0, r * 0.07));
-    }
-    cab.add(pv);
-    return pv;
-  });
-
-  const pernas = [[1, 1], [-1, 1], [1, -1], [-1, -1]].map(([l, f]) => {
-    const pv = new THREE.Group();
-    pv.position.set(l * cx * 0.55, o.pernaH, f * cz * 0.55);
-    pv.add(malha(cil(o.pernaR, o.pernaR * 0.9, o.pernaH, 8), m, 0, -o.pernaH / 2, 0), bola(mPata, o.pernaR * 1.15, o.pernaR * 0.7, o.pernaR * 1.4, 0, -o.pernaH + o.pernaR * 0.5, o.pernaR * 0.3));
-    tudo.add(pv);
-    return pv;
-  });
-
-  const rabo = new THREE.Group();
-  rabo.position.set(0, yc + cy * 0.25, -cz * 0.88);
-  tudo.add(rabo);
-  const mRabo = o.corRabo ? M(o.corRabo, pelo) : m;
-  if (o.rabo === 'gato') {
-    let pai = rabo;
-    for (let i = 0; i < 4; i++) {
-      const seg = new THREE.Group();
-      seg.position.y = i ? r * 0.42 : 0;
-      seg.rotation.x = i ? 0.35 : -0.9;
-      seg.add(malha(new THREE.CapsuleGeometry(r * 0.13, r * 0.36, 3, 8), mLis && i % 2 ? mLis : mRabo, 0, r * 0.2, 0));
-      pai.add(seg);
-      pai = seg;
-    }
-  } else if (o.rabo === 'cao') {
-    rabo.add(malha(new THREE.CapsuleGeometry(r * 0.13, r * 0.6, 3, 8), mRabo, 0, r * 0.38, 0));
-    rabo.rotation.x = -0.7;
-  } else if (o.rabo === 'enrolado') {
-    rabo.add(girar(malha(new THREE.TorusGeometry(r * 0.26, r * 0.11, 6, 12, Math.PI * 1.5), mRabo, 0, r * 0.32, r * 0.05), 0, Math.PI / 2, 0));
-  } else if (o.rabo === 'coelho') {
-    rabo.add(malha(esf(r * 0.34, 10, 8), m2, 0, -cy * 0.1, 0));
-  } else {
-    rabo.add(girar(malha(cil(r * 0.07, r * 0.03, r * 2.6, 6), M('#ffb4c2'), 0, -cy * 0.2, -r * 1.2), Math.PI / 2 - 0.15));
-  }
-
-  let passo = 0, baixo = 0, cabX = 0;
-  return {
-    grupo: g,
-    boca: new THREE.Vector3(0, yCab - r * 0.3, cz * 0.8 + r * (0.85 + fz * 0.9)),   // onde carrega o brinquedo
-    atualizar(t, dt, modo, vel = 1) {
-      const anda = modo === 'andando', dorme = modo === 'dormindo', come = modo === 'comendo', brinca = modo === 'brincando';
-      if (anda) passo += dt * 13 * vel;
-      const k = Math.min(1, dt * 7);
-      baixo += ((dorme ? 1 : 0) - baixo) * k;
-      cabX += ((dorme ? 0.5 : come ? 0.75 + Math.sin(t * 9) * 0.12 : brinca ? 0.25 : 0) - cabX) * k;
-      const pulo = anda ? (o.pula ? Math.abs(Math.sin(passo * 0.5)) * 0.08 : Math.abs(Math.sin(passo)) * 0.01) : brinca ? Math.abs(Math.sin(t * 5 + fase)) * 0.05 : 0;
-      tudo.position.y = pulo - baixo * o.pernaH * 0.8;
-      tudo.rotation.x = brinca ? Math.sin(t * 5 + fase) * 0.14 : 0;
-      pernas.forEach((pv, i) => {
-        pv.rotation.x = anda ? Math.sin(passo + (i === 0 || i === 3 ? 0 : Math.PI)) * (o.pula ? 0.4 : 0.7) : 0;
-        pv.scale.y = 1 - baixo * 0.75;
-      });
-      cab.rotation.set(cabX, dorme || come ? 0 : Math.sin(t * 0.6 + fase) * 0.4, dorme ? 0.2 : 0);
-      cab.position.y = yCab - baixo * cy * 0.45 - (come ? cy * 0.25 : 0);
-      const fechado = dorme || ((t + fase) % 3.7) < 0.12;
-      olhos.forEach(e => { e.scale.y = fechado ? 0.12 : 1; });
-      tronco.scale.y = 1 + Math.sin(t * (dorme ? 1.3 : 2.4) + fase) * 0.03;
-      if (o.rabo === 'cao') rabo.rotation.z = dorme ? 0 : Math.sin(t * (brinca || anda ? 16 : 9)) * 0.6;
-      else if (o.rabo === 'enrolado') rabo.rotation.z = dorme ? 0 : Math.sin(t * (brinca || anda ? 16 : 9)) * 0.25;
-      else if (o.rabo === 'gato') rabo.rotation.z = Math.sin(t * 1.6 + fase) * (dorme ? 0.05 : 0.3);
-      else if (o.rabo === 'rato') rabo.rotation.y = Math.sin(t * 3 + fase) * 0.3;
-      if (o.orelha === 'coelho') orelhas.forEach((pv, i) => { pv.rotation.x = Math.sin(t * 2 + i) * 0.08 - baixo * 0.9; });
-    }
-  };
-}
 
 function periquito() {
   const g = new THREE.Group(), tudo = new THREE.Group();
@@ -1365,14 +1546,18 @@ function caranguejo() {
 // Laika, a cadela da lua: branca, de cabeça castanha com uma faixa clara, orelhas escuras e capacete de vidro.
 function laika() {
   const p = quadrupede(Object.assign({}, CAO, { cor: '#f6f2ea', cor2: '#ffffff', cor3: '#3a2a22', corCabeca: '#9a6a44', testa: '#fbf7f0', mascara: '#fbf7f0', corFocinho: '#fbf7f0', orelha: 'pontuda', rabo: 'enrolado', focinho: [0.46, 0.38, 0.5] }));
-  const tudo = p.grupo.children[0];
+  // Capacete de vidro preso à cabeça e mochila de oxigênio nas costas: vão junto quando ela se mexe.
+  p.grupo.updateMatrixWorld(true);
+  const naCabeca = (m, x, y, z) => { m.position.set(x, y, z).sub(p.cabeca.getWorldPosition(new THREE.Vector3())); p.cabeca.add(m); return m; };
+  const noTronco = (m, x, y, z) => { m.position.set(x, y, z).sub(p.tronco.getWorldPosition(new THREE.Vector3())); p.tronco.add(m); return m; };
   const vidro = new THREE.Mesh(esf(0.135, 20, 14), new THREE.MeshStandardMaterial({ color: '#cfeaff', transparent: true, opacity: 0.22, roughness: 0.08, metalness: 0.1, depthWrite: false }));
-  vidro.position.set(0, 0.232, 0.132);
   vidro.renderOrder = 2;
-  const anel = malha(new THREE.TorusGeometry(0.082, 0.014, 8, 20), M('#d9dde3', { roughness: 0.35, metalness: 0.6 }), 0, 0.158, 0.1);
+  naCabeca(vidro, 0, 0.232, 0.132);
+  const anel = malha(new THREE.TorusGeometry(0.082, 0.014, 8, 20), M('#d9dde3', { roughness: 0.35, metalness: 0.6 }));
   anel.rotation.x = 1.05;
-  // Mochila de oxigênio nas costas.
-  tudo.add(vidro, anel, malha(caixa(0.07, 0.045, 0.1), M('#e8ebf0', { roughness: 0.5 }), 0, 0.245, -0.02), malha(caixa(0.074, 0.012, 0.03), M('#e5533d'), 0, 0.27, -0.02));
+  naCabeca(anel, 0, 0.158, 0.1);
+  noTronco(malha(caixa(0.07, 0.045, 0.1), M('#e8ebf0', { roughness: 0.5 })), 0, 0.245, -0.02);
+  noTronco(malha(caixa(0.074, 0.012, 0.03), M('#e5533d')), 0, 0.27, -0.02);
   return p;
 }
 

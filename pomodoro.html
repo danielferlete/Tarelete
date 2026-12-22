@@ -858,6 +858,23 @@ button.pill:hover{background:#fff}
 @media (prefers-reduced-motion:reduce){.ponto.atual,.chip-longa[data-estado=agora]{animation:none}}
 /* Cenário por meta coletiva (Japão): botão bloqueado e painel de doação em papel washi, torii e selo vermelho */
 .cenario[data-id=japao] i{position:relative;background:radial-gradient(circle at 50% 48%,#d6382e 0 27%,transparent 28%),linear-gradient(#fffaf3,#ffe4e1)}
+/* Trocar de cenário: um cartão com o nome CENÁRIOS, o cenário atual e as miniaturas para escolher. */
+#cenarios{position:static;display:flex;flex-direction:column;align-items:stretch;gap:5px;align-self:flex-end;padding:8px 10px 9px;border-radius:18px}
+.cen-topo{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.cen-rotulo{display:inline-flex;align-items:center;gap:6px;font-size:10.5px;font-weight:900;letter-spacing:.1em;text-transform:uppercase;color:var(--suave);white-space:nowrap}
+#cen-atual{font-size:12.5px;font-weight:900;white-space:nowrap}
+#cen-lista{display:flex;gap:3px}
+#cenarios .cenario{background:transparent;border:0;box-shadow:none;-webkit-backdrop-filter:none;backdrop-filter:none;padding:3px;gap:0;font-size:0;border-radius:999px;transition:background .15s,transform .15s}
+#cenarios .cenario:hover{background:rgba(0,0,0,.08);transform:translateY(-1px)}
+#cenarios .cenario[aria-pressed=true]{background:#fff;outline:2px solid var(--tinta);outline-offset:-2px}
+@media (max-width:1140px){
+  #cenarios{position:fixed;left:50%;bottom:120px;transform:translateX(-50%);flex-direction:row;align-items:center;gap:6px;padding:4px 6px 4px 13px;border-radius:999px;z-index:9}
+  #cen-atual{display:none}
+}
+@media (max-width:520px){
+  #cenarios{bottom:170px;left:12px;transform:none;gap:4px;padding-left:11px}
+  .cen-rotulo svg{display:none}
+}
 .cenario.bloqueado{color:var(--suave)}
 .cenario.bloqueado i{filter:grayscale(1)}
 .cenario.bloqueado i::after{content:"";position:absolute;inset:0;border-radius:inherit;background:rgba(34,26,24,.5) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23fff' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='5' y='11' width='14' height='9' rx='2' fill='%23fff'/%3E%3Cpath d='M8 11V8a4 4 0 0 1 8 0v3'/%3E%3C/svg%3E") center/56% no-repeat}
@@ -1120,7 +1137,13 @@ button.pill:hover{background:#fff}
 </div>
 
 <div id="lado-direito">
-  <nav id="cenarios" aria-label="Cenário"></nav>
+  <nav id="cenarios" class="vidro" aria-label="Cenários">
+    <div class="cen-topo">
+      <span class="cen-rotulo"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 19l6-9 4 6 2.5-3.5L21 19z"/><circle cx="17" cy="7" r="2"/></svg>Cenários</span>
+      <b id="cen-atual"></b>
+    </div>
+    <div id="cen-lista"></div>
+  </nav>
   <button class="vidro abre" id="btn-centralizar" type="button" aria-label="Recentralizar" title="Voltar à visão geral da sala">
     <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="6.5"/><circle cx="12" cy="12" r="1.7" fill="currentColor" stroke="none"/><path d="M12 2v3.5M12 18.5V22M2 12h3.5M18.5 12H22"/></svg>
     <span class="rot">Recentralizar</span>
@@ -1269,8 +1292,8 @@ button.pill:hover{background:#fff}
       <div>
         <b id="especial-titulo"></b>
         <p id="especial-texto"></p>
-        <button class="botao principal" id="especial-receber" type="button">Receber o lámen</button>
-        <button class="botao" id="especial-geladeira" type="button" hidden>Ir à geladeira</button>
+        <button class="botao principal" id="especial-receber" type="button">Receber</button>
+        <button class="botao" id="especial-usar" type="button" hidden>Usar</button>
       </div>
     </div>
     <div id="presente-japao" hidden>
@@ -1419,6 +1442,6 @@ button.pill:hover{background:#fff}
   </div>
 </div>
 
-<script type="module" src="pomodoro/app.js?v=62"></script>
+<script type="module" src="pomodoro/app.js?v=63"></script>
 </body>
 </html>
