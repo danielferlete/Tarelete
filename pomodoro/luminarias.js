@@ -3,9 +3,10 @@
 // clima desenha o clarão em volta (`userData.halo`) e a poça de luz no chão ou na parede (`userData.poca`).
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { acesa } from './acabamento.js?v=73';
+import { acesa } from './acabamento.js?v=74';
 
 const TAU = Math.PI * 2, AMBAR = '#ff9440', VELA = '#ff7a2e';
+const BRILHO = 0.5;   // força geral dos clarões e das poças de luz destas luminárias
 const cil = (a, b, h, s = 10) => new THREE.CylinderGeometry(a, b, h, s), caixa = (x, y, z) => new THREE.BoxGeometry(x, y, z), esf = (r, a = 12, b = 9) => new THREE.SphereGeometry(r, a, b), cone = (r, h, s = 8) => new THREE.ConeGeometry(r, h, s);
 const em = (geo, x, y, z, rx = 0, ry = 0, rz = 0) => geo.applyMatrix4(new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(rx, ry, rz)), new THREE.Vector3(1, 1, 1)));
 
@@ -41,13 +42,13 @@ function oficina(cenario) {
     pai.add(m);
     return m;
   }
-  const luz = (m, cor, raio, forca = 1, mais) => { m.userData.halo = Object.assign({ cor, raio, forca }, mais); return m; };
+  const luz = (m, cor, raio, forca = 1, mais) => { m.userData.halo = Object.assign({ cor, raio, forca: forca * BRILHO }, mais); return m; };
   // Poça de luz deitada no chão: no terreno, ela segue cada dobra. y: altura fixa (água).
   function poca(x, z, raio, cor = AMBAR, forca = 0.4, y = null, pai = g) {
-    (pai.userData.poca = pai.userData.poca || []).push({ pos: [x, y === null ? chao(x, z) + 0.035 : y + 0.035, z], u: [raio, 0, 0], v: [0, 0, raio], cor, forca, piso: y === null });
+    (pai.userData.poca = pai.userData.poca || []).push({ pos: [x, y === null ? chao(x, z) + 0.035 : y + 0.035, z], u: [raio, 0, 0], v: [0, 0, raio], cor, forca: forca * BRILHO, piso: y === null });
   }
   // Luz que lambe uma parede. u, v: metade da largura e da altura, no plano da parede.
-  const banho = (pai, pos, u, v, cor = AMBAR, forca = 0.5) => { (pai.userData.poca = pai.userData.poca || []).push({ pos, u, v, cor, forca }); };
+  const banho = (pai, pos, u, v, cor = AMBAR, forca = 0.5) => { (pai.userData.poca = pai.userData.poca || []).push({ pos, u, v, cor, forca: forca * BRILHO }); };
 
   const tipos = {
     // Lanterna de pé, de metal e vidro.
@@ -183,7 +184,7 @@ const LUGARES = {
   },
   praia(o) {
     const cores = [o.vidro('coral', acesa('#c4553c', { meia: 0.13, aros: 6, claro: '#ffc58f', quente: '#ff5a3c' })), 'globo', o.vidro('mar', acesa('#2f8f8a', { meia: 0.13, aros: 6, claro: '#c8fff0', quente: '#22b8a8' }))];
-    for (const [x, z] of [[2.1, 4.7], [-5.2, 6.2], [5.7, 5.0], [-6.8, 0.8], [5.3, -6.3]]) o.tocha(x, z);
+    for (const [x, z] of [[-0.1, 8.3], [-5.2, 6.2], [7.6, 4.4], [-6.8, 0.8], [5.3, -6.3]]) o.tocha(x, z);
     // Lanternas de papel entre dois mastros, atrás do sofá.
     o.varal(o.mastro(-4.1, -6.35, 2.35, '#b98f58'), o.mastro(1.25, -6.75, 2.35, '#b98f58'), 9, { globos: true, r: 0.13, barriga: 0.42, cores, tons: ['#ff6a45', AMBAR, '#35d0bd'] });
     o.lanterna(1.55, 3.35); o.lanterna(2.45, -3.65, 0.9); o.lanterna(0.95, -5.7, 0.8); o.lanterna(-3.55, -3.55, 0.9);
@@ -236,13 +237,13 @@ const LUGARES = {
     for (const [x, z] of [[-4.25, 6.95], [-6.1, -8.3]]) {
       const alvo = new THREE.Object3D();
       alvo.position.set(x, o.chao(x, z) + 2.5, z);
-      alvo.userData.halo = { cor: '#ff7fa0', raio: 2.5, forca: 0.42 };
+      alvo.userData.halo = { cor: '#ff7fa0', raio: 2.5, forca: 0.42 * BRILHO };
       o.g.add(alvo);
       o.poca(x, z, 2.1, '#ff9a8a', 0.55);
     }
     const portal = new THREE.Object3D();
     portal.position.set(12, 1.5, -11.5);
-    portal.userData.halo = { cor: '#ff5a30', raio: 3.2, forca: 0.3 };
+    portal.userData.halo = { cor: '#ff5a30', raio: 3.2, forca: 0.3 * BRILHO };
     o.g.add(portal);
     o.poca(12, -11.5, 2.6, '#ff6a3a', 0.4, -0.12);
   }

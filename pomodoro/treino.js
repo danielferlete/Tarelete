@@ -4,7 +4,7 @@
 // (quem encontra o seu ocupado vai para o próximo livre: a conta é feita em app.js, etapasDoTreino).
 
 import * as THREE from 'three';
-import { PECAS } from './cenarios.js?v=73';
+import { PECAS } from './cenarios.js?v=74';
 
 const { M, MAD, acesa, B, malha, caixa, cil, esf, cone, gira, haste, suave, mover, marcador } = PECAS;
 
@@ -599,8 +599,9 @@ function lua(g, o) {
 const ESTACOES = {
   casa: { centro: [3.65, 3.95], area: [2.9, 2.06], montar: casa },
   praia: {
-    centro: [8.0, 1.3], area: [3.4, 4.8], piso: 0.06, montar: praia,
-    pista: [[5.6, 4.6], [2.5, 6.3], [-1.5, 6.6], [-5.2, 5.8], [-7.4, 3.2], [-8.2, -0.5], [-7.2, -4.6], [-4.2, -6.6], [0.5, -7.3], [4.6, -7.0], [6.6, -4.6], [9.2, -2.8], [10.7, 0.5], [10.6, 3.6], [8.3, 5.4]]
+    // No canto sul, de frente para a mesa: do lado leste a cabine, a lousa e o quadro tapavam a vista.
+    centro: [3.9, 7.8], giro: -0.99, area: [3.4, 4.8], piso: 0.06, montar: praia,
+    pista: [[6.2, 3.5], [3.6, 4.85], [0.7, 5.6], [-1.5, 6.6], [-5.2, 5.8], [-7.4, 3.2], [-8.2, -0.5], [-7.2, -4.6], [-4.2, -6.6], [0.5, -7.3], [4.6, -7.0], [6.6, -4.6], [7.9, -2.4], [8.3, 0.4], [7.6, 2.5]]
   },
   montanha: {
     centro: [-5.2, 5.0], area: [4.2, 3.2], piso: 0.05, montar: montanha,

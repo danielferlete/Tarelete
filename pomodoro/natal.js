@@ -43,7 +43,7 @@ function criarLuzes() {
         const inst = new THREE.InstancedMesh(geo, mats[i], p.length / 3);
         for (let k = 0; k < p.length; k += 3) inst.setMatrixAt(k / 3, m4.makeTranslation(p[k], p[k + 1], p[k + 2]));
         inst.frustumCulled = false;
-        inst.userData.halo = { cor: CORES_LUZ[i], raio: raio * 6, forca: 0.4, pontos: Array.from({ length: p.length / 3 }, (_, k) => p.slice(k * 3, k * 3 + 3)) };
+        inst.userData.halo = { cor: CORES_LUZ[i], raio: raio * 6, forca: 0.2, pontos: Array.from({ length: p.length / 3 }, (_, k) => p.slice(k * 3, k * 3 + 3)) };
         g.add(inst);
       });
     },

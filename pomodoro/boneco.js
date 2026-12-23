@@ -2,11 +2,11 @@
 // busca o snack na geladeira e come quando clicam nele, marca o quadro de pomodoros, descansa
 // no cantinho, brinca com o pet e participa da atração do intervalo longo.
 import * as THREE from 'three';
-import { criarPersonagem } from './personagem.js?v=73';
-import { criarItem, criarPet, criarLivro, criarProp, criarTarot, descartarObjeto, PAPEL } from './itens3d.js?v=73';
-import { ITEM, LIVRO, normalizarEq } from './catalogo.js?v=73';
-import { criarGuia } from './navegacao.js?v=73';
-import { sombraDePessoa, sombraDePet } from './acabamento.js?v=73';
+import { criarPersonagem } from './personagem.js?v=74';
+import { criarItem, criarPet, criarLivro, criarProp, criarTarot, descartarObjeto, PAPEL } from './itens3d.js?v=74';
+import { ITEM, LIVRO, normalizarEq } from './catalogo.js?v=74';
+import { criarGuia } from './navegacao.js?v=74';
+import { sombraDePessoa, sombraDePet } from './acabamento.js?v=74';
 
 const VOLTA = 2.45;   // raio da corrida com o pet
 const MORDIDA = 2.3, MORDIDAS = 1;   // comer o lanche: uma mordida (ou gole) por clique; ele não acaba

@@ -1,37 +1,37 @@
 // Pomodoro em grupo: cena 3D, timer compartilhado, conta com moedas e itens,
 // atividades do intervalo (guarda-roupa, geladeira, leitor, cenário), tarefas e chat.
 import * as THREE from 'three';
-import './leve.js?v=73';
+import './leve.js?v=74';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import {
   criarPersonagem, normalizarChar, charAleatorio, PRESETS,
   PELES, CORES_CABELO, CORES_ROUPA, CORES_CALCA, CORES_OLHOS, CORES_ACESSORIO, ACESSORIO_COR, CABELOS, OLHOS, BARBAS, MAQUIAGENS, MARCAS
-} from './personagem.js?v=73';
-import { criarMesa, CENARIOS, CORES_ASSENTO, sombrasDeContato } from './cenarios.js?v=73';
-import { criarBoneco } from './boneco.js?v=73';
-import { criarEmotes, criarPet, criarItem, miniatura, fotoChar, fotoDe, fotoGueixa, fotoNaFila, descartarObjeto } from './itens3d.js?v=73';
+} from './personagem.js?v=74';
+import { criarMesa, CENARIOS, CORES_ASSENTO, sombrasDeContato } from './cenarios.js?v=74';
+import { criarBoneco } from './boneco.js?v=74';
+import { criarEmotes, criarPet, criarItem, miniatura, fotoChar, fotoDe, fotoGueixa, fotoNaFila, descartarObjeto } from './itens3d.js?v=74';
 import {
   ITENS, ITEM, LIVROS, LIVRO, MS_POR_MOEDA, MS_LIVRO, PRATELEIRAS_SNACK, CATEGORIAS_LIVRO, catLivro, ehBebida, EFEITOS,
   EQ_PADRAO, TOTAL_RECOMPENSAS, doSlot, normalizarEq, petsDe, possui, precoDe, raridade
-} from './catalogo.js?v=73';
-import { ATRACOES, atracaoDaVez, criarAtracao } from './atracoes.js?v=73';
-import { criarMusica } from './musica.js?v=73';
-import { criarTelao, lerLink } from './telao.js?v=73';
-import { criarLousa } from './lousa.js?v=73';
-import { HUMORES, HUMOR, REACOES, REACAO, criarEmoji, criarReacao, criarHumores, criarReacoes, PREMIO } from './emojis.js?v=73';
-import { criarBackendFirebase, criarBackendLocal } from './sync.js?v=73';
-import { criarVoz } from './voz.js?v=73';
-import { criarTomate } from './tomate3d.js?v=73';
-import { ehNatal, enfeitarNatal } from './natal.js?v=73';
-import { iluminar } from './luminarias.js?v=73';
-import { montarTreino, TREINO } from './treino.js?v=73';
-import { criarRelogio, ESTILOS, CSS_RELOGIO, estiloValido } from './relogio.js?v=73';
-import { criarMini, MINI_W, MINI_H } from './mini.js?v=73';
-import { criarRadio, ESTACOES, SONS as SONS_RADIO, nomeDe } from './radio.js?v=73';
-import { criarClima } from './clima.js?v=73';
-import { criarMapa, encaixarAtracao } from './navegacao.js?v=73';
-import { abrirJapao } from './abertura.js?v=73';
+} from './catalogo.js?v=74';
+import { ATRACOES, atracaoDaVez, criarAtracao } from './atracoes.js?v=74';
+import { criarMusica } from './musica.js?v=74';
+import { criarTelao, lerLink } from './telao.js?v=74';
+import { criarLousa } from './lousa.js?v=74';
+import { HUMORES, HUMOR, REACOES, REACAO, criarEmoji, criarReacao, criarHumores, criarReacoes, PREMIO } from './emojis.js?v=74';
+import { criarBackendFirebase, criarBackendLocal } from './sync.js?v=74';
+import { criarVoz } from './voz.js?v=74';
+import { criarTomate } from './tomate3d.js?v=74';
+import { ehNatal, enfeitarNatal } from './natal.js?v=74';
+import { iluminar } from './luminarias.js?v=74';
+import { montarTreino, TREINO } from './treino.js?v=74';
+import { criarRelogio, ESTILOS, CSS_RELOGIO, estiloValido } from './relogio.js?v=74';
+import { criarMini, MINI_W, MINI_H } from './mini.js?v=74';
+import { criarRadio, ESTACOES, SONS as SONS_RADIO, nomeDe } from './radio.js?v=74';
+import { criarClima } from './clima.js?v=74';
+import { criarMapa, encaixarAtracao } from './navegacao.js?v=74';
+import { abrirJapao } from './abertura.js?v=74';
 
 const $ = s => document.querySelector(s);
 const LS = {
