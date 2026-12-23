@@ -1002,6 +1002,7 @@ function openMenu(){
     <div class="row" style="flex-wrap:wrap"><div style="flex:1 1 100%"><label>Celular bloqueado ou app fechado</label><p>A notificação se repete para a vibração durar mais. Para ao abrir o app ou tocar no aviso.</p></div>
       <div class="mchips" style="flex-wrap:nowrap">${[1, 3, 5].map(n => `<button class="btn2" data-rep="${n}" aria-pressed="${repCount() === n}" style="${repCount() === n ? 'background:var(--ink);color:var(--surface)' : ''}">${n}×</button>`).join('')}</div></div>
     ${'wakeLock' in navigator ? `<div class="row"><div><label>Manter tela ligada</label><p>Com o app aberto na tela, o alerta forte sempre funciona. Gasta mais bateria.</p></div><button class="btn2" id="wk" aria-pressed="${!!S.wake}">${S.wake ? 'Ligado' : 'Desligado'}</button></div>` : ''}
+    <div class="row"><div><label>Uso sem internet</label><p id="offTxt">Verificando…</p></div><button class="btn2" id="offBtn">Baixar</button></div>
     <div class="row"><div><label>Zerar ficha de ${F().label.toLowerCase()}</label><p>Desmarca todas as séries.</p></div><button class="btn2 warn" id="rst">Zerar</button></div>
     <p class="src">Fotos: free-exercise-db (Unlicense, domínio público). Os treinos concluídos ficam no calendário (ícone ao lado do sino). Toque numa série para marcar; toque de novo para desmarcar. O progresso fica salvo neste aparelho e reinicia sozinho depois de 3 horas sem marcar séries.</p>
     <div class="row" style="border:0;padding-bottom:0"><span></span><button class="btn2" id="cls">Fechar</button></div>
@@ -1029,6 +1030,14 @@ function openMenu(){
   });
   const wk = m.querySelector('#wk');
   if (wk) wk.onclick = () => { S.wake = !S.wake; save(); applyWake(); wk.textContent = S.wake ? 'Ligado' : 'Desligado'; wk.setAttribute('aria-pressed', S.wake); toast(S.wake ? 'A tela fica ligada enquanto o app estiver aberto.' : 'Tela volta a apagar normalmente.'); };
+  const offTxt = m.querySelector('#offTxt'), offBtn = m.querySelector('#offBtn');
+  const refreshOff = () => offlineStatus().then(st => { offTxt.textContent = st.txt; offBtn.textContent = st.ok ? 'Atualizar' : 'Baixar'; });
+  refreshOff();
+  offBtn.onclick = () => {
+    if (navigator.onLine === false){ toast('Conecte à internet para baixar as fotos.'); return; }
+    offBtn.disabled = true; offTxt.textContent = 'Baixando fotos…';
+    precacheImages().then(refreshOff).finally(() => { offBtn.disabled = false; });
+  };
   let armed = false;
   const rst = m.querySelector('#rst');
   rst.onclick = () => {
@@ -1335,6 +1344,42 @@ function toast(msg){
   const el = $('toast'); el.textContent = msg; el.classList.add('show');
   clearTimeout(toastT); toastT = setTimeout(() => el.classList.remove('show'), 3800);
 }
+
+/* ---------------- Uso offline ---------------- */
+// Guarda todas as fotos das fichas no celular, para a academia sem sinal.
+const IMG_CACHE = 'ficha-img-v1';
+const imgList = () => [...new Set(Object.values(FICHAS).flatMap(f => (f.exercises || []).flatMap(e => e.img ? [IMG + e.img + '_0.jpg', IMG + e.img + '_1.jpg'] : [])))];
+const offOK = () => canSW && 'caches' in window;
+async function offlineStatus(){
+  if (!offOK()) return { ok:false, txt:'Este navegador não guarda o app para uso sem internet.' };
+  try {
+    const c = await caches.open(IMG_CACHE), list = imgList();
+    let n = 0;
+    for (const u of list){ if (await c.match(new URL(u, location.href).href, { ignoreSearch:true })) n++; }
+    const app = !!(await caches.match('./index.html', { ignoreSearch:true }));
+    const ok = app && n === list.length;
+    return { ok, n, total:list.length, txt: ok ? `Pronto: o app e as ${n} fotos estão guardados no celular.` : `${app ? 'App guardado' : 'App ainda não guardado'}; ${n} de ${list.length} fotos. Abra com internet e toque em Baixar.` };
+  } catch(e){ return { ok:false, txt:'Não foi possível verificar o armazenamento.' }; }
+}
+let precaching = null;
+function precacheImages(){
+  if (!offOK() || precaching) return precaching || Promise.resolve(0);
+  precaching = (async () => {
+    const c = await caches.open(IMG_CACHE); let got = 0;
+    for (const u of imgList()){
+      const href = new URL(u, location.href).href;
+      if (await c.match(href, { ignoreSearch:true })) continue;
+      try { const r = await fetch(href, { cache:'no-cache' }); if (r.ok){ await c.put(href, r); got++; } } catch(e){}
+    }
+    return got;
+  })().finally(() => { precaching = null; });
+  return precaching;
+}
+if (offOK()){
+  setTimeout(() => { if (navigator.onLine !== false) precacheImages(); }, 4000);
+  window.addEventListener('online', () => precacheImages());
+}
+window.addEventListener('offline', () => toast('Sem internet. O treino continua sendo salvo no celular.'));
 
 /* ---------------- Eventos ---------------- */
 document.addEventListener('click', ev => {

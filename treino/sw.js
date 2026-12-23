@@ -1,7 +1,8 @@
 /* Service worker da Ficha de Treino.
    1) Agenda a notificação de fim do descanso, que aparece mesmo com o app em segundo plano.
    2) Guarda o app e as fotos em cache para abrir sem internet na academia. */
-const CACHE = 'ficha-treino-v10';
+const CACHE = 'ficha-treino-v11';
+const IMGS = 'ficha-img-v1'; // fotos ficam num cache separado, que não é apagado a cada versão
 const SHELL = ['./', './index.html', './manifest.webmanifest', './icon.svg', './icon-192.png', './icon-512.png'];
 
 self.addEventListener('install', (e) => {
@@ -10,12 +11,34 @@ self.addEventListener('install', (e) => {
 self.addEventListener('activate', (e) => {
   e.waitUntil(
     caches.keys()
-      .then((keys) => Promise.all(keys.filter((k) => k !== CACHE).map((k) => caches.delete(k))))
+      .then((keys) => Promise.all(keys.filter((k) => k.startsWith('ficha-treino-') && k !== CACHE).map(async (k) => {
+        // aproveita as fotos que já estavam no cache antigo antes de apagá-lo
+        const old = await caches.open(k), dst = await caches.open(IMGS);
+        for (const r of await old.keys()) {
+          if (new URL(r.url).pathname.includes('/img/') && !(await dst.match(r))) { const res = await old.match(r); if (res) await dst.put(r, res); }
+        }
+        return caches.delete(k);
+      })))
       .then(() => self.clients.claim())
   );
 });
 
-// Rede primeiro para o HTML (pega atualizações), cache primeiro para o resto.
+// Espera a rede por até 3 s; sem resposta (academia sem sinal ou sinal fraco), abre a cópia guardada.
+function networkFirst(req) {
+  const cached = () => caches.match('./index.html', { ignoreSearch: true }).then((r) => r || caches.match('./'));
+  return new Promise((resolve) => {
+    let done = false;
+    const finish = (r) => { if (!done && r) { done = true; resolve(r); } };
+    const timer = setTimeout(() => cached().then((r) => { if (r) finish(r); }), 3000);
+    fetch(req).then((res) => {
+      clearTimeout(timer);
+      if (res.ok) { const copy = res.clone(); caches.open(CACHE).then((c) => c.put('./index.html', copy)); }
+      if (done) return;
+      if (res.ok) finish(res); else cached().then((r) => finish(r || res));
+    }).catch(() => { clearTimeout(timer); cached().then((r) => finish(r || Response.error())); });
+  });
+}
+
 self.addEventListener('fetch', (e) => {
   const req = e.request;
   if (req.method !== 'GET') return;
@@ -24,16 +47,11 @@ self.addEventListener('fetch', (e) => {
   const isFont = url.hostname === 'fonts.googleapis.com' || url.hostname === 'fonts.gstatic.com';
   if (!sameOrigin && !isFont) return;
 
-  if (req.mode === 'navigate') {
-    e.respondWith(
-      fetch(req).then((res) => { const copy = res.clone(); caches.open(CACHE).then((c) => c.put('./index.html', copy)); return res; })
-        .catch(() => caches.match('./index.html'))
-    );
-    return;
-  }
+  if (req.mode === 'navigate') { e.respondWith(networkFirst(req)); return; }
+  const isImg = sameOrigin && url.pathname.includes('/img/');
   e.respondWith(
-    caches.match(req).then((hit) => hit || fetch(req).then((res) => {
-      if (res.ok || res.type === 'opaque') { const copy = res.clone(); caches.open(CACHE).then((c) => c.put(req, copy)); }
+    caches.match(req, { ignoreSearch: isImg }).then((hit) => hit || fetch(req).then((res) => {
+      if (res.ok || res.type === 'opaque') { const copy = res.clone(); caches.open(isImg ? IMGS : CACHE).then((c) => c.put(req, copy)); }
       return res;
     }))
   );
