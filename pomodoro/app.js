@@ -1,36 +1,37 @@
 // Pomodoro em grupo: cena 3D, timer compartilhado, conta com moedas e itens,
 // atividades do intervalo (guarda-roupa, geladeira, leitor, cenário), tarefas e chat.
 import * as THREE from 'three';
-import './leve.js?v=72';
+import './leve.js?v=73';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import {
   criarPersonagem, normalizarChar, charAleatorio, PRESETS,
   PELES, CORES_CABELO, CORES_ROUPA, CORES_CALCA, CORES_OLHOS, CORES_ACESSORIO, ACESSORIO_COR, CABELOS, OLHOS, BARBAS, MAQUIAGENS, MARCAS
-} from './personagem.js?v=72';
-import { criarMesa, CENARIOS, CORES_ASSENTO, sombrasDeContato } from './cenarios.js?v=72';
-import { criarBoneco } from './boneco.js?v=72';
-import { criarEmotes, criarPet, criarItem, miniatura, fotoChar, fotoDe, fotoGueixa, fotoNaFila, descartarObjeto } from './itens3d.js?v=72';
+} from './personagem.js?v=73';
+import { criarMesa, CENARIOS, CORES_ASSENTO, sombrasDeContato } from './cenarios.js?v=73';
+import { criarBoneco } from './boneco.js?v=73';
+import { criarEmotes, criarPet, criarItem, miniatura, fotoChar, fotoDe, fotoGueixa, fotoNaFila, descartarObjeto } from './itens3d.js?v=73';
 import {
   ITENS, ITEM, LIVROS, LIVRO, MS_POR_MOEDA, MS_LIVRO, PRATELEIRAS_SNACK, CATEGORIAS_LIVRO, catLivro, ehBebida, EFEITOS,
   EQ_PADRAO, TOTAL_RECOMPENSAS, doSlot, normalizarEq, petsDe, possui, precoDe, raridade
-} from './catalogo.js?v=72';
-import { ATRACOES, atracaoDaVez, criarAtracao } from './atracoes.js?v=72';
-import { criarMusica } from './musica.js?v=72';
-import { criarTelao, lerLink } from './telao.js?v=72';
-import { criarLousa } from './lousa.js?v=72';
-import { HUMORES, HUMOR, REACOES, REACAO, criarEmoji, criarReacao, criarHumores, criarReacoes, PREMIO } from './emojis.js?v=72';
-import { criarBackendFirebase, criarBackendLocal } from './sync.js?v=72';
-import { criarVoz } from './voz.js?v=72';
-import { criarTomate } from './tomate3d.js?v=72';
-import { ehNatal, enfeitarNatal } from './natal.js?v=72';
-import { montarTreino, TREINO } from './treino.js?v=72';
-import { criarRelogio, ESTILOS, CSS_RELOGIO, estiloValido } from './relogio.js?v=72';
-import { criarMini, MINI_W, MINI_H } from './mini.js?v=72';
-import { criarRadio, ESTACOES, SONS as SONS_RADIO, nomeDe } from './radio.js?v=72';
-import { criarClima } from './clima.js?v=72';
-import { criarMapa, encaixarAtracao } from './navegacao.js?v=72';
-import { abrirJapao } from './abertura.js?v=72';
+} from './catalogo.js?v=73';
+import { ATRACOES, atracaoDaVez, criarAtracao } from './atracoes.js?v=73';
+import { criarMusica } from './musica.js?v=73';
+import { criarTelao, lerLink } from './telao.js?v=73';
+import { criarLousa } from './lousa.js?v=73';
+import { HUMORES, HUMOR, REACOES, REACAO, criarEmoji, criarReacao, criarHumores, criarReacoes, PREMIO } from './emojis.js?v=73';
+import { criarBackendFirebase, criarBackendLocal } from './sync.js?v=73';
+import { criarVoz } from './voz.js?v=73';
+import { criarTomate } from './tomate3d.js?v=73';
+import { ehNatal, enfeitarNatal } from './natal.js?v=73';
+import { iluminar } from './luminarias.js?v=73';
+import { montarTreino, TREINO } from './treino.js?v=73';
+import { criarRelogio, ESTILOS, CSS_RELOGIO, estiloValido } from './relogio.js?v=73';
+import { criarMini, MINI_W, MINI_H } from './mini.js?v=73';
+import { criarRadio, ESTACOES, SONS as SONS_RADIO, nomeDe } from './radio.js?v=73';
+import { criarClima } from './clima.js?v=73';
+import { criarMapa, encaixarAtracao } from './navegacao.js?v=73';
+import { abrirJapao } from './abertura.js?v=73';
 
 const $ = s => document.querySelector(s);
 const LS = {
@@ -736,6 +737,7 @@ function trocarCenario(id) {
   cenario = CENARIOS[id].criar();
   if (ehNatal()) enfeitarNatal(cenario, id);
   montarTreino(cenario, id);
+  iluminar(cenario, id);
   // Com tudo no lugar, cada móvel escurece um pouco o chão onde encosta. A casa acaba em ±5 m.
   sombrasDeContato(cenario.grupo, cenario.altura, { limite: id === 'casa' ? 4.98 : Infinity });
   // Depois de tudo no lugar: o mapa de por onde dá para passar, para as pessoas, os pets e o bicho do cenário.

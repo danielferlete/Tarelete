@@ -2,10 +2,11 @@
 // busca o snack na geladeira e come quando clicam nele, marca o quadro de pomodoros, descansa
 // no cantinho, brinca com o pet e participa da atração do intervalo longo.
 import * as THREE from 'three';
-import { criarPersonagem } from './personagem.js?v=72';
-import { criarItem, criarPet, criarLivro, criarProp, criarTarot, descartarObjeto, PAPEL } from './itens3d.js?v=72';
-import { ITEM, LIVRO, normalizarEq } from './catalogo.js?v=72';
-import { criarGuia } from './navegacao.js?v=72';
+import { criarPersonagem } from './personagem.js?v=73';
+import { criarItem, criarPet, criarLivro, criarProp, criarTarot, descartarObjeto, PAPEL } from './itens3d.js?v=73';
+import { ITEM, LIVRO, normalizarEq } from './catalogo.js?v=73';
+import { criarGuia } from './navegacao.js?v=73';
+import { sombraDePessoa, sombraDePet } from './acabamento.js?v=73';
 
 const VOLTA = 2.45;   // raio da corrida com o pet
 const MORDIDA = 2.3, MORDIDAS = 1;   // comer o lanche: uma mordida (ou gole) por clique; ele não acaba
@@ -36,6 +37,8 @@ export function criarBoneco(o) {
   o.pai.add(grupo);
   const pers = criarPersonagem(o.char);
   grupo.add(pers.grupo);
+  const pes = sombraDePessoa();      // escurece o chão debaixo dos pés
+  o.pai.add(pes.malha);
 
   o.mesa.grupo.updateMatrixWorld(true);
   const doAssento = (lx, lz) => { V.set(lx, 0, lz); a.grupo.localToWorld(V); return [V.x, V.z]; };
@@ -445,12 +448,12 @@ export function criarBoneco(o) {
   }
   function trocarPet(id) {
     if (pet && pet.id === id) return;
-    if (pet) { pet.grupo.removeFromParent(); descartarObjeto(pet.grupo); pet = null; }
+    if (pet) { if (pet.pes) pet.pes.descartar(); pet.grupo.removeFromParent(); descartarObjeto(pet.grupo); pet = null; }
     pet = id ? criarPet(id) : null;
     if (!pet) return;
     pet.alvo.userData.pet = o.assento;
     if (pet.noOmbro) pers.ombroPet.add(pet.grupo);
-    else { o.pai.add(pet.grupo); petPos = estado === 'lugar' && aqui.id === 'assento' ? NINHO.slice() : [x, z]; guiaPet.esquecer(); }
+    else { pet.pes = sombraDePet(pet); o.pai.add(pet.grupo, pet.pes.malha); petPos = estado === 'lugar' && aqui.id === 'assento' ? NINHO.slice() : [x, z]; guiaPet.esquecer(); }
   }
   // Companheiros (segundo e terceiro pets): cada um tem o seu canto ao lado da cadeira, segue o dono
   // quando ele sai andando, dorme no foco e também vai brincar com outros bichos.
@@ -460,13 +463,13 @@ export function criarBoneco(o) {
     const chave = ids.join('|');
     if (chave === chaveComp) return;
     chaveComp = chave;
-    for (const c of comp) { c.pet.grupo.removeFromParent(); descartarObjeto(c.pet.grupo); }
+    for (const c of comp) { if (c.pet.pes) c.pet.pes.descartar(); c.pet.grupo.removeFromParent(); descartarObjeto(c.pet.grupo); }
     comp = [];
     ids.forEach((id, i) => {
       const p = criarPet(id);
       if (!p) return;
       p.alvo.userData.pet = o.assento;
-      if (p.noOmbro) pers.ombroPet.add(p.grupo); else o.pai.add(p.grupo);
+      if (p.noOmbro) pers.ombroPet.add(p.grupo); else { p.pes = sombraDePet(p); o.pai.add(p.grupo, p.pes.malha); }
       comp.push({ pet: p, guia: criarGuia(), k: i + 1, ninho: NINHOS_COMP[i], pos: (estado === 'lugar' && aqui.id === 'assento' ? NINHOS_COMP[i] : [x, z]).slice(), rot: a.rot + Math.PI });
     });
   }
@@ -492,6 +495,7 @@ export function criarBoneco(o) {
       else if (olhar) c.rot = aprox(c.rot, olharDe(c.pos, olhar), dt * 6);
       c.pet.grupo.position.set(c.pos[0], o.cenario().altura(c.pos[0], c.pos[1]), c.pos[1]);
       c.pet.grupo.rotation.y = c.rot;
+      c.pet.pes.seguir(c.pos[0], c.pet.grupo.position.y, c.pos[1], c.rot, 'pe', o.cenario().altura, dt);
       c.pet.atualizar(t, dt, modo, andando ? v / 1.45 : 1);
     }
   }
@@ -640,6 +644,7 @@ export function criarBoneco(o) {
     } else if (parado) petRot = aprox(petRot, olharDe(petPos, [x, z]), dt * 6);
     pet.grupo.position.set(petPos[0], o.cenario().altura(petPos[0], petPos[1]), petPos[1]);
     pet.grupo.rotation.y = petRot;
+    pet.pes.seguir(petPos[0], pet.grupo.position.y, petPos[1], petRot, 'pe', o.cenario().altura, dt);
     pet.atualizar(t, dt, modo, andando ? velPet / 1.45 : 1);
   }
 
@@ -765,6 +770,7 @@ export function criarBoneco(o) {
     kSobe += (impulso - kSobe) * Math.min(1, dt * 14);
     subida += kSobe;
     grupo.position.set(x, y + subida, z);
+    pes.seguir(x, y + subida, z, rot, st.base, cen.altura, dt);
     grupo.rotation.y = rot;
     const trabalhando = estado === 'lugar' && aqui.id === 'assento' && (st.gesto === 'foco' || st.gesto === 'papel' || st.gesto === 'papelLer');
     if (trabalhando) st.maos = alvosDasMaos(st.gesto);
@@ -933,7 +939,7 @@ export function criarBoneco(o) {
       concluirTarefa();
       segurar('');
       for (const g of [mesa, chao]) for (const k in g) if (g[k]) { g[k].removeFromParent(); descartarObjeto(g[k]); g[k] = null; }
-      if (pet) { pet.grupo.removeFromParent(); descartarObjeto(pet.grupo); pet = null; }
+      if (pet) { if (pet.pes) pet.pes.descartar(); pet.grupo.removeFromParent(); descartarObjeto(pet.grupo); pet = null; }
       trocarCompanheiros([]);
       if (tarot) { tarot.removeFromParent(); descartarObjeto(tarot); tarot = null; }
       alvoSnack.removeFromParent();
@@ -941,6 +947,7 @@ export function criarBoneco(o) {
       alvoSnack.material.dispose();
       descartarAstral();
       pers.descartar();
+      pes.descartar();
       o.pai.remove(grupo);
     }
   };

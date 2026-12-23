@@ -97,10 +97,10 @@ export function veiosNaPeca(geo) {
 // Manchas escuras e macias no chão, no lugar onde cada móvel encosta. São calculadas pelas próprias peças quando
 // o cenário é montado e viram uma malha só (uma por parede da casa, que some junto com os móveis dela).
 const matSombra = () => new THREE.ShaderMaterial({
-  transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4,
+  uniforms: { quanto: { value: 1 } }, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4,
   vertexShader: 'attribute vec4 forma; attribute float dose; attribute vec2 lugar; varying vec4 vF; varying float vD; varying vec2 vL;\nvoid main(){ vF = forma; vD = dose; vL = lugar; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
   // Distância até um retângulo de cantos redondos: escuro dentro, sumindo na largura da borda.
-  fragmentShader: 'varying vec4 vF; varying float vD; varying vec2 vL;\nvoid main(){ vec2 q = abs(vL) - vF.xy + vF.z; float d = length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - vF.z; float k = clamp(1.0 - d / vF.w, 0.0, 1.0); gl_FragColor = vec4(0.045, 0.02, 0.012, vD * k * k * (3.0 - 2.0 * k)); }'
+  fragmentShader: 'uniform float quanto; varying vec4 vF; varying float vD; varying vec2 vL;\nvoid main(){ vec2 q = abs(vL) - vF.xy + vF.z; float d = length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - vF.z; float k = clamp(1.0 - d / vF.w, 0.0, 1.0); gl_FragColor = vec4(0.045, 0.02, 0.012, quanto * vD * k * k * (3.0 - 2.0 * k)); }'
 });
 const invisivel = o => { const m = Array.isArray(o.material) ? o.material[0] : o.material; return m.transparent && (m.opacity < 0.5 || m.isMeshBasicMaterial) || m.isShaderMaterial; };   // cliques, chamas, clarões
 const _m = new THREE.Matrix4(), _v = new THREE.Vector3(), _b = new THREE.Box3();
@@ -189,7 +189,8 @@ export function sombrasDeContato(raiz, altura, { alcance = 10, limite = Infinity
       const g = c.redonda ? null : melhorGiro(c.pts), co = g ? g.co : 1, si = g ? g.si : 0;
       const s = porPai.get(pai), hx = (g ? g.hx : (c.x1 - c.x0) / 2) * sx, hz = (g ? g.hz : (c.z1 - c.z0) / 2) * sx, menor = Math.min(hx, hz);
       const mx = g ? g.x : (c.x0 + c.x1) / 2, mz = g ? g.z : (c.z0 + c.z1) / 2, borda = Math.min(0.24, 0.07 + menor * 0.45);
-      const forca = Math.min(0.38, 0.26 + menor * 0.35) - Math.max(0, menor - 0.5) * 0.25;      // peça muito larga: mais leve
+      // Peça muito larga ou muito baixa (almofada, caixa rasa) escurece menos o chão.
+      const forca = (Math.min(0.38, 0.26 + menor * 0.35) - Math.max(0, menor - 0.5) * 0.25) * Math.min(1, 0.45 + c.topo * 2);
       const raio = c.redonda ? menor : Math.min(0.06, menor * 0.4), n = Math.max(hx, hz) > 0.3 ? 6 : 3, i0 = s.pos.length / 3;
       for (let j = 0; j <= n; j++) for (let i = 0; i <= n; i++) {
         let lx = (i / n * 2 - 1) * (hx + borda), lz = (j / n * 2 - 1) * (hz + borda);
@@ -222,6 +223,59 @@ export function sombrasDeContato(raiz, altura, { alcance = 10, limite = Infinity
   return feitas;
 }
 
+// A mancha de quem se mexe: acompanha a pessoa, deita na inclinação do chão e clareia quando ela pula ou se senta.
+// lx × lz: o quanto os pés (ou as pernas, no chão) ocupam, para cada jeito de estar.
+const PEGADA = { pe: [0.13, 0.1], andar: [0.12, 0.14], joelhos: [0.15, 0.2], lotus: [0.27, 0.2], chao: [0.2, 0.26] };
+export function sombraDePessoa(pegadas = PEGADA, dose = 0.36) {
+  const geo = new THREE.BufferGeometry(), quinas = [-1, -1, 1, -1, -1, 1, 1, 1], borda = 0.13;
+  geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(12), 3));
+  for (const [nome, n] of [['forma', 4], ['dose', 1], ['lugar', 2]]) geo.setAttribute(nome, new THREE.BufferAttribute(new Float32Array(4 * n), n));
+  geo.setIndex([0, 2, 1, 1, 2, 3]);
+  const m = new THREE.Mesh(geo, matSombra()), cima = new THREE.Vector3(0, 1, 0), n = new THREE.Vector3(), giro = new THREE.Quaternion();
+  m.userData.passa = m.userData.semSombra = true;
+  m.renderOrder = -1;
+  m.frustumCulled = false;
+  m.raycast = () => {};
+  let feita = '', k = 0;
+  function medir(base) {
+    if (base === feita) return;
+    feita = base;
+    const [hx, hz] = pegadas[base], a = geo.attributes;
+    for (let i = 0; i < 4; i++) {
+      const lx = quinas[i * 2] * (hx + borda), lz = quinas[i * 2 + 1] * (hz + borda);
+      a.position.setXYZ(i, lx, 0, lz); a.lugar.setXY(i, lx, lz); a.forma.setXYZW(i, hx, hz, Math.min(hx, hz), borda); a.dose.setX(i, dose);
+    }
+    for (const c in a) a[c].needsUpdate = true;
+  }
+  medir('pe');
+  return {
+    malha: m,
+    // y: a altura dos pés. altura(x, z): o chão.
+    seguir(x, y, z, rot, base, altura, dt) {
+      const chao = altura(x, z), alvo = pegadas[base] ? Math.max(0, 1 - Math.max(0, y - chao - 0.03) / 0.3) : 0;
+      k += (alvo - k) * Math.min(1, dt * 10);
+      m.visible = k > 0.02;
+      if (!m.visible) return;
+      if (pegadas[base]) medir(base);
+      m.material.uniforms.quanto.value = k;
+      const dx = (altura(x + 0.2, z) - altura(x - 0.2, z)) / 0.4, dz = (altura(x, z + 0.2) - altura(x, z - 0.2)) / 0.4;
+      if (Math.hypot(dx, dz) < 0.6) n.set(-dx, 1, -dz).normalize(); else n.copy(cima);      // degrau não é ladeira
+      m.position.set(x, chao + 0.024, z);
+      m.quaternion.setFromUnitVectors(cima, n).multiply(giro.setFromAxisAngle(cima, rot));
+    },
+    descartar() { m.removeFromParent(); geo.dispose(); m.material.dispose(); }
+  };
+}
+
+// A mesma mancha para um bicho, do tamanho do corpo dele. Chamar com o pet recém-criado, ainda sem girar.
+export function sombraDePet(pet) {
+  pet.grupo.updateMatrixWorld(true);
+  const cx = new THREE.Box3(), b = new THREE.Box3();
+  pet.grupo.traverse(o => { if (o.isMesh && o !== pet.alvo && o.visible) { if (!o.geometry.boundingBox) o.geometry.computeBoundingBox(); cx.union(b.copy(o.geometry.boundingBox).applyMatrix4(o.matrixWorld)); } });
+  const t = cx.getSize(new THREE.Vector3()), meio = v => Math.min(0.3, Math.max(0.05, v));
+  return sombraDePessoa({ pe: [meio(t.x * 0.34), meio(t.z * 0.3)] }, 0.34);
+}
+
 // ───────────────────────── Luminárias ─────────────────────────
 // Papel, vidro e tecido com a lâmpada dentro: o meio fica claro e a borda, mais quente. `forma`: 'caixa' (o
 // clarão fica no meio de cada face) ou 'redonda' (no meio visto pela câmera). meia: metade da altura da peça.
@@ -240,6 +294,7 @@ export function acesa(cor, { forma = 'redonda', meia = 0.15, aros = 0, claro = '
       ${aros ? `centro *= 0.78 + 0.22 * abs(sin(vDentro.y / ${f(meia)} * ${f(aros * Math.PI / 2)}));` : ''}
       totalEmissiveRadiance *= mix(uQuente, uClaro, centro);`);
   };
+  m.userData.halo = { cor: quente, raio: 0.35 + meia * 3.2 };   // o clima acende um clarão em volta quando escurece
   m.customProgramCacheKey = () => ['acesa', forma, meia, aros].join('|');
   return m;
 }

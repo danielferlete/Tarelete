@@ -3,8 +3,9 @@
 // gente faz junto; com o pintor a gente pinta o mural; e os carrinhos de comida (cachorro-quente,
 // coffee break, tacos e pipoca) servem um lanche para quem chegar.
 import * as THREE from 'three';
-import { criarPersonagem } from './personagem.js?v=72';
-import { criarItem, criarPet, criarProp, descartarObjeto } from './itens3d.js?v=72';
+import { criarPersonagem } from './personagem.js?v=73';
+import { criarItem, criarPet, criarProp, descartarObjeto } from './itens3d.js?v=73';
+import { sombrasDeContato, sombraDePessoa } from './acabamento.js?v=73';
 
 const TAU = Math.PI * 2;
 const M = (cor, o) => new THREE.MeshStandardMaterial(Object.assign({ color: cor, roughness: 0.8 }, o));
@@ -179,6 +180,7 @@ export function criarAtracao(id, cenario, pai) {
     pers.maoD.add(varinha);
     const coelho = criarPet('coelho');
     coelho.alvo.removeFromParent();
+    coelho.grupo.userData.semSombra = true;
     g.add(coelho.grupo);
     const brilho = malha(new THREE.OctahedronGeometry(0.05), L('#fff3b0', { transparent: true, opacity: 0 }));
     g.add(brilho);
@@ -559,6 +561,13 @@ export function criarAtracao(id, cenario, pai) {
     lugares = fila(1.5, 0.6, { gesto: 'comer', prop: 'pipoca', emote: ['✦', '#ffd166', 2.2] });
   }
 
+  // Sombra de contato: a das peças fica pronta aqui (o grupo ainda está no tamanho cheio); a do profissional o acompanha.
+  const chaoLocal = (x, z) => { const q = mundo(x, z); return cenario.altura(q[0], q[1]) - y0; };
+  pers.grupo.userData.semSombra = true;
+  sombrasDeContato(g, chaoLocal);
+  const pes = sombraDePessoa();
+  g.add(pes.malha);
+
   const alvo = new THREE.Mesh(caixa(id === 'pintura' ? 3.8 : 1.7, 2.0, 1.3), L('#ffffff', { transparent: true, opacity: 0, depthWrite: false }));
   alvo.position.set(id === 'pintura' ? 0.2 : 0, 1.0, 0);
   alvo.userData.atracao = true;
@@ -582,6 +591,9 @@ export function criarAtracao(id, cenario, pai) {
       if (saindo && escala < 0.03) fim = true;
       g.scale.setScalar(Math.max(0.001, escala));
       pers.atualizar(t, dt, st);
+      // Em cima do caixote ou da almofada a mancha some: quem encosta no chão é o caixote.
+      const p = pers.grupo.position;
+      pes.seguir(p.x, p.y, p.z, pers.grupo.rotation.y, st.base, chaoLocal, dt);
       if (animar) animar(t, dt, ctx);
     },
     sair() { saindo = true; },

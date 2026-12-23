@@ -4,7 +4,7 @@
 // (quem encontra o seu ocupado vai para o próximo livre: a conta é feita em app.js, etapasDoTreino).
 
 import * as THREE from 'three';
-import { PECAS } from './cenarios.js?v=72';
+import { PECAS } from './cenarios.js?v=73';
 
 const { M, MAD, acesa, B, malha, caixa, cil, esf, cone, gira, haste, suave, mover, marcador } = PECAS;
 

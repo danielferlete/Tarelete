@@ -3,9 +3,10 @@
 // Tudo é gerado por código: nenhuma imagem ou modelo externo.
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
-import { criarPet } from './itens3d.js?v=72';
-import { criarGuia } from './navegacao.js?v=72';
-import { madeira as MAD, pintarMadeira, veiosNaPeca, sombrasDeContato, acesa } from './acabamento.js?v=72';
+import { criarPet } from './itens3d.js?v=73';
+import { criarGuia } from './navegacao.js?v=73';
+import { criarAgua, molharAreia, alturaDaMalha } from './agua.js?v=73';
+import { madeira as MAD, pintarMadeira, veiosNaPeca, sombrasDeContato, sombraDePet, acesa } from './acabamento.js?v=73';
 
 // Gira um ângulo até outro pelo lado mais curto.
 const giraPara = (a, b, k) => { let d = (b - a) % (Math.PI * 2); if (d > Math.PI) d -= Math.PI * 2; if (d < -Math.PI) d += Math.PI * 2; return a + d * Math.min(1, k); };
@@ -20,6 +21,8 @@ function bichoCenario(g, altura, id, rota, o) {
   if (o.escala) pet.grupo.scale.multiplyScalar(o.escala);
   G.userData.passa = true;   // não é obstáculo no mapa de caminhos
   g.add(G);
+  const pes = sombraDePet(pet);   // a mancha no chão debaixo dele
+  g.add(pes.malha);
   const paradas = rota, vel = o.vel || 0.75, trechos = [], guia = criarGuia(), pousos = o.brinca ? [o.brinca.pet] : [];
   let volta = 0, mapa = null, camada = null;
   // Cada trecho guarda os pontos por onde passa; com o mapa do cenário, eles contornam os objetos.
@@ -96,6 +99,7 @@ function bichoCenario(g, altura, id, rota, o) {
       const noAr = Math.abs(alvoY - y) > 0.03 || (anda && y > 0.06);
       parado = !anda && !noAr;
       G.position.set(pos[0], altura(pos[0], pos[1]) + y + (o.flutua && y > 0.3 ? Math.sin(t * 1.3) * 0.08 : 0), pos[1]);
+      pes.seguir(pos[0], G.position.y, pos[1], rot, 'pe', altura, dt);
       pet.grupo.rotation.set(o.flutua && y > 0.3 ? Math.sin(t * 0.7) * 0.25 : 0, rot, o.flutua && y > 0.3 ? Math.sin(t * 0.5) * 0.2 : 0);
       const modo = o.voa ? (anda || noAr ? 'voando' : modoParado) : anda || (noAr && o.flutua) || (o.flutua && y > 0.3) ? 'andando' : modoParado;
       pet.atualizar(t, dt, modo, anda ? v / 1.1 : 0.5);
@@ -368,6 +372,7 @@ function bando(g, r, n, cor, alt) {
 function fogo() {
   const g = new THREE.Group();
   g.userData.semSombra = true;   // chama não escurece o chão
+  g.userData.halo = { cor: '#ff8a3a', raio: 1.45, y: 0.28 };   // clarão em volta, quando escurece
   // Perfil de chama: gota larga embaixo e ponta fina, girada em volta do eixo.
   const perfil = [];
   for (let i = 0; i <= 12; i++) { const u = i / 12; perfil.push(new THREE.Vector2(Math.sin(Math.PI * Math.pow(u, 0.62)) * (1 - u * 0.2), u)); }
@@ -1333,6 +1338,7 @@ function casa() {
     altura: () => 0,
     grav: 1,
     pet: gato,
+    paredes: { N: pN, S: pS, L: pL, O: pO },   // o que é pendurado some junto com a parede
     objetos: reg.objetos, alvos: reg.alvos, quadro: qd, descanso: dc, telao: tl, lousa: ls, palco: { pos: [-3.3, 3.5] },
     atualizar(t, dt, cam, ctx) {
       tl.animar(t);
@@ -1443,7 +1449,7 @@ function praia() {
   const pa = geoAreia.attributes.position;
   for (let i = 0; i < pa.count; i++) pa.setY(i, altura(pa.getX(i), pa.getZ(i) + 20));
   geoAreia.computeVertexNormals();
-  const areia = malha(geoAreia, M('#f3dfae', { roughness: 1 }), 0, 0, 20, false);
+  const areia = malha(geoAreia, molharAreia(M('#f3dfae', { roughness: 1 }), NIVEL), 0, 0, 20, false);
   g.add(areia);
 
   const esteira = [['#e2bd77', 2.55], ['#f1d596', 2.35], ['#e2bd77', 1.2]];
@@ -1456,20 +1462,14 @@ function praia() {
   // Mar com ondas
   const geoMar = new THREE.PlaneGeometry(220, 90, 70, 30);
   geoMar.rotateX(-Math.PI / 2);
-  const mar = new THREE.Mesh(geoMar, M('#27b3c2', { roughness: 0.22, metalness: 0.1, flatShading: true, transparent: true, opacity: 0.93 }));
+  const agua = criarAgua({
+    chao: { geo: geoAreia, area: [-75, -34, 75, -5], passo: 0.4, dz: 20 }, raso: '#8fe3dc', meio: '#3cc3cb', fundo: '#1fa3ba', funda: 1.3, espuma: 0.028, malha: 0.21,
+    borda: '(-6.05 - p.y) * 0.12', mar: true, flatShading: true, roughness: 0.22, metalness: 0.1
+  });
+  const mar = new THREE.Mesh(geoMar, agua.material);
   mar.position.set(0, NIVEL, -51);
   mar.receiveShadow = true;
   g.add(mar);
-  const pm = geoMar.attributes.position;
-  const baseMar = Float32Array.from(pm.array);
-  const espumas = [];
-  for (let i = 0; i < 2; i++) {
-    const e = new THREE.Mesh(new THREE.PlaneGeometry(220, 0.7), B('#ffffff', { transparent: true, opacity: 0.7, depthWrite: false }));
-    e.rotation.x = -Math.PI / 2;
-    e.position.y = NIVEL + 0.03 + i * 0.01;
-    g.add(e);
-    espumas.push(e);
-  }
 
   // Sol e nuvens
   const disco = new THREE.Mesh(esf(7, 20, 14), B('#fff6cf', { fog: false }));
@@ -1608,6 +1608,7 @@ function praia() {
     neblina: new THREE.Fog('#c5ecff', 60, 190),
     altura,
     grav: 1,
+    piso: alturaDaMalha(geoAreia, 20),   // o chão como foi desenhado, em triângulos
     objetos: reg.objetos, alvos: reg.alvos, quadro: qd, descanso: dc, telao: tl, lousa: ls, palco: { pos: [-3.8, 3.8] },
     atualizar(t, dt, cam, ctx) {
       tl.animar(t);
@@ -1620,16 +1621,7 @@ function praia() {
       if (em.has('bola')) { bola.position.set(-3.03, 0.42 + Math.abs(Math.sin(t * 2.6)) * 0.5, 1.82); bola.rotation.x += dt * 4; }
       else bola.position.set(-2.9, 0.26, 2.0);
       prancha.rotation.z = em.has('prancha') ? Math.sin(t * 1.7) * 0.08 : 0;
-      for (let i = 0; i < pm.count; i++) {
-        const x = baseMar[i * 3], z = baseMar[i * 3 + 2];
-        pm.setY(i, Math.sin(x * 0.45 + t * 1.1) * 0.07 + Math.sin(z * 0.7 + t * 0.9) * 0.06);
-      }
-      pm.needsUpdate = true;
-      espumas.forEach((e, i) => {
-        const k = Math.sin(t * 0.7 + i * 1.9);
-        e.position.z = -8.2 + k * 0.55 - i * 0.5;
-        e.material.opacity = 0.35 + (k * 0.5 + 0.5) * 0.45;
-      });
+      agua.animar(t);
       nuvens.forEach((n, i) => {
         n.position.x += 0.012 * (1 + i * 0.15);
         if (n.position.x > 85) n.position.x = -85;
@@ -1727,7 +1719,11 @@ function montanha() {
     g.add(c);
   });
 
-  const lago = malha(new THREE.CircleGeometry(1, 40), M('#6fb7d6', { roughness: 0.12, metalness: 0.25 }), LAGO.x, -0.12, LAGO.z, false);
+  const agua = criarAgua({
+    chao: { geo: geoChao, area: [LAGO.x - LAGO.rx * 1.2, LAGO.z - LAGO.rz * 1.2, LAGO.x + LAGO.rx * 1.2, LAGO.z + LAGO.rz * 1.2] }, raso: '#a9e2e0', meio: '#6cc0dc', fundo: '#4795c4',
+    borda: `(1.13 - length((p - vec2(${LAGO.x}.0, ${LAGO.z}.0)) / vec2(${LAGO.rx.toFixed(1)}, ${LAGO.rz.toFixed(1)}))) * 0.9`
+  });
+  const lago = malha(new THREE.CircleGeometry(1, 40), agua.material, LAGO.x, -0.12, LAGO.z, false);
   lago.rotation.x = -Math.PI / 2;
   lago.scale.set(LAGO.rx * 1.15, LAGO.rz * 1.15, 1);
   g.add(lago);
@@ -1900,6 +1896,7 @@ function montanha() {
     neblina: new THREE.Fog('#ffd2a6', 50, 190),
     altura,
     grav: 1,
+    piso: alturaDaMalha(geoChao),   // o chão como foi desenhado, em triângulos
     objetos: reg.objetos, alvos: reg.alvos, quadro: qd, descanso: dc, telao: tl, lousa: ls, palco: { pos: [3.7, 3.8] },
     atualizar(t, dt, cam, ctx) {
       tl.animar(t);
@@ -1911,6 +1908,7 @@ function montanha() {
       coruja.animar(t, dt, em.has('coruja'), ctx.emotes);
       fg.animar(t);
       luzFogo.intensity = 10 * fg.tremor(t);
+      agua.animar(t);
       fumacas.forEach((f, i) => {
         const k = ((t * 0.22 + i / fumacas.length) % 1);
         f.position.set(Math.sin(k * 5 + i) * 0.18 + k * 0.5, 0.6 + k * 2.6, Math.cos(k * 4 + i) * 0.12);
@@ -2119,6 +2117,7 @@ function lua() {
   });
   const cristais = [[0.16, 0.2, '#7ef0ff'], [-0.12, -0.14, '#c8b6ff'], [0.3, -0.12, '#7ef0ff']].map(([x, z, cor], i) => {
     const c = malha(cone(0.05, 0.24, 5), M(cor, { emissive: cor, emissiveIntensity: 0.9, roughness: 0.2 }), x, 0.12, z);
+    c.userData.halo = { cor, raio: 0.55, forca: 0.3 };
     c.rotation.set(0.2 - i * 0.2, i, 0.25 * (i - 1));
     pedras.add(c);
     return c;
@@ -2191,6 +2190,7 @@ function lua() {
     neblina: null,
     altura,
     grav: 0.4,
+    piso: alturaDaMalha(geoChao),   // o chão como foi desenhado, em triângulos
     objetos: reg.objetos, alvos: reg.alvos, quadro: qd, descanso: dc, telao: tl, lousa: ls, palco: { pos: [3.3, 2.6] },
     atualizar(t, dt, cam, ctx) {
       tl.animar(t);
@@ -2404,7 +2404,11 @@ function japao() {
     g.add(p);
   }
 
-  const lago = malha(new THREE.CircleGeometry(1, 40), M('#6fb7d6', { roughness: 0.12, metalness: 0.25 }), LAGO.x, -0.12, LAGO.z, false);
+  const agua = criarAgua({
+    chao: { geo: geoChao, area: [LAGO.x - LAGO.rx * 1.2, LAGO.z - LAGO.rz * 1.2, LAGO.x + LAGO.rx * 1.2, LAGO.z + LAGO.rz * 1.2] }, raso: '#b5e4d8', meio: '#74c3cf', fundo: '#4a97b4',
+    borda: `(1.13 - length((p - vec2(${LAGO.x}.0, ${LAGO.z}.0)) / vec2(${LAGO.rx.toFixed(1)}, ${LAGO.rz.toFixed(1)}))) * 0.9`
+  });
+  const lago = malha(new THREE.CircleGeometry(1, 40), agua.material, LAGO.x, -0.12, LAGO.z, false);
   lago.rotation.x = -Math.PI / 2;
   lago.scale.set(LAGO.rx * 1.15, LAGO.rz * 1.15, 1);
   g.add(lago);
@@ -2666,6 +2670,7 @@ function japao() {
     neblina: new THREE.Fog('#ffd6de', 55, 190),
     altura,
     grav: 1,
+    piso: alturaDaMalha(geoChao),   // o chão como foi desenhado, em triângulos
     objetos: reg.objetos, alvos: reg.alvos, quadro: qd, descanso: dc, telao: tl, lousa: ls, palco: { pos: [3.7, 3.8] },
     // Bicho do cenário, para os pets da mesa brincarem com ele: onde está e para onde foi chamado.
     pet: neko,
@@ -2688,6 +2693,7 @@ function japao() {
         f.scale.setScalar(0.4 + k * 0.9);
         f.material.opacity = 0.28 * (1 - k) * Math.min(1, k * 6);
       });
+      agua.animar(t);
       for (const p of carpas) {
         const a = p.fase + t * p.vel * 0.5;
         p.c.position.set(p.cx + Math.cos(a) * p.rx, -0.13, p.cz + Math.sin(a) * p.rz);
