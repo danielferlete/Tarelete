@@ -239,16 +239,18 @@ button:focus-visible,[tabindex]:focus-visible{outline:3px solid var(--c-costas);
 .day{aspect-ratio:1/1;max-width:100%;border-radius:10px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;
   font-weight:600;font-size:14px;border:1px solid transparent;position:relative;font-variant-numeric:tabular-nums}
 .day.out{visibility:hidden}
-.day.has{background:color-mix(in srgb, var(--dc) 16%, var(--surface));color:var(--ink);font-weight:800}
+.day.has{background:var(--dc);color:var(--di);font-weight:800}
+.day.multi{color:#fff;text-shadow:0 1px 2px rgba(0,0,0,.55)}
 .day.today{border-color:var(--muted)}
 .day.sel{outline:2px solid var(--ink);outline-offset:1px}
-.day .dots{display:flex;gap:3px;height:6px}
-.day .dots i{width:6px;height:6px;border-radius:50%;background:var(--c)}
+.calleg{display:flex;flex-wrap:wrap;justify-content:center;gap:6px 12px;font-size:12px;font-weight:600;color:var(--muted)}
+.calleg span{display:flex;align-items:center;gap:5px}
+.calleg i{width:12px;height:12px;border-radius:4px;background:var(--c)}
 .daydet{display:grid;gap:8px;border-top:1px solid var(--line);padding-top:12px}
 .daydet h4{margin:0;font-size:13px;font-weight:700}
 .entry{border:1px solid var(--line);border-radius:12px;padding:10px 12px;display:grid;gap:6px}
 .entry .top2{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
-.tag{background:var(--c);color:#fff;font-weight:700;font-size:11.5px;padding:3px 9px;border-radius:999px;letter-spacing:.02em}
+.tag{background:var(--c);color:var(--t,#fff);font-weight:700;font-size:11.5px;padding:3px 9px;border-radius:999px;letter-spacing:.02em}
 .entry .meta{font-size:12.5px;color:var(--muted)}
 .entry .msg{margin:0;font-size:13.5px;line-height:1.45;color:var(--ink)}
 .entry details{font-size:12.5px;color:var(--muted)}
@@ -263,7 +265,7 @@ button:focus-visible,[tabindex]:focus-visible{outline:3px solid var(--c-costas);
 .mform .lab{font-size:12px;font-weight:700;color:var(--muted);letter-spacing:.03em;margin-bottom:6px;display:block}
 .mchips{display:flex;gap:6px;flex-wrap:wrap}
 .mchip{padding:8px 13px;border-radius:999px;border:1.5px solid var(--c);color:var(--c);font-weight:700;font-size:13px}
-.mchip[aria-pressed="true"]{background:var(--c);color:#fff}
+.mchip[aria-pressed="true"]{background:var(--c);color:var(--t,#fff)}
 .mrow{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .mform textarea{width:100%;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);font:inherit;font-size:15px;padding:10px;min-width:0;resize:vertical;line-height:1.45}
 .mform textarea:focus{outline:2px solid var(--c-costas);outline-offset:1px}
@@ -1055,7 +1057,16 @@ const dayKey = (ts) => { const d = new Date(ts); return `${d.getFullYear()}-${pa
 const fmtDay = (ts) => { const d = new Date(ts); return `${pad2(d.getDate())}/${pad2(d.getMonth()+1)}`; };
 const fmtHour = (ts) => { const d = new Date(ts); return `${pad2(d.getHours())}:${pad2(d.getMinutes())}`; };
 const esc = (t) => String(t).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const fichaColor = (k) => (FICHAS[k] && FICHAS[k].color) || 'var(--c-costas)';
+// Cores só do calendário: cinco tons bem separados para distinguir os treinos de relance.
+const CAL_COLORS = {
+  costas: ['#1f6fe5', '#fff'],    // azul
+  peito:  ['#e02a3c', '#fff'],    // vermelho
+  perna:  ['#15a34a', '#fff'],    // verde
+  bracos: ['#f5b700', '#1b1b1b'], // amarelo
+  cardio: ['#9b3fd6', '#fff']     // roxo
+};
+const fichaColor = (k) => (CAL_COLORS[k] || CAL_COLORS.costas)[0];
+const fichaInk = (k) => (CAL_COLORS[k] || CAL_COLORS.costas)[1];
 
 function loadHist(){
   try { const h = JSON.parse(localStorage.getItem(HKEY)); return Array.isArray(h) ? h : []; } catch(e){ return []; }
@@ -1134,16 +1145,20 @@ function openCalendar(focusDate){
     for (let d = 1; d <= days; d++){
       const key = `${monthKey}-${pad2(d)}`;
       const es = byDay[key] || [];
-      const cls = ['day', es.length ? 'has' : '', key === today ? 'today' : '', key === sel ? 'sel' : ''].join(' ');
-      const dots = es.map(e => `<i style="--c:${fichaColor(e.ficha)}"></i>`).slice(0, 4).join('');
-      cells += `<button class="${cls}" data-day="${key}" style="--dc:${es.length ? fichaColor(es[0].ficha) : 'transparent'}" aria-label="${d} de ${MESES[vm]}${es.length ? ', ' + es.map(e => e.label).join(' e ') : ''}">${d}<span class="dots">${dots}</span></button>`;
+      const ks = [...new Set(es.map(e => e.ficha))].slice(0, 3);
+      const multi = ks.length > 1;
+      const cls = ['day', es.length ? 'has' : '', multi ? 'multi' : '', key === today ? 'today' : '', key === sel ? 'sel' : ''].join(' ');
+      // Dois ou três treinos no mesmo dia: o quadrado é dividido em faixas diagonais, uma cor para cada.
+      const bg = !ks.length ? 'transparent' : !multi ? fichaColor(ks[0])
+        : `linear-gradient(135deg, ${ks.map((k, i) => `${fichaColor(k)} ${i * 100 / ks.length}% ${(i + 1) * 100 / ks.length}%`).join(', ')})`;
+      cells += `<button class="${cls}" data-day="${key}" style="--dc:${bg};--di:${ks.length ? fichaInk(ks[0]) : 'inherit'}" aria-label="${d} de ${MESES[vm]}${es.length ? ', ' + es.map(e => e.label).join(' e ') : ''}">${d}</button>`;
     }
     const selEs = byDay[sel] || [];
     const [sy, sm, sd] = sel.split('-').map(Number);
     const wdName = new Date(sy, sm - 1, sd).toLocaleDateString('pt-BR', { weekday:'long' });
     const exs = (e) => e.exercicios || [];
     let det = selEs.length ? selEs.map(e => `<div class="entry">
-        <div class="top2"><span class="tag" style="--c:${fichaColor(e.ficha)}">${e.label}</span>${e.manual && e.ficha !== 'cardio' ? '<span class="mtag">manual</span>' : ''}${e.completo === false ? '<span class="mtag inc">incompleto</span>' : ''}<span class="meta">${fmtHour(e.startedAt)} às ${fmtHour(e.finishedAt)} · ${fmtDur(e.finishedAt - e.startedAt)}</span>
+        <div class="top2"><span class="tag" style="--c:${fichaColor(e.ficha)};--t:${fichaInk(e.ficha)}">${e.label}</span>${e.manual && e.ficha !== 'cardio' ? '<span class="mtag">manual</span>' : ''}${e.completo === false ? '<span class="mtag inc">incompleto</span>' : ''}<span class="meta">${fmtHour(e.startedAt)} às ${fmtHour(e.finishedAt)} · ${fmtDur(e.finishedAt - e.startedAt)}</span>
           <button class="del" data-edit="${e.id}">Editar horário</button><button class="del" data-del="${e.id}" style="margin-left:0">Remover</button></div>
         ${editing === e.id ? `<div class="mform"><div class="mrow">
             <label><span class="lab">Início</span><input type="time" id="eIni" value="${fmtHour(e.startedAt)}"></label>
@@ -1160,7 +1175,7 @@ function openCalendar(focusDate){
       const defHour = sel === today ? `${pad2(now.getHours())}:${pad2(now.getMinutes())}` : '07:00';
       det += `<div class="mform">
         <div><span class="lab">Ficha</span><div class="mchips">${Object.entries(FICHAS).map(([k, f]) =>
-          `<button class="mchip" data-mf="${k}" style="--c:${f.color}" aria-pressed="${k === mFicha}">${f.label}</button>`).join('')}</div></div>
+          `<button class="mchip" data-mf="${k}" style="--c:${fichaColor(k)};--t:${fichaInk(k)}" aria-pressed="${k === mFicha}">${f.label}</button>`).join('')}</div></div>
         <div class="mrow">
           <label><span class="lab">Início</span><input type="time" id="mHora" value="${defHour}"></label>
           <label><span class="lab">Duração (min)</span><input type="number" id="mDur" value="60" min="1" max="600" inputmode="numeric"></label>
@@ -1181,6 +1196,7 @@ function openCalendar(focusDate){
       </div>
       <div class="calsum">${nMonth} treino${nMonth === 1 ? '' : 's'} em ${MESES[vm]} · ${h.length} no total</div>
       <div class="grid">${cells}</div>
+      <div class="calleg">${Object.keys(CAL_COLORS).map(k => `<span><i style="--c:${fichaColor(k)}"></i>${FICHAS[k].label}</span>`).join('')}</div>
       <div class="daydet"><h4>${wdName.charAt(0).toUpperCase() + wdName.slice(1)}, ${sd} de ${MESES[sm-1]}</h4>${det}</div>
       <div class="bk">
         <button class="btn2" data-act="export">Exportar backup</button>
