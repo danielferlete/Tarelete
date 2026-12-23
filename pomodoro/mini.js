@@ -2,7 +2,7 @@
 // Funciona como um tocador de música: o relógio, o momento e a tarefa ao lado, o botão, e embaixo a linha da
 // sessão inteira, com cada foco e cada pausa no seu tamanho e uma bolinha em "você está aqui".
 // Dois formatos, conforme a janela: faixa (o menor tamanho) e cartão (mais alto, com os horários).
-import { criarRelogio, CSS_RELOGIO } from './relogio.js?v=71';
+import { criarRelogio, CSS_RELOGIO } from './relogio.js?v=72';
 
 const CSS_MINI = `
 html,body{margin:0;height:100%;background:#fcf3e0}

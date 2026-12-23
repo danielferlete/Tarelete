@@ -4,9 +4,9 @@
 // (quem encontra o seu ocupado vai para o próximo livre: a conta é feita em app.js, etapasDoTreino).
 
 import * as THREE from 'three';
-import { PECAS } from './cenarios.js?v=71';
+import { PECAS } from './cenarios.js?v=72';
 
-const { M, B, malha, caixa, cil, esf, cone, gira, haste, suave, mover, marcador } = PECAS;
+const { M, MAD, acesa, B, malha, caixa, cil, esf, cone, gira, haste, suave, mover, marcador } = PECAS;
 
 export const TREINO = { duracao: 50, fixa: null };   // fixa: prende o rodízio numa etapa (só para testes)
 
@@ -171,7 +171,7 @@ function praia(g, o) {
   const { w, d } = o;
   const madeira = M('#ffffff', { map: tabuas('#d6aa72', '#b98a52', 3, 5), roughness: 0.85 });
   g.add(malha(caixa(w, 0.7, d), madeira, 0, -0.35, 0));
-  g.add(malha(caixa(w + 0.1, 0.08, d + 0.1), M('#b98a52'), 0, -0.07, 0, false));
+  g.add(malha(caixa(w + 0.1, 0.08, d + 0.1), MAD('#b98a52'), 0, -0.07, 0, false));
   const tubo = () => M('#2f80c2', { roughness: 0.4, metalness: 0.3 }), aco = metal('#d5dae0');
 
   // Barra fixa, ao fundo: dois postes e a barra em cima.
@@ -266,7 +266,7 @@ function montanha(g, o) {
   const { w, d } = o;
   g.add(malha(caixa(w, 0.7, d), M('#b28a5c', { roughness: 1 }), 0, -0.35, 0, false));
   // Moldura de troncos em volta da clareira.
-  const casca = M('#6b4a30', { roughness: 0.95 });
+  const casca = MAD('#6b4a30', { roughness: 0.95 });
   for (const s of [-1, 1]) {
     g.add(gira(malha(cil(0.07, 0.07, w + 0.1, 10), casca, 0, 0.03, s * d / 2), 0, 0, MEIA));
     g.add(gira(malha(cil(0.07, 0.07, d + 0.1, 10), casca, s * w / 2, 0.03, 0), MEIA, 0, 0));
@@ -274,10 +274,10 @@ function montanha(g, o) {
 
   // Cepo de rachar lenha: a acha em cima se abre em duas a cada machadada.
   const CX = 1.42, CZ = -0.6;
-  g.add(malha(cil(0.25, 0.28, 0.42, 14), M('#7a5236', { roughness: 0.95 }), CX, 0.21, CZ), malha(cil(0.22, 0.22, 0.012, 14), M('#e3c08a', { roughness: 0.9 }), CX, 0.425, CZ));
+  g.add(malha(cil(0.25, 0.28, 0.42, 14), MAD('#7a5236', { roughness: 0.95 }), CX, 0.21, CZ), malha(cil(0.22, 0.22, 0.012, 14), M('#e3c08a', { roughness: 0.9 }), CX, 0.425, CZ));
   const metades = [-1, 1].map(s => {
     const m = new THREE.Group();
-    m.add(malha(new THREE.CylinderGeometry(0.09, 0.09, 0.3, 10, 1, false, s > 0 ? 0 : Math.PI, Math.PI), M('#8a6038', { roughness: 0.95 }), 0, 0.15, 0));
+    m.add(malha(new THREE.CylinderGeometry(0.09, 0.09, 0.3, 10, 1, false, s > 0 ? 0 : Math.PI, Math.PI), MAD('#8a6038', { roughness: 0.95 }), 0, 0.15, 0));
     m.add(gira(malha(new THREE.PlaneGeometry(0.18, 0.3), M('#e3c08a', { roughness: 0.9, side: THREE.DoubleSide }), 0, 0.15, 0), 0, MEIA, 0));
     m.position.set(CX, 0.43, CZ);
     g.add(m);
@@ -285,7 +285,7 @@ function montanha(g, o) {
   });
   // Machado cravado no cepo enquanto ninguém usa.
   const cravado = new THREE.Group();
-  cravado.add(gira(malha(cil(0.016, 0.02, 0.5, 8), M('#b98a52', { roughness: 0.8 }), 0, 0.2, 0), 0, 0, 0));
+  cravado.add(gira(malha(cil(0.016, 0.02, 0.5, 8), MAD('#b98a52', { roughness: 0.8 }), 0, 0.2, 0), 0, 0, 0));
   cravado.add(malha(caixa(0.16, 0.1, 0.03), metal('#aeb4bd'), 0.05, 0.02, 0));
   cravado.position.set(CX - 0.1, 0.48, CZ + 0.12);
   cravado.rotation.z = 0.75;
@@ -346,14 +346,14 @@ function montanha(g, o) {
 // pisadas do sumô dentro do círculo de corda; a quarta etapa é a corrida pelo jardim.
 function espadaDeMadeira() {
   const g = new THREE.Group();
-  g.add(gira(malha(cil(0.012, 0.016, 0.62, 8), M('#8a5a3c', { roughness: 0.7 }), 0, 0, 0.4), MEIA, 0, 0));
-  g.add(gira(malha(cil(0.018, 0.018, 0.2, 8), M('#5b3a26', { roughness: 0.8 }), 0, 0, 0), MEIA, 0, 0));
+  g.add(gira(malha(cil(0.012, 0.016, 0.62, 8), MAD('#8a5a3c', { roughness: 0.7 }), 0, 0, 0.4), MEIA, 0, 0));
+  g.add(gira(malha(cil(0.018, 0.018, 0.2, 8), MAD('#5b3a26', { roughness: 0.8 }), 0, 0, 0), MEIA, 0, 0));
   return g;
 }
 function lanternaDePedra() {
   const g = new THREE.Group(), p = M('#9aa0a8', { roughness: 0.95 });
   g.add(malha(caixa(0.3, 0.08, 0.3), p, 0, 0.04, 0), malha(cil(0.06, 0.08, 0.42, 8), p, 0, 0.29, 0), malha(caixa(0.26, 0.05, 0.26), p, 0, 0.52, 0));
-  g.add(malha(caixa(0.18, 0.16, 0.18), M('#ffe2a8', { emissive: '#ffb347', emissiveIntensity: 0.9, roughness: 0.6 }), 0, 0.63, 0));
+  g.add(malha(caixa(0.18, 0.16, 0.18), acesa('#a8703a', { forma: 'caixa', meia: 0.09, emissiveIntensity: 1.2, claro: '#ffdc8c', quente: '#f07a28' }), 0, 0.63, 0));
   g.add(malha(cone(0.24, 0.16, 4), p, 0, 0.79, 0), malha(esf(0.04, 8, 6), p, 0, 0.89, 0));
   g.children[4].rotation.y = Math.PI / 4;
   return g;
@@ -362,7 +362,7 @@ function japao(g, o) {
   const { w, d } = o;
   const piso = M('#ffffff', { map: tabuas('#8f6242', '#6e4a30', 3, 4), roughness: 0.85 });
   g.add(malha(caixa(w, 0.7, d), piso, 0, -0.35, 0));
-  g.add(malha(caixa(w + 0.12, 0.08, d + 0.12), M('#5b3a26'), 0, -0.07, 0, false));
+  g.add(malha(caixa(w + 0.12, 0.08, d + 0.12), MAD('#5b3a26'), 0, -0.07, 0, false));
   // Tatame: esteiras de palha com a borda escura.
   const palha = textura(64, 64, (x, W, H) => {
     x.fillStyle = '#cfc98e'; x.fillRect(0, 0, W, H);
@@ -375,7 +375,7 @@ function japao(g, o) {
 
   // Poste de palha para os socos (quem treina olha para -x).
   const ZK = -1.15, XK = -0.72;
-  g.add(malha(cil(0.045, 0.055, 1.0, 10), M('#8a5a3c', { roughness: 0.8 }), XK, 0.5, ZK));
+  g.add(malha(cil(0.045, 0.055, 1.0, 10), MAD('#8a5a3c', { roughness: 0.8 }), XK, 0.5, ZK));
   g.add(malha(cil(0.07, 0.07, 0.26, 12), M('#e3cf8f', { roughness: 1 }), XK, 0.84, ZK));
   for (const y of [0.75, 0.84, 0.93]) g.add(malha(cil(0.073, 0.073, 0.015, 12), M('#b89b54', { roughness: 1 }), XK, y, ZK));
 
@@ -384,7 +384,7 @@ function japao(g, o) {
   g.add(gira(malha(new THREE.TorusGeometry(0.62, 0.035, 8, 28), M('#d9c27e', { roughness: 1 }), XS, 0.045, ZS), MEIA, 0, 0));
 
   // Suporte das espadas e o estandarte, no fundo do tablado.
-  const XF = w / 2 - 0.16, mad = M('#5b3a26', { roughness: 0.8 });
+  const XF = w / 2 - 0.16, mad = MAD('#5b3a26', { roughness: 0.8 });
   for (const z of [-0.4, 0.4]) g.add(malha(caixa(0.06, 0.78, 0.06), mad, XF, 0.39, z));
   const reserva = [0.3, 0.52, 0.72].map(y => {
     for (const z of [-0.4, 0.4]) g.add(malha(caixa(0.14, 0.03, 0.05), mad, XF - 0.07, y - 0.03, z));
