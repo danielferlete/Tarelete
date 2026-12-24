@@ -484,17 +484,18 @@ button.pill:hover{background:var(--clara)}
 #presente-barra small{font-size:11px;font-weight:800;color:var(--suave)}
 #presente-barra .feito i{background:#3fa66b;border-color:#3fa66b;color:#fff}
 #presente-especial{display:flex;align-items:center;gap:10px;margin:4px 0 10px;padding:10px;border-radius:18px;background:var(--clara);border:2px solid #e0a526;box-shadow:0 4px 14px rgba(201,138,27,.22);text-align:left;animation:premio-entra .45s cubic-bezier(.2,1.4,.4,1)}
-#presente-especial[hidden],#presente-japao[hidden]{display:none}
+#presente-especial[hidden],#presente-meta[hidden]{display:none}
 #especial-img{flex:none;width:84px;height:84px;border-radius:14px;background:radial-gradient(circle,#fff 0 40%,#ffe9b0 75%);animation:premio-pula 1.6s ease-in-out infinite}
 #presente-especial b{display:block;font-size:14px;font-weight:900;color:var(--tomate);line-height:1.2}
 #presente-especial p{margin:3px 0 7px;font-size:12px;line-height:1.35}
 #presente-especial .botao{padding:7px 12px;font-size:13px}
 #presente-especial .botao[hidden]{display:none}
-#presente-japao{display:flex;align-items:center;gap:9px;margin:0 0 10px;padding:8px 10px;border-radius:14px;background:linear-gradient(135deg,#fff3cf,#ffe3a1);border:1.5px solid #e0a526;text-align:left}
-#presente-japao p{flex:1;margin:0;font-size:11.5px;line-height:1.35;color:#5d4520}
-#presente-japao b{color:#c8372d}
-#presente-japao .patro-selo{width:34px;height:34px;font-size:12px;opacity:1;background:radial-gradient(circle at 35% 30%,#ffd56b,#d4900f 70%)}
-#presente-japao .botao{flex:none;padding:6px 10px;font-size:12px}
+#presente-meta{display:flex;align-items:center;gap:9px;margin:0 0 10px;padding:8px 10px;border-radius:14px;background:linear-gradient(135deg,#fff3cf,#ffe3a1);border:1.5px solid #e0a526;text-align:left}
+#presente-meta p{flex:1;margin:0;font-size:11.5px;line-height:1.35;color:#5d4520}
+#presente-meta b{color:#c8372d}
+#presente-meta .patro-selo{width:34px;height:34px;font-size:12px;opacity:1}
+#presente-meta .patro-selo:not(.desenho){background:radial-gradient(circle at 35% 30%,#ffd56b,#d4900f 70%)}
+#presente-meta .botao{flex:none;padding:6px 10px;font-size:12px}
 #modal-presente .premio-acoes .botao{flex:1}
 @media (prefers-reduced-motion:reduce){#presente-especial,#especial-img{animation:none}}
 #presente-barra .hoje i{border-color:var(--tomate);color:var(--tomate);box-shadow:0 0 0 4px rgba(232,80,58,.18)}
@@ -984,7 +985,7 @@ button.pill:hover{background:var(--clara)}
 }
 @media (max-width:1140px) and (max-height:500px){body:has(#painel-chat[data-aberto=true]) #btn-foto,body:has(#painel-chat[data-aberto=true]) #btn-centralizar{display:none}}
 @media (prefers-reduced-motion:reduce){.ponto.atual,.chip-longa[data-estado=agora]{animation:none}}
-/* Cenário por meta coletiva (Japão): botão bloqueado e painel de doação em papel washi, torii e selo vermelho */
+/* Cenários por meta coletiva: botão bloqueado e painel de doação em papel washi, torii e selo vermelho */
 .cenario[data-id=japao] i{position:relative;background:radial-gradient(circle at 50% 48%,#d6382e 0 27%,transparent 28%),linear-gradient(#fffaf3,#ffe4e1)}
 /* Trocar de cenário: um cartão com o nome CENÁRIOS, o cenário atual e as miniaturas para escolher. */
 #cenarios{position:static;display:flex;flex-direction:column;align-items:stretch;gap:5px;align-self:flex-end;padding:8px 10px 9px;border-radius:18px}
@@ -1000,26 +1001,34 @@ button.pill:hover{background:var(--clara)}
   #cen-atual{display:none}
 }
 @media (max-width:520px){
-  #cenarios{bottom:184px;left:12px;transform:none;gap:4px;padding-left:11px}
+  #cenarios{bottom:184px;left:12px;transform:none;gap:4px;padding-left:11px;max-width:calc(100vw - 74px)}
+  /* Do sexto cenário em diante a faixa fica só com os botões, menores; se ainda faltar espaço, ela rola de lado. */
+  #cenarios:has(.cenario:nth-child(6):not([hidden])){padding-left:6px}
+  #cenarios:has(.cenario:nth-child(6):not([hidden]))>:not(#cen-lista){display:none}
+  #cenarios:has(.cenario:nth-child(6):not([hidden])) #cen-lista{gap:1px;overflow-x:auto;scrollbar-width:none}
+  #cenarios:has(.cenario:nth-child(7):not([hidden])) .cenario i{width:27px;height:27px}
   .cen-rotulo svg{display:none}
 }
 .cenario.bloqueado{color:var(--suave)}
-.cenario.bloqueado i{filter:grayscale(1)}
+.cenario.bloqueado i{position:relative;filter:grayscale(1)}
+#cenarios .cenario[hidden]{display:none}
 .cenario.bloqueado i::after{content:"";position:absolute;inset:0;border-radius:inherit;background:rgba(34,26,24,.5) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23fff' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='5' y='11' width='14' height='9' rx='2' fill='%23fff'/%3E%3Cpath d='M8 11V8a4 4 0 0 1 8 0v3'/%3E%3C/svg%3E") center/56% no-repeat}
 .doa-jp{--verm:#c8372d;--anil:#24385b;width:min(420px,100%);max-height:calc(100dvh - 32px);display:flex;flex-direction:column;overflow:hidden;border-radius:6px;background:#f7f0e1;color:#2b2622;box-shadow:0 18px 50px rgba(0,0,0,.35);border-top:10px solid #3a2a22;border-bottom:10px solid #3a2a22;font-family:inherit}
 .doa-topo{position:relative;display:flex;align-items:center;gap:12px;padding:14px 16px 12px;background:
   radial-gradient(circle at 50% 100%,transparent 0 9px,rgba(36,56,91,.13) 9px 10px,transparent 10px 14px,rgba(36,56,91,.13) 14px 15px,transparent 15px) 0 0/30px 15px,
   radial-gradient(circle at 50% 100%,transparent 0 9px,rgba(36,56,91,.13) 9px 10px,transparent 10px 14px,rgba(36,56,91,.13) 14px 15px,transparent 15px) 15px 7.5px/30px 15px,#efe5cf;border-bottom:2px solid var(--verm)}
-.doa-torii{flex:none;width:52px;height:46px}
+#doa-emblema{flex:none;width:52px;height:46px}
+#doa-emblema svg{display:block;width:100%;height:100%}
 .doa-nome{flex:1;min-width:0}
 .doa-nome h2{margin:0;font-size:24px;font-weight:900;letter-spacing:.01em;line-height:1.1}
+.doa-nome h2 b{font-weight:900}
 .doa-nome h2 span{margin-left:6px;font-size:18px;font-weight:700;color:var(--verm);font-family:"Yu Mincho","Hiragino Mincho ProN","Noto Serif JP",serif}
 .doa-nome p{margin:2px 0 0;font-size:12px;font-weight:700;color:#6b5d50}
 .doa-selo{flex:none;display:grid;place-items:center;width:40px;height:40px;border-radius:7px;background:var(--verm);color:#fff6ea;font-size:24px;font-family:"Yu Mincho","Hiragino Mincho ProN","Noto Serif JP",serif;transform:rotate(-6deg);box-shadow:inset 0 0 0 2px rgba(255,246,234,.55)}
 .doa-corpo{display:flex;flex-direction:column;gap:8px;padding:14px 16px 16px;overflow-y:auto}
 .doa-palco{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:8px;align-items:end}
-#doa-gueixa{width:100%;height:auto;aspect-ratio:1;object-fit:contain;filter:drop-shadow(0 6px 8px rgba(43,38,34,.22))}
-#doa-gueixa:not([src]){visibility:hidden}
+#doa-figura{width:100%;height:auto;aspect-ratio:1;object-fit:contain;filter:drop-shadow(0 6px 8px rgba(43,38,34,.22))}
+#doa-figura:not([src]){visibility:hidden}
 .doa-grafico{display:flex;flex-direction:column;align-items:center;gap:3px;min-width:0}
 #doa-falta{font-size:19px;font-weight:900;color:var(--verm);text-align:center;line-height:1.1}
 #doa-sub{text-align:center;font-size:11.5px;font-weight:700;color:#6b5d50}
@@ -1054,6 +1063,26 @@ button.pill:hover{background:var(--clara)}
 #doa-patro p{margin:0;font-size:11.5px;font-weight:700;color:#6b5d50;line-height:1.35}
 #doa-patro b{color:#8a5a12;font-weight:900}
 .patro-selo{flex:none;display:grid;place-items:center;width:34px;height:34px;border-radius:50%;background:#c9a15a;color:#fff8e6;font-family:"Yu Mincho","Hiragino Mincho ProN","Noto Serif JP",serif;font-size:12px;font-weight:700;line-height:1;writing-mode:vertical-rl;letter-spacing:1px;box-shadow:inset 0 0 0 2px rgba(255,248,230,.55);opacity:.75}
+/* Selos desenhados (os do Japão são letras) */
+.patro-selo.desenho{background:var(--patro);writing-mode:horizontal-tb}
+.patro-selo.desenho svg{width:66%;height:66%}
+.doa-selo.desenho svg{width:27px;height:27px}
+#doa-patro.ativo .patro-selo.desenho{background:var(--patro)}
+/* México: papel picado, rosa e turquesa sobre creme */
+.doa-jp[data-tema=mexico]{--verm:#d0305f;--anil:#0f7d78;background:#fff3dc;border-top-color:#e0752a;border-bottom-color:#e0752a;border-radius:14px}
+.doa-jp[data-tema=mexico] .doa-topo{padding-top:30px;border-bottom:3px dashed #f6b92b;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='26'%3E%3Cpath d='M0 1.5h160' stroke='%238a5a3b' stroke-width='2'/%3E%3Cg fill-rule='evenodd'%3E%3Cpath fill='%23d0305f' d='M2 2h36v18l-6 4-6-4-6 4-6-4-6 4-6-4zM20 6l3 4-3 4-3-4zM8 8h5v4H8zM27 8h5v4h-5z'/%3E%3Cpath fill='%2312a39a' d='M42 2h36v18l-6 4-6-4-6 4-6-4-6 4-6-4zM60 6l3 4-3 4-3-4zM48 8h5v4h-5zM67 8h5v4h-5z'/%3E%3Cpath fill='%23f6a81c' d='M82 2h36v18l-6 4-6-4-6 4-6-4-6 4-6-4zM100 6l3 4-3 4-3-4zM88 8h5v4h-5zM107 8h5v4h-5z'/%3E%3Cpath fill='%237a4aa8' d='M122 2h36v18l-6 4-6-4-6 4-6-4-6 4-6-4zM140 6l3 4-3 4-3-4zM128 8h5v4h-5zM147 8h5v4h-5z'/%3E%3C/g%3E%3C/svg%3E") 0 0 repeat-x,#ffe3b0}
+.doa-jp[data-tema=mexico] .doa-selo{border-radius:50%}
+/* Buenos Aires: celeste e branco, com filetes dourados */
+.doa-jp[data-tema=buenosaires]{--verm:#b8303a;--anil:#24549a;background:#f8fafc;border-top-color:#24304a;border-bottom-color:#24304a;border-radius:10px}
+.doa-jp[data-tema=buenosaires] .doa-topo{border-bottom:2px solid #d9a441;box-shadow:inset 0 -5px 0 #f8fafc,inset 0 -6px 0 #d9a441;padding-bottom:18px;background:linear-gradient(#a9d3f0 0 30%,#ffffff 30% 70%,#a9d3f0 70%)}
+.doa-jp[data-tema=buenosaires] .doa-selo{background:#24549a;border-radius:50% 50% 12px 12px}
+/* Fundo do mar: água clara, bolhas e areia no rodapé */
+.doa-jp[data-tema=fundodomar]{--verm:#e0563f;--anil:#14657f;background:#e9f9f8;border-top-color:#0f5d78;border-bottom-color:#e8cf98;border-radius:20px}
+.doa-jp[data-tema=fundodomar] .doa-topo{border-bottom:0;padding-bottom:22px;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='48' height='14'%3E%3Cpath d='M0 8c8 0 8-6 16-6s8 6 16 6 8-6 16-6v12H0z' fill='%23e9f9f8'/%3E%3C/svg%3E") 0 100%/48px 14px repeat-x,radial-gradient(circle at 78% 26%,rgba(255,255,255,.55) 0 5px,transparent 6px),radial-gradient(circle at 70% 62%,rgba(255,255,255,.4) 0 3px,transparent 4px),radial-gradient(circle at 60% 20%,rgba(255,255,255,.4) 0 4px,transparent 5px),linear-gradient(#5fc9d8,#9be4e4)}
+.doa-jp[data-tema=fundodomar] .doa-nome h2 span{color:#0f5d78}
+.doa-jp[data-tema=fundodomar] .doa-nome p{color:#1b4f60}
+.doa-jp[data-tema=fundodomar] .doa-selo{background:#0f5d78;border-radius:50%}
+.doa-jp:not([data-tema=japao]) .doa-nome h2 span{font-family:inherit;font-weight:900}
 #doa-patro.ativo{padding:9px 11px;background:linear-gradient(135deg,#fff3cf,#ffe3a1);border:1.5px solid #e0a526;box-shadow:0 3px 10px rgba(201,138,27,.25)}
 #doa-patro.ativo p{font-size:12px;color:#5d4520}
 #doa-patro.ativo b{display:block;font-size:15px;color:var(--verm)}
@@ -1061,7 +1090,7 @@ button.pill:hover{background:var(--clara)}
 @keyframes patro-brilho{0%,100%{box-shadow:inset 0 0 0 2px rgba(255,248,230,.6),0 0 0 0 rgba(224,165,38,.5)}50%{box-shadow:inset 0 0 0 2px rgba(255,248,230,.6),0 0 0 6px rgba(224,165,38,0)}}
 @media (prefers-reduced-motion:reduce){#doa-patro.ativo .patro-selo{animation:none}}
 </style>
-<link rel="stylesheet" href="pomodoro/aconchego.css?v=74"/>
+<link rel="stylesheet" href="pomodoro/aconchego.css?v=75"/>
 <script type="importmap">
 {"imports":{
   "three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js",
@@ -1435,10 +1464,10 @@ button.pill:hover{background:var(--clara)}
         <button class="botao" id="especial-usar" type="button" hidden>Usar</button>
       </div>
     </div>
-    <div id="presente-japao" hidden>
-      <span class="patro-selo" lang="ja" aria-hidden="true">金狸</span>
-      <p><b>Aviso do Japão:</b> neste fim de semana a Kin-Tanuki dobra cada moeda doada para liberar o cenário Japão.</p>
-      <button class="botao mini" id="presente-ver-japao" type="button">Ver a meta</button>
+    <div id="presente-meta" hidden>
+      <span class="patro-selo" id="presente-selo" aria-hidden="true"></span>
+      <p><b id="presente-meta-titulo"></b> <span id="presente-meta-texto"></span></p>
+      <button class="botao mini" id="presente-ver-meta" type="button">Ver a meta</button>
     </div>
     <div class="premio-acoes">
       <button class="botao principal" id="presente-resgatar" type="button">Resgatar</button>
@@ -1471,20 +1500,20 @@ button.pill:hover{background:var(--clara)}
 <div class="fundo-modal" id="modal-doa" hidden>
   <div class="doa-jp" role="dialog" aria-modal="true" aria-labelledby="doa-titulo">
     <header class="doa-topo">
-      <svg class="doa-torii" viewBox="0 0 64 56" aria-hidden="true"><path d="M2 9c10 4 50 4 60 0l-2 8c-9 3-47 3-56 0z" fill="#c8372d"/><rect x="8" y="22" width="48" height="5" rx="1" fill="#c8372d"/><rect x="13" y="15" width="6" height="41" fill="#c8372d"/><rect x="45" y="15" width="6" height="41" fill="#c8372d"/><rect x="29" y="16" width="6" height="8" fill="#a82a22"/><rect x="10" y="52" width="12" height="4" fill="#2b2622"/><rect x="42" y="52" width="12" height="4" fill="#2b2622"/></svg>
+      <span id="doa-emblema" aria-hidden="true"></span>
       <div class="doa-nome">
-        <h2 id="doa-titulo">Japão <span lang="ja">日本</span></h2>
+        <h2 id="doa-titulo"><b id="doa-nome"></b> <span id="doa-palavra"></span></h2>
         <p id="doa-estado">Cenário bloqueado · meta de todos</p>
       </div>
-      <span class="doa-selo" lang="ja" aria-hidden="true">封</span>
+      <span class="doa-selo" id="doa-carimbo" aria-hidden="true"></span>
     </header>
     <div class="doa-corpo">
       <div id="doa-patro" hidden>
-        <span class="patro-selo" lang="ja" aria-hidden="true">金狸</span>
+        <span class="patro-selo" id="patro-selo" aria-hidden="true"></span>
         <p><b id="patro-titulo"></b> <span id="patro-texto"></span></p>
       </div>
       <div class="doa-palco">
-        <img id="doa-gueixa" alt="Gueixa de quimono vermelho segurando um leque" width="460" height="460"/>
+        <img id="doa-figura" alt="" width="460" height="460"/>
         <div class="doa-grafico">
           <strong id="doa-falta"></strong>
           <small id="doa-sub"></small>
@@ -1581,6 +1610,6 @@ button.pill:hover{background:var(--clara)}
   </div>
 </div>
 
-<script type="module" src="pomodoro/app.js?v=74"></script>
+<script type="module" src="pomodoro/app.js?v=75"></script>
 </body>
 </html>

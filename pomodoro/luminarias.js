@@ -3,7 +3,7 @@
 // clima desenha o clarão em volta (`userData.halo`) e a poça de luz no chão ou na parede (`userData.poca`).
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { acesa } from './acabamento.js?v=74';
+import { acesa } from './acabamento.js?v=75';
 
 const TAU = Math.PI * 2, AMBAR = '#ff9440', VELA = '#ff7a2e';
 const BRILHO = 0.5;   // força geral dos clarões e das poças de luz destas luminárias
@@ -250,9 +250,10 @@ const LUGARES = {
 };
 
 export function iluminar(cenario, id) {
-  if (!LUGARES[id]) return;
+  const acender = LUGARES[id] || cenario.luzes;   // os cenários de viagem trazem as suas
+  if (!acender) return;
   const o = oficina(cenario);
-  LUGARES[id](o, cenario);
+  acender(o, cenario);
   cenario.grupo.add(o.g);
   if (!o.anima.length) return;
   const antes = cenario.atualizar;

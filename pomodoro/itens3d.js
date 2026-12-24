@@ -1,9 +1,9 @@
 // Modelos 3D dos itens do catálogo (snacks, diversões, plantas, computadores, pets e seus mimos),
 // as miniaturas usadas no guarda-roupa e na geladeira, e os "emotes" que flutuam sobre os personagens.
 import * as THREE from 'three';
-import { quadrupede } from './bichos.js?v=74';
-import { ITEM } from './catalogo.js?v=74';
-import { criarPersonagem } from './personagem.js?v=74';
+import { quadrupede } from './bichos.js?v=75';
+import { ITEM } from './catalogo.js?v=75';
+import { criarPersonagem } from './personagem.js?v=75';
 
 const TAU = Math.PI * 2;
 const suave = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
@@ -192,6 +192,62 @@ const SNACKS = {
     g.userData.animar = tm => {
       [f1, f2].forEach((f, i) => { const k = (tm * 0.45 + i * 0.5) % 1; f.position.set(Math.sin(k * 6 + i) * 0.01 - 0.01, 0.105 + k * 0.07, 0.01); f.scale.setScalar(0.6 + k); });
     };
+    return g;
+  },
+  // Taco gigante da Don Pimentón: casca dobrada em pé num suporte vermelho, recheio transbordando e a bandeirinha.
+  tacao() {
+    const g = grupo(malha(caixa(0.125, 0.012, 0.06), M('#c8322c', { roughness: 0.5 }), 0, 0.006, 0)), casca = M('#f0b944', { roughness: 0.8, side: THREE.DoubleSide }), ouro = M('#f2c230', { roughness: 0.45 });
+    for (const l of [1, -1]) {
+      g.add(girar(malha(caixa(0.125, 0.034, 0.005), M('#d8402f', { roughness: 0.5 }), 0, 0.026, l * 0.028), l * 0.2));
+      g.add(girar(malha(cil(0.01, 0.01, 0.003, 14), ouro, 0, 0.027, l * 0.0325), Math.PI / 2 + l * 0.2));
+      g.add(girar(malha(new THREE.CylinderGeometry(0.068, 0.068, 0.005, 26, 1, false, -Math.PI / 2, Math.PI), casca, 0, 0.082, l * 0.02), Math.PI / 2 + l * 0.24));
+    }
+    g.add(malha(caixa(0.1, 0.03, 0.024), M('#7a4326', { roughness: 0.95 }), 0, 0.054, 0));
+    const verde = M('#78c257', { roughness: 0.8 }), verde2 = M('#4f9f45', { roughness: 0.8 }), tomate = M('#e5433a', { roughness: 0.45 }), queijo = M('#ffd23f', { roughness: 0.6 });
+    for (let i = 0; i < 11; i++) g.add(bola(i % 2 ? verde : verde2, 0.014, 0.009, 0.013, -0.055 + i * 0.011, 0.079 + Math.sin(i / 10 * Math.PI) * 0.012, (i % 3 - 1) * 0.011));
+    for (let i = 0; i < 6; i++) g.add(girar(malha(caixa(0.011, 0.011, 0.011), tomate, -0.045 + i * 0.018, 0.092 + Math.sin(i / 5 * Math.PI) * 0.01, (i % 2 - 0.5) * 0.018), i, i * 2, 0));
+    for (let i = 0; i < 7; i++) g.add(girar(malha(caixa(0.022, 0.003, 0.004), queijo, -0.045 + i * 0.015, 0.1 + Math.sin(i / 6 * Math.PI) * 0.009, (i % 3 - 1) * 0.009), 0, i * 1.3, 0.3 * (i % 2 ? 1 : -1)));
+    const pim = girar(malha(new THREE.ConeGeometry(0.008, 0.05, 10), M('#d8261f', { roughness: 0.25 }), 0.036, 0.114, 0.006), 0, 0, -1.9);
+    g.add(pim, bola(verde2, 0.007, 0.007, 0.007, 0.013, 0.122, 0.006));
+    g.add(malha(cil(0.0014, 0.0014, 0.085, 6), M('#e8d3a8'), -0.028, 0.132, 0), girar(malha(new THREE.ConeGeometry(0.016, 0.036, 3).scale(1, 1, 0.08), M('#1fa8a0', { roughness: 0.7 }), -0.01, 0.16, 0), 0, 0, -Math.PI / 2));
+    return g;
+  },
+  // Alfajor da Doña Pausa: três bolachas com doce de leite, meia cobertura de chocolate, no papel dourado aberto.
+  alfajor() {
+    const papel = M('#e9b84a', { roughness: 0.3, metalness: 0.4, flatShading: true, side: THREE.DoubleSide }), g = grupo(prato(0.078)), azul = M('#5fa8dc', { roughness: 0.5 });
+    const aberto = new THREE.CylinderGeometry(0.068, 0.045, 0.022, 14, 1, true), p = aberto.attributes.position;
+    for (let i = 0; i < p.count; i++) if (p.getY(i) > 0) { const k = 1 + (i % 2 ? 0.12 : -0.06); p.setXYZ(i, p.getX(i) * k, p.getY(i) + (i % 2 ? 0.004 : -0.003), p.getZ(i) * k); }
+    aberto.computeVertexNormals();
+    g.add(malha(aberto, papel, 0, 0.02, 0), malha(cil(0.045, 0.045, 0.002, 20), papel, 0, 0.0105, 0));
+    const massa = M('#d9a566', { roughness: 0.9 }), doce = M('#b8672a', { roughness: 0.25 }), choco = M('#4a2a1a', { roughness: 0.3 });
+    for (const y of [0.019, 0.041, 0.063]) g.add(malha(cil(0.043, 0.043, 0.012, 28), massa, 0, y, 0));
+    for (const y of [0.03, 0.052]) { g.add(malha(cil(0.044, 0.044, 0.011, 28), doce, 0, y, 0)); for (let i = 0; i < 5; i++) g.add(bola(doce, 0.007, 0.008, 0.005, Math.sin(i * 1.3 + y * 50) * 0.043, y - 0.003, Math.cos(i * 1.3 + y * 50) * 0.043)); }
+    g.add(malha(cil(0.044, 0.0452, 0.008, 28), choco, 0, 0.0725, 0));
+    for (let i = 0; i < 9; i++) { const a = i / 9 * TAU, h = 0.007 + (i * 7 % 5) * 0.003; g.add(bola(choco, 0.0085, h, 0.004, Math.sin(a) * 0.0435, 0.069 - h * 0.5, Math.cos(a) * 0.0435)); }
+    // O selo da casa: um sol de glacê com a pausa no meio
+    g.add(malha(cil(0.021, 0.021, 0.002, 22), M('#fff4dc', { roughness: 0.6 }), 0, 0.0775, 0));
+    for (const s of [-1, 1]) g.add(malha(caixa(0.0055, 0.0024, 0.02), azul, s * 0.0062, 0.0783, 0));
+    for (let i = 0; i < 10; i++) { const a = i / 10 * TAU; g.add(girar(malha(caixa(0.003, 0.002, 0.008), M('#f2c230', { roughness: 0.5 }), Math.sin(a) * 0.029, 0.0775, Math.cos(a) * 0.029), 0, a, 0)); }
+    return g;
+  },
+  // Picolé de polvo da Polvo Norte: cabeça sorridente, oito tentáculos de sabores diferentes, palito e um montinho de gelo.
+  polvole() {
+    const g = grupo(prato(0.066)), gelo = M('#dff6ff', { roughness: 0.1, transparent: true, opacity: 0.85 });
+    for (let i = 0; i < 9; i++) { const a = i * 2.4, r = 0.012 + (i % 3) * 0.016; g.add(girar(malha(caixa(0.02, 0.018, 0.02), gelo, Math.cos(a) * r, 0.019, Math.sin(a) * r), i, i * 1.7, i * 0.6)); }
+    g.add(malha(caixa(0.013, 0.06, 0.006), M('#e2bd84', { roughness: 0.8 }), 0, 0.045, 0));
+    const lilas = M('#9a7be8', { roughness: 0.4 });
+    g.add(bola(lilas, 0.036, 0.042, 0.032, 0, 0.138, 0), bola(M('#c3aefa', { roughness: 0.3 }), 0.01, 0.012, 0.004, -0.013, 0.16, 0.0245));
+    const sabores = ['#ff7fa8', '#ffb347', '#ffe066', '#8fdc7a', '#5fd0d8', '#6a9cf0', '#b57bee', '#ff8a6b'];
+    sabores.forEach((cor, i) => {
+      const a = (i + 0.5) / 8 * TAU, x = Math.sin(a), z = Math.cos(a);
+      const curva = new THREE.CatmullRomCurve3([[0.02, 0.122], [0.034, 0.1], [0.036, 0.08], [0.046, 0.07], [0.056, 0.077]].map(([r, y]) => new THREE.Vector3(x * r, y, z * r * 0.9)));
+      g.add(malha(new THREE.TubeGeometry(curva, 12, 0.0095, 8), M(cor, { roughness: 0.4 })), bola(M(cor, { roughness: 0.4 }), 0.0095, 0.0095, 0.0095, x * 0.056, 0.077, z * 0.0504));
+    });
+    const olho = M('#1d1b1f', { roughness: 0.2 }), branco = M('#ffffff');
+    for (const s of [-1, 1]) g.add(bola(olho, 0.0055, 0.007, 0.004, s * 0.014, 0.137, 0.0305), bola(branco, 0.0019, 0.0022, 0.0015, s * 0.014 - 0.0015, 0.1395, 0.0342), bola(M('#ff9fc4'), 0.005, 0.003, 0.002, s * 0.022, 0.128, 0.0275));
+    g.add(girar(malha(new THREE.TorusGeometry(0.0055, 0.0014, 6, 12, Math.PI), olho, 0, 0.129, 0.0325), 0, 0, Math.PI));
+    // Gorrinho de esquimó: o Polvo mora no Norte
+    g.add(girar(malha(new THREE.TorusGeometry(0.0285, 0.0075, 8, 22), M('#ffffff', { roughness: 1 }), 0, 0.163, 0), Math.PI / 2), malha(new THREE.SphereGeometry(0.027, 18, 9, 0, TAU, 0, Math.PI / 2), M('#e5533d', { roughness: 0.9 }), 0, 0.165, 0), bola(M('#ffffff', { roughness: 1 }), 0.009, 0.009, 0.009, 0, 0.196, 0));
     return g;
   },
   agua: () => copo('#8fd3ff'),
@@ -1607,6 +1663,7 @@ const PETS = {
   neko: bicho(GATO, { cor: '#fbf7f0', cor2: '#ffffff', manchas: '#e8964a', corOlho: '#e8c84a', testa: '#e8964a' })
 };
 
+export const BICHOS = { PETS, PROPS, quadrupede, CAO, GATO };   // para os bichos dos cenários de viagem
 export function criarPet(id) {
   if (!PETS[id]) return null;
   const pet = PETS[id]();
@@ -1926,6 +1983,108 @@ export function fotoGueixa() {
     console.warn('gueixa', e);
   }
   return urlGueixa;
+}
+
+// As outras três figuras dos painéis de doação: a mariachi (México), a dançarina de tango (Buenos Aires) e a sereia
+// (Fundo do mar). Cada uma tem o figurino, a pose e os enfeites que só ela usa. enfeitar(p) devolve o que descartar depois.
+const FIGURAS = {
+  mexico: {
+    char: { pele: '#d9a27a', cabelo: 'trancas', corCabelo: '#1f1512', olhos: 'cilios', corOlhos: '#3a2a1c', maquiagem: 'batom', camisa: '#c2352f', calca: '#2b2622', traje: 'tr_smoking', acessorio: 'sombrero' },
+    pose: { base: 'pe', gesto: 'acenar' }, giro: -0.25, folga: 0.64,
+    enfeitar(p) {
+      const saiu = [], cores = ['#1fb5a8', '#f2c230', '#e23a7a'];
+      for (const [mao, c] of [[p.maoD, 0], [p.maoE, 2]]) {   // maracas
+        const m = new THREE.Group();
+        m.add(malha(cil(0.013, 0.015, 0.12, 10), M('#8a5a3b')), bola(M(cores[c], { roughness: 0.45 }), 0.062, 0.076, 0.062, 0, 0.12, 0));
+        for (const [y, k] of [[0.1, 1.0], [0.12, 1.06], [0.14, 1.0]]) m.add(girar(malha(new THREE.TorusGeometry(0.0595 * k, 0.006, 6, 24), M(cores[1]), 0, y, 0), Math.PI / 2));
+        m.position.set(0, -0.03, 0.03);
+        m.rotation.set(mao === p.maoD ? Math.PI : 0.9, 0, mao === p.maoD ? 1.0 : 0);
+        mao.add(m);
+        saiu.push(m);
+      }
+      const flor = new THREE.Group();   // flor na trança
+      for (let i = 0; i < 6; i++) { const a = i / 6 * TAU; flor.add(bola(M('#ff8a3d', { roughness: 0.7 }), 0.024, 0.024, 0.012, Math.cos(a) * 0.026, Math.sin(a) * 0.026, 0)); }
+      flor.add(bola(M('#ffd84d'), 0.018, 0.018, 0.014, 0, 0, 0.006));
+      flor.position.set(-0.225, -0.03, 0.16);
+      flor.rotation.y = -0.9;
+      p.cabeca.add(flor);
+      return saiu.concat(flor);
+    }
+  },
+  buenosaires: {
+    char: { pele: '#f0c4a0', cabelo: 'coque', corCabelo: '#2a1613', olhos: 'cilios', corOlhos: '#4a6a3a', maquiagem: 'batom', camisa: '#c8242f', calca: '#c8242f', traje: 'tr_gala', acessorio: 'nenhum' },
+    pose: { base: 'pe', gesto: 'tango' }, giro: 0.35, folga: 0.68,
+    enfeitar(p) {
+      const rosa = (s, cor = '#e2303c') => { const g = new THREE.Group(); for (let i = 0; i < 6; i++) { const a = i / 6 * TAU; g.add(bola(M(cor, { roughness: 0.6 }), 0.03 * s, 0.03 * s, 0.018 * s, Math.cos(a) * 0.028 * s, Math.sin(a) * 0.028 * s, 0)); } g.add(bola(M('#a81c2a', { roughness: 0.6 }), 0.022 * s, 0.022 * s, 0.018 * s, 0, 0, 0.012 * s)); return g; };
+      const flor = rosa(1.25), folha = M('#3f8a4a');
+      flor.position.set(0.17, 0.155, 0.17); flor.rotation.y = 0.6;
+      for (const r of [0.6, -0.9]) { const f = bola(folha, 0.045, 0.018, 0.008, Math.cos(r) * 0.06, Math.sin(r) * 0.06, -0.01); f.rotation.z = r; flor.add(f); }
+      p.cabeca.add(flor);
+      const mao = rosa(0.95);   // a rosa de cabo comprido na mão esticada
+      mao.add(girar(malha(cil(0.006, 0.006, 0.2, 7), folha, 0, 0, -0.1), Math.PI / 2));
+      mao.position.set(0.02, -0.05, 0.04); mao.rotation.set(-0.5, 0.35, 0);
+      p.maoE.add(mao);
+      return [flor, mao];
+    }
+  },
+  fundodomar: {
+    char: { pele: '#f7cba4', cabelo: 'longo', corCabelo: '#ff7f6b', olhos: 'brilho', corOlhos: '#1f9f98', maquiagem: 'blush', camisa: '#8f6fe0', calca: '#22a79c', top: 'top_regata', baixo: 'bx_calca', acessorio: 'nenhum' },
+    pose: { base: 'pe', gesto: 'acenar' }, giro: -0.28, folga: 0.76,
+    enfeitar(p) {
+      // Cauda no lugar das pernas: um tubo de escamas que afina, faz a curva e termina em duas nadadeiras.
+      const corpo = p.coxas[0].parent, cauda = new THREE.Group(), n = 26, voltas = 18;
+      p.coxas.forEach(c => { c.visible = false; });
+      const curva = new THREE.CatmullRomCurve3([[0, 0.05, 0], [0, -0.06, 0.012], [-0.01, -0.17, 0.03], [0.02, -0.27, 0.01], [0.1, -0.325, -0.02], [0.2, -0.3, -0.03]].map(v => new THREE.Vector3(...v)));
+      const tubo = new THREE.TubeGeometry(curva, n, 1, voltas, false), pos = tubo.attributes.position, cores = new Float32Array(pos.count * 3), c = new THREE.Vector3(), v = new THREE.Vector3(), A = new THREE.Color('#1f9f98'), B = new THREE.Color('#7ff0d0'), C = new THREE.Color();
+      for (let i = 0; i <= n; i++) {
+        curva.getPoint(i / n, c);
+        const k = i / n, r = 0.128 * (1 - k * k * 0.35) * (1 - k * 0.68) + 0.012;
+        for (let j = 0; j <= voltas; j++) { const q = i * (voltas + 1) + j; v.fromBufferAttribute(pos, q).sub(c).multiplyScalar(r); v.z *= 0.86; v.add(c); pos.setXYZ(q, v.x, v.y, v.z); C.lerpColors(A, B, (i + j) % 2 ? 0.55 : 0.08 + k * 0.3); C.toArray(cores, q * 3); }
+      }
+      tubo.setAttribute('color', new THREE.BufferAttribute(cores, 3));
+      tubo.computeVertexNormals();
+      const m = new THREE.Mesh(tubo, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.35 }));
+      cauda.add(m);
+      for (const s of [-1, 1]) { const f = bola(M('#5fe0c4', { roughness: 0.4 }), 0.105, 0.045, 0.014, 0.255 + (s < 0 ? 0.02 : -0.005), -0.27 + s * 0.062, -0.03); f.rotation.z = s * 0.72; cauda.add(f); }
+      cauda.add(girar(malha(new THREE.TorusGeometry(0.118, 0.014, 8, 26), M('#f5c04a', { roughness: 0.35, metalness: 0.4 }), 0, 0.045, 0), Math.PI / 2));
+      cauda.children[cauda.children.length - 1].scale.y = 0.88;
+      corpo.add(cauda);
+      // Tiara de conchas com uma estrela-do-mar, e a pérola na mão
+      const tiara = new THREE.Group();
+      for (let i = -3; i <= 3; i++) { const a = i * 0.36, q = bola(M(i % 2 ? '#fff0e0' : '#ffb3c8', { roughness: 0.4 }), 0.034, 0.038, 0.018, Math.sin(a) * 0.235, 0.17 - Math.abs(i) * 0.016, Math.cos(a) * 0.235 - 0.03); q.rotation.y = a; tiara.add(q); }
+      const est = new THREE.Group();
+      for (let i = 0; i < 5; i++) { const a = i / 5 * TAU + Math.PI / 2, q = bola(M('#ffd23f', { roughness: 0.5 }), 0.036, 0.015, 0.012, Math.cos(a) * 0.025, Math.sin(a) * 0.025, 0); q.rotation.z = a; est.add(q); }
+      est.position.set(0.0, 0.215, 0.225); est.rotation.x = -0.4;
+      tiara.add(est);
+      p.cabeca.add(tiara);
+      const perola = grupo(bola(M('#fff4fb', { roughness: 0.12, metalness: 0.15 }), 0.05, 0.05, 0.05, 0, -0.065, 0.03));
+      p.maoE.add(perola);
+      return [cauda, tiara, perola];
+    }
+  }
+};
+const urlsFigura = {};
+export function fotoFigura(id) {
+  if (id === 'japao') return fotoGueixa();
+  const f = FIGURAS[id];
+  if (!f || urlsFigura[id] !== undefined) return urlsFigura[id] || '';
+  urlsFigura[id] = '';
+  try {
+    if (!estudio) estudio = prepararEstudio();
+    const p = criarPersonagem(f.char, { pronto: true });
+    p.atualizar(0.6, 0, f.pose);
+    const saiu = f.enfeitar(p), { r } = estudio;
+    p.grupo.rotation.y = f.giro;
+    p.grupo.updateMatrixWorld(true);
+    const cx = new THREE.Box3();
+    p.grupo.traverseVisible(o => { if (o.isMesh) cx.expandByObject(o); });
+    r.setSize(460, 460, false);
+    urlsFigura[id] = fotografar(p.grupo, cx.getCenter(new THREE.Vector3()), cx.getSize(new THREE.Vector3()).length() / 2 * f.folga, [0.18, 0.12, 1]);
+    r.setSize(TAM, TAM, false);
+    saiu.forEach(descartarObjeto);
+    p.descartar();
+  } catch (e) { console.warn('figura', id, e); }
+  return urlsFigura[id];
 }
 
 export function fotoDe(chave, criar, centro, raio, soCache = false) {

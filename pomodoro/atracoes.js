@@ -3,9 +3,9 @@
 // gente faz junto; com o pintor a gente pinta o mural; e os carrinhos de comida (cachorro-quente,
 // coffee break, tacos e pipoca) servem um lanche para quem chegar.
 import * as THREE from 'three';
-import { criarPersonagem } from './personagem.js?v=74';
-import { criarItem, criarPet, criarProp, descartarObjeto } from './itens3d.js?v=74';
-import { sombrasDeContato, sombraDePessoa } from './acabamento.js?v=74';
+import { criarPersonagem } from './personagem.js?v=75';
+import { criarItem, criarPet, criarProp, descartarObjeto } from './itens3d.js?v=75';
+import { sombrasDeContato, sombraDePessoa } from './acabamento.js?v=75';
 
 const TAU = Math.PI * 2;
 const M = (cor, o) => new THREE.MeshStandardMaterial(Object.assign({ color: cor, roughness: 0.8 }, o));

@@ -177,7 +177,7 @@ function varal(g, luzes, a, b, barriga, paraMundo) {
 }
 
 export function enfeitarNatal(cenario, id) {
-  const cfg = ONDE[id];
+  const cfg = ONDE[id] || (cenario && cenario.natal);
   if (!cfg || !cenario || !cenario.grupo) return;
   const g = new THREE.Group(), luzes = criarLuzes(), V = new THREE.Vector3();
   g.name = 'natal';

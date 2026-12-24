@@ -139,7 +139,7 @@ function criarHalos(g, piso) {
 
 // cena: para o reflexo do ambiente (environmentIntensity) · renderer: exposição geral (escurece à noite).
 export function criarClima(cenario, id, cena, renderer) {
-  const tabela = CLIMA[id] || CLIMA.casa, g = cenario.grupo;
+  const tabela = CLIMA[id] || cenario.clima || CLIMA.casa, g = cenario.grupo;
   const hemis = [], sois = [], lampadas = [], tetos = [];
   // O valor original fica guardado na cena: ao trocar de cenário na pausa longa ele já está escurecido.
   if (cena && cena.userData.ambBase == null) cena.userData.ambBase = cena.environmentIntensity;
@@ -257,6 +257,7 @@ export function criarClima(cenario, id, cena, renderer) {
       geoV.attributes.color.needsUpdate = true;
     }
     if (halos) halos.atualizar(a.halo, t);
+    if (cenario.anoitecer) cenario.anoitecer(Math.max(0, (a.halo - 0.4) / 0.6));   // 0 de dia, 1 na noite: janelas acesas
     brilho.color.copy(a.brilhoCor);
     brilho.intensity = a.brilhoI * (1 + Math.sin(t * 2.3) * 0.04 + Math.sin(t * 5.1) * 0.03);
   }

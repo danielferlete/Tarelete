@@ -4,7 +4,7 @@
 // (quem encontra o seu ocupado vai para o próximo livre: a conta é feita em app.js, etapasDoTreino).
 
 import * as THREE from 'three';
-import { PECAS } from './cenarios.js?v=74';
+import { PECAS } from './cenarios.js?v=75';
 
 const { M, MAD, acesa, B, malha, caixa, cil, esf, cone, gira, haste, suave, mover, marcador } = PECAS;
 
@@ -614,8 +614,9 @@ const ESTACOES = {
   }
 };
 
+export const AJUDA = { metal, ferro, textura, tabuas, maosEm };
 export function montarTreino(cenario, id) {
-  const cfg = ESTACOES[id];
+  const cfg = ESTACOES[id] || cenario.estacao;
   if (!cfg || cenario.treino) return;
   const [cx, cz] = cfg.centro, [w, d] = cfg.area;
   // A estação pode estar girada no cenário: mundo() leva um ponto dela para o cenário.

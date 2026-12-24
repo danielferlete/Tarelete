@@ -3,10 +3,10 @@
 // Tudo é gerado por código: nenhuma imagem ou modelo externo.
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
-import { criarPet } from './itens3d.js?v=74';
-import { criarGuia } from './navegacao.js?v=74';
-import { criarAgua, molharAreia, alturaDaMalha } from './agua.js?v=74';
-import { madeira as MAD, pintarMadeira, veiosNaPeca, sombrasDeContato, sombraDePet, acesa } from './acabamento.js?v=74';
+import { criarPet } from './itens3d.js?v=75';
+import { criarGuia } from './navegacao.js?v=75';
+import { criarAgua, molharAreia, alturaDaMalha } from './agua.js?v=75';
+import { madeira as MAD, pintarMadeira, veiosNaPeca, sombrasDeContato, sombraDePet, acesa } from './acabamento.js?v=75';
 
 // Gira um ângulo até outro pelo lado mais curto.
 const giraPara = (a, b, k) => { let d = (b - a) % (Math.PI * 2); if (d > Math.PI) d -= Math.PI * 2; if (d < -Math.PI) d += Math.PI * 2; return a + d * Math.min(1, k); };
@@ -2730,4 +2730,6 @@ export const CENARIOS = {
 };
 
 export { sombrasDeContato };
+// O que um cenário precisa além das peças: usado pelos cenários de viagem (viagens/).
+export const KIT = { registro, quadroDePe, lousaDePe, instalarCantinho, ESTILOS_CANTINHO, telao, ceu, sol, nuvem, bando, rng, telescopio, bichoCenario };
 export const PECAS = { M, MAD, acesa, B, malha, caixa, cil, esf, cone, gira, haste, suave, mover, marcador };

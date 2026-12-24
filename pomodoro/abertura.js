@@ -1,11 +1,13 @@
-// Abertura do Japão: uma cena de anime de 10 segundos na primeira vez que a pessoa entra no cenário.
+// Aberturas: uma cena de desenho de 10 segundos na primeira vez que a pessoa entra num cenário de meta.
+// Aqui estão o Jorge, as ferramentas de desenho e de som, a tela e a cena do Japão; as dos outros cenários ficam em
+// viagens/abertura-*.js. No Japão:
 // O Jorge (o gato da loja) sobe na mesa, fecha o notebook, derruba o copo e sai correndo pelo cenário.
 // Tudo é desenhado aqui, em canvas, e a música é original, tocada pelo sintetizador do navegador
 // (koto, shakuhachi e taikô): não há vídeo, imagem nem áudio de fora.
 
-export const DURACAO = 10.4;
-const W = 1600, H = 900, TRACO = '#2b1712';
-const COR = { pelo: '#8f7f68', sombra: '#6b5c4a', listra: '#372c24', claro: '#fbf4e8', claroS: '#ddcfbf', rosa: '#e79a8d', nariz: '#cf7565' };
+const DURACAO = 10.4;
+export const W = 1600, H = 900, TRACO = '#2b1712';
+export const COR = { pelo: '#8f7f68', sombra: '#6b5c4a', listra: '#372c24', claro: '#fbf4e8', claroS: '#ddcfbf', rosa: '#e79a8d', nariz: '#cf7565' };
 // Cortes da cena (segundos)
 const C1 = 0, C2 = 2.3, C3 = 3.7, C4 = 5.1, C5 = 6.9, C6 = 8.3;
 const PULO = 0.75, POUSO = 1.3, FECHA = 4.35, TOMBA = 6.1;
@@ -88,6 +90,7 @@ function cara(c, x, y, s, o = {}) {
     c.lineWidth = g; c.beginPath(); c.moveTo(a, b); c.lineTo(d, e); c.stroke();
   }
   c.globalAlpha = 0.45; for (const l of [-1, 1]) { elipse(c, l * 72, 42, 15, 8); c.fillStyle = COR.rosa; c.fill(); } c.globalAlpha = 1;
+  if (o.rubor) { c.globalAlpha = 0.62 * o.rubor; c.fillStyle = '#e8321f'; c.fillRect(-140, -120, 280, 240); c.globalAlpha = 1; }   // pimenta
   c.restore();
   olho(c, -1, o); olho(c, 1, o);
   caminho(c, [[-11, 33], [0, 28, 11, 33], [7, 45, 0, 46], [-7, 45, -11, 33]], true); pinta(c, COR.nariz, 4);
@@ -99,6 +102,7 @@ function cara(c, x, y, s, o = {}) {
     if (o.boca === 'sorriso') { caminho(c, [[12, 58], [16, 69], [21, 55]], true); pinta(c, '#fff', 3); }
   }
   for (const l of [-1, 1]) for (const [a, b] of [[36, 24], [44, 44], [50, 62]]) { caminho(c, [[l * 58, a], [l * 110, a - 6, l * 158, b - 14]]); pinta(c, null, 5, 'rgba(43,23,18,.4)'); pinta(c, null, 2.6, '#fffaf0'); }
+  if (o.sobre) o.sobre(c);   // chapéu, capacete ou o que estiver na boca, nas medidas da cabeça
   if (o.suor) { caminho(c, [[104, -92], [128, -62, 112, -52], [94, -52, 104, -92]], true); pinta(c, '#bfe6ff', 4); }
   c.restore();
 }
@@ -417,27 +421,30 @@ function corte6(c, t) {   // o título
   if (l > 0.95) cara(c, emPe ? 1240 : 1450, (emPe ? 1010 : 985) - 150 * u, emPe ? 0.75 : 1.2, { olhar: [-0.9, -0.5], boca: 'sorriso', gira: -0.12, palpebra: l > 1.62 && l < 1.74 ? 1 : 0 });
 }
 
-let emPe = false;   // tela em pé: a cena vira uma faixa de cinema
-export function desenhar(cv, t) {
-  preparar();
+export let emPe = false;   // tela em pé: a cena vira uma faixa de cinema
+export let vista = W;      // quanto da largura da cena cabe na tela
+// Um roteiro: { duracao, titulo (segundo em que entra o letreiro final), cortes: [[até, desenha(c, t)], …], preparar(),
+//   musica(banda), aria, entrar: [palavra grande, texto do botão, idioma], letras: [[família do Google Fonts, texto], …] se usar outra além da Nunito }
+export function desenhar(cv, t, r = JAPAO) {
+  if (r.preparar) r.preparar();
   const c = cv.getContext('2d'), w = cv.width, h = cv.height;
   emPe = w / h < 1.3;
   c.setTransform(1, 0, 0, 1, 0, 0);
   c.fillStyle = '#120b0a'; c.fillRect(0, 0, w, h);
   // Deitada, cobre a tela; em pé, vira uma faixa de cinema com o centro da cena.
   const e = emPe ? Math.min(w / 1180, h / H) : Math.max(w / W, h / H);
+  vista = Math.min(W, w / e);
   c.translate(w / 2, h / 2); c.scale(e, e); c.translate(-W / 2, -H / 2);
   c.save(); c.beginPath(); c.rect(0, 0, W, H); c.clip();
-  if (t < C2) corte1(c, t); else if (t < C3) corte2(c, t); else if (t < C4) corte3(c, t); else if (t < C5) corte4(c, t); else if (t < C6) corte5(c, t); else corte6(c, t);
-  for (const k of [C2, C3, C4, C5, C6]) { const d = t - k; if (d >= 0 && d < 0.09) { c.fillStyle = `rgba(255,255,255,${0.8 * (1 - d / 0.09)})`; c.fillRect(0, 0, W, H); } }
+  (r.cortes.find(([ate]) => t < ate) || r.cortes[r.cortes.length - 1])[1](c, t);
+  for (const [k] of r.cortes) { const d = t - k; if (d >= 0 && d < 0.09) { c.fillStyle = `rgba(255,255,255,${0.8 * (1 - d / 0.09)})`; c.fillRect(0, 0, W, H); } }
   if (t < 0.25) { c.fillStyle = `rgba(18,11,10,${1 - t / 0.25})`; c.fillRect(0, 0, W, H); }
   c.restore();
 }
 
 // ───────── Música ─────────
-// Escala in-sen/hirajoshi em Ré, composta para os cortes da cena: mistério, a batida da tampa, o copo,
-// a corrida com o taikô e a frase final do título.
-function tocar(ctx, destino, t0, de = 0) {   // de: começa a partir deste segundo da cena
+// Cada roteiro compõe a sua com estes instrumentos. de: começa a partir deste segundo da cena.
+function tocar(r, ctx, destino, t0, de = 0) {
   t0 -= de;
   const sr = ctx.sampleRate, hz = m => 440 * Math.pow(2, (m - 69) / 12), cordas = {};
   const mestre = ctx.createGain(); mestre.gain.value = 0.62;
@@ -489,6 +496,58 @@ function tocar(ctx, destino, t0, de = 0) {   // de: começa a partir deste segun
   function sino(t, f, v, dur = 1.1) { if (t < de) return; for (const [k, w] of [[1, 1], [2.76, 0.5], [5.4, 0.25]]) { const o = ctx.createOscillator(), g = ctx.createGain(), a = t0 + t; o.frequency.value = f * k; g.gain.setValueAtTime(v * w, a); g.gain.exponentialRampToValueAtTime(0.0004, a + dur / k); o.connect(g); g.connect(mestre); g.connect(eco); o.start(a); o.stop(a + dur); } }
   const madeira = (t, v = 0.3) => { sopro(t, 0.05, v, 'bandpass', 1500); sino(t, 1050, v * 0.25, 0.09); };
 
+  // Violão: a mesma corda, com menos brilho e mais curta. acorde(t, notas, v, sobe): a mão que varre as cordas.
+  const violao = (t, m, v = 0.4) => koto(t, m, v);
+  const acorde = (t, notas, v = 0.3, passo = 0.012) => notas.forEach((m, i) => koto(t + i * passo, m, v));
+  // Trompete: serra filtrada que abre no ataque, com um vibrato no fim da nota.
+  function trompete(t, m, dur, v = 0.14) {
+    if (t < de) return;
+    const f = hz(m), a = t0 + t, g = ctx.createGain(), q = ctx.createBiquadFilter(), vib = ctx.createOscillator(), gv = ctx.createGain();
+    q.type = 'lowpass'; q.Q.value = 1.2; q.frequency.setValueAtTime(f * 1.5, a); q.frequency.linearRampToValueAtTime(f * 5.5, a + 0.05); q.frequency.linearRampToValueAtTime(f * 3.2, a + dur);
+    vib.frequency.value = 5.8; gv.gain.setValueAtTime(0, a); gv.gain.setValueAtTime(0, a + dur * 0.35); gv.gain.linearRampToValueAtTime(f * 0.011, a + dur * 0.8); vib.connect(gv);
+    g.gain.setValueAtTime(0.0001, a); g.gain.linearRampToValueAtTime(v, a + 0.025); g.gain.linearRampToValueAtTime(v * 0.72, a + Math.min(0.12, dur * 0.5)); g.gain.setValueAtTime(v * 0.72, a + dur * 0.75); g.gain.exponentialRampToValueAtTime(0.0005, a + dur);
+    for (const [k, w] of [[1, 1], [1.004, 0.6]]) { const o = ctx.createOscillator(), w1 = ctx.createGain(); o.type = 'sawtooth'; o.frequency.value = f * k; gv.connect(o.frequency); w1.gain.value = w; o.connect(w1).connect(q); o.start(a); o.stop(a + dur + 0.05); }
+    q.connect(g); g.connect(mestre); g.connect(eco); vib.start(a); vib.stop(a + dur + 0.05);
+  }
+  // Fole (bandoneón): duas palhetas um pouquinho desafinadas, com o ar entrando devagar ou de golpe.
+  function fole(t, m, dur, v = 0.1, golpe = false) {
+    if (t < de) return;
+    const f = hz(m), a = t0 + t, g = ctx.createGain(), q = ctx.createBiquadFilter(); q.type = 'lowpass'; q.frequency.value = Math.min(5200, f * 7); q.Q.value = 0.7;
+    g.gain.setValueAtTime(0.0001, a); g.gain.linearRampToValueAtTime(v, a + (golpe ? 0.012 : 0.07)); g.gain.linearRampToValueAtTime(v * (golpe ? 0.4 : 0.9), a + dur * 0.8); g.gain.exponentialRampToValueAtTime(0.0005, a + dur);
+    for (const [tipo, k, w] of [['sawtooth', 1.003, 0.55], ['square', 0.997, 0.4], ['square', 2.004, 0.16]]) { const o = ctx.createOscillator(), w1 = ctx.createGain(); o.type = tipo; o.frequency.value = f * k; w1.gain.value = w; o.connect(w1).connect(q); o.start(a); o.stop(a + dur + 0.04); }
+    q.connect(g); g.connect(mestre); g.connect(eco);
+  }
+  // Marimba: senoide curta com o quarto harmônico no toque da baqueta.
+  function marimba(t, m, v = 0.3, dur = 0.5) {
+    if (t < de) return;
+    const f = hz(m), a = t0 + t;
+    for (const [k, w, d] of [[1, 1, dur], [3.93, 0.28, dur * 0.3], [9.2, 0.08, 0.05]]) { const o = ctx.createOscillator(), g = ctx.createGain(); o.frequency.value = f * k; g.gain.setValueAtTime(0.0001, a); g.gain.linearRampToValueAtTime(v * w, a + 0.004); g.gain.exponentialRampToValueAtTime(0.0004, a + d); o.connect(g); g.connect(mestre); g.connect(eco); o.start(a); o.stop(a + d + 0.02); }
+  }
+  // Véu: acorde longo e macio, de fundo.
+  function veu(t, notas, dur, v = 0.05) {
+    if (t < de) return;
+    const a = t0 + t, g = ctx.createGain(), q = ctx.createBiquadFilter(); q.type = 'lowpass'; q.frequency.setValueAtTime(500, a); q.frequency.linearRampToValueAtTime(1700, a + dur * 0.5); q.frequency.linearRampToValueAtTime(500, a + dur);
+    g.gain.setValueAtTime(0.0001, a); g.gain.linearRampToValueAtTime(v, a + Math.min(0.5, dur * 0.3)); g.gain.setValueAtTime(v, a + dur * 0.65); g.gain.linearRampToValueAtTime(0.0001, a + dur);
+    for (const m of notas) for (const k of [0.997, 1.003]) { const o = ctx.createOscillator(); o.type = 'triangle'; o.frequency.value = hz(m) * k; o.connect(q); o.start(a); o.stop(a + dur + 0.03); }
+    q.connect(g); g.connect(mestre); g.connect(eco);
+  }
+  // Tom que escorrega: bolha (sobe), mola, uivo, tombo.
+  function escorrega(t, f1, f2, dur, v = 0.16, tipo = 'sine') {
+    if (t < de) return;
+    const o = ctx.createOscillator(), g = ctx.createGain(), a = t0 + t; o.type = tipo; o.frequency.setValueAtTime(f1, a); o.frequency.exponentialRampToValueAtTime(f2, a + dur);
+    g.gain.setValueAtTime(0.0001, a); g.gain.linearRampToValueAtTime(v, a + 0.012); g.gain.exponentialRampToValueAtTime(0.0005, a + dur); o.connect(g); g.connect(mestre); g.connect(eco); o.start(a); o.stop(a + dur + 0.03);
+  }
+  const bolha = (t, v = 0.12, f = 420) => escorrega(t, f, f * 2.6, 0.09, v);
+  const chocalho = (t, v = 0.12) => sopro(t, 0.055, v, 'highpass', 5200);
+
+  r.musica({ koto, violao, acorde, flauta, taiko, sopro, sino, madeira, trompete, fole, marimba, veu, escorrega, bolha, chocalho });
+  const fim = r.duracao;
+  mestre.gain.setValueAtTime(0.62, t0 + fim - 0.4); mestre.gain.linearRampToValueAtTime(0.0001, t0 + fim + 0.5);
+  return () => { const a = ctx.currentTime; mestre.gain.cancelScheduledValues(a); mestre.gain.setValueAtTime(mestre.gain.value, a); mestre.gain.linearRampToValueAtTime(0, a + 0.2); setTimeout(() => teto.disconnect(), 400); };
+}
+// Japão: escala in-sen/hirajoshi em Ré, composta para os cortes da cena: mistério, a batida da tampa, o copo,
+// a corrida com o taikô e a frase final do título.
+function musicaJapao({ koto, flauta, taiko, sopro, sino, madeira }) {
   // Ré menor japonês: Ré Mi♭ Sol Lá Si♭
   [[0.05, 62], [0.05, 50], [0.3, 69], [0.55, 70], [0.8, 74], [0.92, 75], [1.04, 79], [1.16, 81]].forEach(([t, m]) => koto(t, m, 0.5));   // sobe junto com o pulo
   taiko(POUSO, 0.9); koto(POUSO, 50, 0.6); koto(POUSO + 0.02, 57, 0.5);
@@ -510,10 +569,17 @@ function tocar(ctx, destino, t0, de = 0) {   // de: começa a partir deste segun
   flauta(C6 + 0.22, 74, 0.42, 0.19); flauta(C6 + 0.64, 75, 0.22, 0.17, 0); flauta(C6 + 0.86, 74, 0.2, 0.17, 0); flauta(C6 + 1.06, 69, 1.0, 0.2, 1);
   [[0.7, 67], [0.85, 70], [1.0, 74], [1.35, 81], [1.48, 86]].forEach(([t, m]) => koto(C6 + t, m, 0.4));
   taiko(C6 + 1.42, 0.7, 70); madeira(C6 + 1.42, 0.5); koto(C6 + 1.75, 62, 0.4); koto(C6 + 1.78, 50, 0.45);
-  mestre.gain.setValueAtTime(0.62, t0 + DURACAO - 0.4); mestre.gain.linearRampToValueAtTime(0.0001, t0 + DURACAO + 0.5);
-  return () => { const a = ctx.currentTime; mestre.gain.cancelScheduledValues(a); mestre.gain.setValueAtTime(mestre.gain.value, a); mestre.gain.linearRampToValueAtTime(0, a + 0.2); setTimeout(() => teto.disconnect(), 400); };
 }
+export const JAPAO = {
+  duracao: DURACAO, titulo: C6, preparar, musica: musicaJapao,
+  cortes: [[C2, corte1], [C3, corte2], [C4, corte3], [C5, corte4], [C6, corte5], [DURACAO, corte6]],
+  aria: 'Abertura do Japão: o gato Jorge sobe na mesa, fecha o notebook, derruba o copo e sai correndo. Bem-vindo ao Japão.',
+  entrar: ['日本', 'Entrar no Japão', 'ja'],
+  letras: [['Yuji Boku', '日本ようこそ'], ['Reggae One', 'トンッニヤリパタバシャーツダ!']]
+};
 export { tocar as tocarMusica };
+// As ferramentas para as aberturas dos outros cenários.
+export { pi, sen, cos, lim, mix, faixa, suave, sai, passa, acaso, caminho, pinta, tubo, elipse, cara, gato, perna, sentado, galope, estouro, raios, camera };
 
 // ───────── A tela ─────────
 
@@ -526,25 +592,29 @@ const CSS = `
 #abertura .pular:hover{background:rgba(18,11,10,.85)}
 #abertura .comecar{inset:0;margin:auto;width:min(330px,84vw);height:190px;border-radius:14px;background:#f8eeda;color:#2b1712;font-size:17px;box-shadow:0 5px 0 #b98f5c,0 18px 40px rgba(0,0,0,.5)}
 #abertura .comecar b{display:block;margin-bottom:8px;font:400 62px "Yuji Boku","Yu Mincho",serif;color:#c62a1c}
+#abertura .comecar b:not([lang=ja]){font:900 44px Nunito,system-ui,sans-serif;margin-bottom:10px}
 #abertura button:focus-visible{outline:3px solid #ffd35c;outline-offset:3px}`;
 let aberta = false;
 
 // pegarCtx(): AudioContext da página (ou null). som: tocar a música? aoFim(): chamado uma vez, quando a cena termina ou é pulada.
-export async function abrirJapao({ pegarCtx, som = true, aoFim }) {
+export async function abrirAbertura(r, { pegarCtx, som = true, aoFim }) {
   if (aberta) return;
   aberta = true;
   if (!document.getElementById('abertura-css')) {
     const st = document.head.appendChild(document.createElement('style')); st.id = 'abertura-css'; st.textContent = CSS;
-    for (const [f, txt] of [['Yuji+Boku', '日本ようこそ'], ['Reggae+One', 'トンッニヤリパタバシャーツダ!']]) {
-      const l = document.head.appendChild(document.createElement('link')); l.rel = 'stylesheet';
-      l.href = `https://fonts.googleapis.com/css2?family=${f}&text=${encodeURIComponent(txt)}&display=block`;
-    }
+  }
+  // Letras que só esta cena usa (as outras cenas escrevem com a Nunito, que a página já tem).
+  for (const [f, txt] of r.letras || []) {
+    const id = 'letra-' + f.replace(' ', '-');
+    if (document.getElementById(id)) continue;
+    const l = document.head.appendChild(document.createElement('link')); l.id = id; l.rel = 'stylesheet';
+    l.href = `https://fonts.googleapis.com/css2?family=${f.replace(' ', '+')}&text=${encodeURIComponent(txt)}&display=block`;
   }
   // Quem pede menos movimento no sistema vê só o título, sem correria nem clarões.
-  const calma = matchMedia('(prefers-reduced-motion:reduce)').matches ? C6 : 0;
+  const calma = matchMedia('(prefers-reduced-motion:reduce)').matches ? r.titulo : 0;
   const foco = document.activeElement, atras = [...document.body.children].filter(e => !e.inert), tela = document.createElement('div'), cv = document.createElement('canvas'), pular = document.createElement('button');
   tela.id = 'abertura'; tela.setAttribute('role', 'dialog'); tela.setAttribute('aria-modal', 'true');
-  tela.setAttribute('aria-label', 'Abertura do Japão: o gato Jorge sobe na mesa, fecha o notebook, derruba o copo e sai correndo. Bem-vindo ao Japão.');
+  tela.setAttribute('aria-label', r.aria);
   pular.className = 'pular'; pular.type = 'button'; pular.textContent = 'Pular';
   tela.append(cv, pular); document.body.appendChild(tela); for (const e of atras) e.inert = true;
   pular.focus({ preventScroll: true });
@@ -558,27 +628,27 @@ export async function abrirJapao({ pegarCtx, som = true, aoFim }) {
     if (parar) parar();
     for (const e of atras) e.inert = false;
     tela.classList.add('sai');
-    setTimeout(() => { tela.remove(); aberta = false; if (foco && foco.focus) foco.focus({ preventScroll: true }); }, 600);
+    setTimeout(() => { tela.remove(); aberta = false; const a = document.activeElement; if (foco && foco.focus && (!a || a === document.body)) foco.focus({ preventScroll: true }); }, 600);
     if (aoFim) aoFim();
   }
   pular.onclick = fim;
   addEventListener('resize', medir); addEventListener('keydown', tecla, true); medir();
   // As letras precisam estar prontas; sem rede, a cena segue com as do sistema.
-  const letras = new Promise(r => setTimeout(r, 120)).then(() => Promise.all([document.fonts.load('40px "Yuji Boku"', '日本ようこそ'), document.fonts.load('40px "Reggae One"', 'Bem-vindo ao Japãoパタンッ')])).catch(() => {});
+  const letras = new Promise(r => setTimeout(r, 120)).then(() => Promise.all([document.fonts.load('900 40px Nunito', r.entrar[1]), ...(r.letras || []).map(([f, txt]) => document.fonts.load(`40px "${f}"`, txt))])).catch(() => {});
   await Promise.race([letras, new Promise(r => setTimeout(r, 1800))]);
   let ctx = pegarCtx();
   if (som && !(ctx && ctx.state === 'running') && !acabou) {
-    // O navegador só libera som depois de um clique na página (quem recarrega já no Japão ainda não clicou).
-    const b = document.createElement('button'); b.className = 'comecar'; b.type = 'button'; b.innerHTML = '<b lang="ja">日本</b>Entrar no Japão';
+    // O navegador só libera som depois de um clique na página (quem recarrega já no cenário ainda não clicou).
+    const b = document.createElement('button'); b.className = 'comecar'; b.type = 'button'; const palavra = document.createElement('b'); [palavra.textContent, , palavra.lang] = r.entrar; b.append(palavra, r.entrar[1]);
     tela.appendChild(b); b.focus({ preventScroll: true });
     await new Promise(r => { b.onclick = r; const v = setInterval(() => { if (acabou) { clearInterval(v); r(); } }, 200); });
     b.remove(); ctx = pegarCtx();
     if (ctx && ctx.state !== 'running') await Promise.race([ctx.resume().catch(() => {}), new Promise(r => setTimeout(r, 500))]);
   }
   if (acabou) return;
-  if (som && ctx && ctx.state === 'running') { try { parar = tocar(ctx, ctx.destination, ctx.currentTime + 0.06, calma); } catch (e) { console.warn('abertura', e); } }
+  if (som && ctx && ctx.state === 'running') { try { parar = tocar(r, ctx, ctx.destination, ctx.currentTime + 0.06, calma); } catch (e) { console.warn('abertura', e); } }
   inicio = performance.now() + 60;
-  vigia = setTimeout(fim, (DURACAO - calma) * 1000 + 100);   // aba escondida não desenha: a cena acaba mesmo assim
-  const quadro = () => { if (acabou) return; desenhar(cv, lim(calma + (performance.now() - inicio) / 1000, 0, DURACAO)); raf = requestAnimationFrame(quadro); };
+  vigia = setTimeout(fim, (r.duracao - calma) * 1000 + 100);   // aba escondida não desenha: a cena acaba mesmo assim
+  const quadro = () => { if (acabou) return; desenhar(cv, lim(calma + (performance.now() - inicio) / 1000, 0, r.duracao), r); raf = requestAnimationFrame(quadro); };
   quadro();
 }

@@ -1,8 +1,8 @@
 // Personagem "chibi" (cabeça grande, corpo curto), montado só com primitivas do three.js.
 // Origem do grupo = ponto do chão onde ele está; o personagem olha para +Z.
 import * as THREE from 'three';
-import { ITENS } from './catalogo.js?v=74';
-import { resolverRoupa, texturaRoupa, texturaTatuagem, VOLTA_INTEIRA, misturar } from './roupas.js?v=74';
+import { ITENS } from './catalogo.js?v=75';
+import { resolverRoupa, texturaRoupa, texturaTatuagem, VOLTA_INTEIRA, misturar } from './roupas.js?v=75';
 
 export const PELES = ['#ffe3cc', '#f7cba4', '#e3ab7e', '#c98a5a', '#9c623c', '#6d4329'];
 export const CORES_CABELO = ['#1f1b1b', '#4b2e1f', '#8b5a2b', '#d6a544', '#b8402a', '#e9e5dd', '#7b61ff', '#ff7eb6', '#27a69a'];
@@ -10,7 +10,7 @@ export const CORES_ROUPA = ['#e5533d', '#f2a03d', '#f4d35e', '#58b368', '#2a9d8f
 export const CORES_CALCA = ['#2f3b52', '#4a5568', '#6b4f3a', '#1f1f24', '#c9b28a', '#5a7d5a', '#8a3b3b', '#f5f1e8', '#4a90d9'];
 export const CORES_ACESSORIO = ['#e5533d', '#f2a03d', '#f4d35e', '#58b368', '#2a9d8f', '#3d7fd9', '#2f3b52', '#6a4bc4', '#ff8fab', '#f5f1e8', '#8b5a2b', '#22252e'];
 // Acessórios que aceitam cor: a cor que vem de fábrica e o nome do pedaço que muda.
-export const ACESSORIO_COR = { bone: ['#e5533d', 'Cor do boné'], gorro: ['#3d7fd9', 'Cor do gorro'], chapeu: ['#e5533d', 'Cor da fita do chapéu'], mago: ['#6a4bc4', 'Cor do chapéu de mago'] };
+export const ACESSORIO_COR = { bone: ['#e5533d', 'Cor do boné'], gorro: ['#3d7fd9', 'Cor do gorro'], chapeu: ['#e5533d', 'Cor da fita do chapéu'], sombrero: ['#c2352f', 'Cor do sombrero'], tango: ['#2c2f3a', 'Cor do chapéu de tango'], mago: ['#6a4bc4', 'Cor do chapéu de mago'] };
 export const CORES_OLHOS = ['#1c1c22', '#5a3a22', '#a8672c', '#2f6fb5', '#49b0d8', '#2f8f5b', '#8fae3c', '#7a55c7', '#7d8794', '#d0497a'];
 export const CABELOS = [
   ['curto', 'Curto'], ['lateral', 'Repartido'], ['tigela', 'Tigela'], ['raspado', 'Raspado'], ['topete', 'Topete'], ['espetado', 'Espetado'],
@@ -113,7 +113,7 @@ const geo = (chave, criar) => {
 const R = 0.25;              // raio da cabeça
 export const QUADRIL = 0.36; // altura do quadril em pé (corpo de altura média)
 export const ALTURA = 1.22;  // altura total em pé (idem)
-const CHAPEUS = ['bone', 'gorro', 'chapeu', 'mago', 'noel'];
+const CHAPEUS = ['bone', 'gorro', 'chapeu', 'mago', 'noel', 'sombrero', 'tango', 'escafandro'];
 const TAU = Math.PI * 2;
 const EIXO_Z = new THREE.Vector3(0, 0, 1);
 const TAM_OLHO = {
@@ -464,7 +464,8 @@ export function criarPersonagem(cfgInicial, opcoes) {
 
   // Cortes de cabelo: uma casca inteira no formato do crânio (sem falhas) + mechas, coques e tranças.
   function cabelo(grupo, m, comChapeu, sxC) {
-    const estilo = cfg.cabelo;
+    // Dentro do escafandro só cabe cabelo curto: o comprido ou volumoso sairia pelo latão.
+    const estilo = cfg.acessorio === 'escafandro' && !['careca', 'raspado'].includes(cfg.cabelo) ? 'curto' : cfg.cabelo;
     if (estilo === 'careca') return;
     const ch = comChapeu ? 'c' : '';
     const G2 = GRAU;
@@ -809,6 +810,77 @@ export function criarPersonagem(cfgInicial, opcoes) {
         g.add(malha(geo('fita', () => new THREE.CylinderGeometry(R * 0.965, R * 0.975, R * 0.19, 22)), mat(corA), 0, R * 0.72, 0));
         g.rotation.x = -0.12;
         grupo.add(g);
+        break;
+      }
+      case 'sombrero': {   // aba larga que sobe na borda, copa alta, bordado e bolinhas douradas
+        const m = mat(corA, { roughness: 0.85, side: THREE.DoubleSide }), ouro = mat('#f2c230', { roughness: 0.45 }), creme = mat('#fff1d0', { roughness: 0.9 });
+        const g = new THREE.Group(), perfil = (nome, pts, n = 36) => geo(nome, () => new THREE.LatheGeometry(pts.map(([x, y]) => new THREE.Vector2(x * R, y * R)), n));
+        g.add(malha(perfil('somAba', [[0.86, 0.64], [1.25, 0.55], [1.6, 0.56], [1.86, 0.7], [1.98, 0.94]]), m));
+        g.add(malha(perfil('somCopa', [[0.98, 0.6], [0.88, 0.95], [0.66, 1.42], [0.46, 1.66], [0.2, 1.74], [0, 1.72]], 26), m));
+        g.add(malha(geo('somFita', () => new THREE.CylinderGeometry(R * 0.9, R * 0.985, R * 0.2, 26)), creme, 0, R * 0.73, 0));
+        const borda = malha(geo('somBorda', () => new THREE.TorusGeometry(R * 1.98, R * 0.045, 7, 40)), ouro, 0, R * 0.95, 0);
+        borda.rotation.x = Math.PI / 2;
+        g.add(borda);
+        for (let i = 0; i < 12; i++) {
+          const a = i / 12 * TAU, z = malha(geo('somZigue', () => new THREE.OctahedronGeometry(R * 0.1).scale(1, 0.35, 1)), i % 2 ? creme : ouro, Math.sin(a) * R * 1.45, R * 0.575, Math.cos(a) * R * 1.45);
+          z.rotation.y = a;
+          g.add(z, malha(geo('somBola', () => new THREE.SphereGeometry(R * 0.055, 8, 6)), i % 2 ? ouro : m, Math.sin(a) * R * 0.955, R * 0.73, Math.cos(a) * R * 0.955));
+        }
+        g.rotation.x = -0.15;
+        grupo.add(g);
+        break;
+      }
+      case 'tango': {   // feltro de aba caída na frente, copa com vinco, fita e uma rosa
+        const m = mat(corA, { roughness: 0.9, side: THREE.DoubleSide }), fita = mat(clara(corA) ? '#2c2f3a' : '#c8323c', { roughness: 0.55 });
+        const g = new THREE.Group();
+        g.add(malha(geo('tangoAba', () => {
+          const q = new THREE.LatheGeometry([[0.9, 0.56], [1.2, 0.53], [1.5, 0.6]].map(([x, y]) => new THREE.Vector2(x * R, y * R)), 36), p = q.attributes.position;
+          for (let i = 0; i < p.count; i++) { const x = p.getX(i), z = p.getZ(i), d = Math.max(0, Math.hypot(x, z) / R - 0.9); p.setY(i, p.getY(i) - Math.max(0, z / R) * d * 0.32 * R + Math.max(0, -z / R) * d * 0.16 * R); }
+          q.computeVertexNormals();
+          return q;
+        }), m));
+        g.add(malha(geo('tangoCopa', () => {
+          const q = new THREE.LatheGeometry([[0.99, 0.54], [0.95, 0.85], [0.86, 1.2], [0.7, 1.34], [0.4, 1.36], [0, 1.34]].map(([x, y]) => new THREE.Vector2(x * R, y * R)), 30), p = q.attributes.position;
+          for (let i = 0; i < p.count; i++) {   // o vinco no meio e os dois beliscões na frente
+            const x = p.getX(i) / R, y = p.getY(i) / R, z = p.getZ(i) / R, k = Math.max(0, Math.min(1, (y - 0.8) / 0.5));
+            p.setXYZ(i, x * (1 - 0.3 * k * Math.max(0, z)) * R, (y - k * 0.24 * Math.exp(-x * x * 14)) * R, z * R);
+          }
+          q.computeVertexNormals();
+          return q;
+        }), m));
+        g.add(malha(geo('tangoFita', () => new THREE.CylinderGeometry(R * 0.955, R * 1.005, R * 0.2, 28, 1, true)), fita, 0, R * 0.68, 0));
+        const rosa = mat('#e23a48', { roughness: 0.6 }), verde = mat('#3f8a4a', { roughness: 0.8 }), flor = new THREE.Group();
+        for (let i = 0; i < 6; i++) { const a = i / 6 * TAU, p = malha(esferaGeo(), rosa, Math.cos(a) * 0.02, Math.sin(a) * 0.02, 0); p.scale.set(0.021, 0.021, 0.013); flor.add(p); }
+        const miolo = malha(esferaGeo(), mat('#b01f2e', { roughness: 0.6 }), 0, 0, 0.009);
+        miolo.scale.set(0.015, 0.015, 0.012);
+        flor.add(miolo);
+        for (const s of [-1, 1]) { const f = malha(esferaGeo(), verde, s * 0.036, -0.022, -0.006); f.scale.set(0.024, 0.011, 0.006); f.rotation.z = s * -0.5; flor.add(f); }
+        flor.position.set(R * 0.74, R * 0.71, R * 0.72);
+        flor.rotation.y = 0.8;
+        g.add(flor);
+        g.rotation.set(-0.06, 0, -0.1);
+        grupo.add(g);
+        break;
+      }
+      case 'escafandro': {   // esfera de latão com a janela redonda aberta para o rosto
+        const latao = mat('#d9a441', { roughness: 0.32, metalness: 0.45, side: THREE.DoubleSide }), escurinho = mat('#a87524', { roughness: 0.4, metalness: 0.45 }), RE = R * 1.44, AB = 0.84;
+        const casco = malha(geo('escaCasco', () => new THREE.SphereGeometry(RE, 32, 20, 0, TAU, AB, Math.PI - AB).rotateX(Math.PI / 2)), latao, 0, 0.02, 0);
+        const zJ = Math.cos(AB) * RE, rJ = Math.sin(AB) * RE;
+        grupo.add(casco, malha(geo('escaAro', () => new THREE.TorusGeometry(rJ, R * 0.09, 10, 34)), escurinho, 0, 0.02, zJ));
+        for (let i = 0; i < 10; i++) { const a = (i + 0.5) / 10 * TAU; grupo.add(malha(geo('escaRebite', () => new THREE.SphereGeometry(R * 0.055, 8, 6)), latao, Math.cos(a) * rJ, 0.02 + Math.sin(a) * rJ, zJ + R * 0.08)); }
+        const vidro = new THREE.Mesh(geo('escaVidro', () => new THREE.SphereGeometry(RE * 0.99, 26, 8, 0, TAU, 0, AB).rotateX(Math.PI / 2)), mat('#d6f4ff', { transparent: true, opacity: 0.17, roughness: 0.05, depthWrite: false }));
+        vidro.position.y = 0.02;
+        vidro.renderOrder = 3;
+        grupo.add(vidro);
+        const lente = mat('#5fb4cf', { roughness: 0.1 });
+        for (const s of [-1, 1]) {   // janelinhas dos lados
+          const aro = malha(geo('escaAro2', () => new THREE.TorusGeometry(R * 0.34, R * 0.07, 8, 22)), escurinho, s * RE * 0.98, 0.04, -R * 0.12), l = malha(geo('escaLente', () => new THREE.CylinderGeometry(R * 0.33, R * 0.33, R * 0.05, 20)), lente, s * RE * 0.98, 0.04, -R * 0.12);
+          aro.rotation.y = Math.PI / 2;
+          l.rotation.z = Math.PI / 2;
+          grupo.add(aro, l);
+        }
+        const gola = malha(geo('escaGola', () => new THREE.CylinderGeometry(R * 0.98, R * 1.12, R * 0.2, 26)), escurinho, 0, -R * 1.14, 0);
+        grupo.add(gola, malha(geo('escaTopo', () => new THREE.CylinderGeometry(R * 0.13, R * 0.18, R * 0.2, 12)), escurinho, 0, RE + 0.035, 0));
         break;
       }
       case 'mago': {
@@ -1627,6 +1699,14 @@ export function criarPersonagem(cfgInicial, opcoes) {
         bracos(-0.4, -0.9, 0.2, 0.16);
         balancar(1.8, 0.15);
         break;
+      case 'tango': { // abraço aberto: um braço esticado para o lado, o outro em volta do par. st.espelho: quem é conduzido
+        const passo = Math.sin(s * 2.2), corta = pulso(s, 5.7, 0.62, 0.7, 0.78, 0.9), e = st.espelho ? -1 : 1;
+        const fora = { ox: -1.05 + passo * 0.05, oz: 1.0, c: -0.35 }, volta = { ox: -1.15, oz: 0.12, c: -0.75 }, D = e > 0 ? volta : fora, E = e > 0 ? fora : volta;
+        a.oDx = D.ox; a.oDz = D.oz; a.cD = D.c; a.gD = 0.2; a.oEx = E.ox; a.oEz = E.oz; a.cE = E.c; a.gE = 0.2;
+        a.pD = passo * 0.32 * e - corta * (e < 0 ? 0.75 : 0); a.pE = -passo * 0.32 * e; a.jD = 0.12 + Math.max(0, passo * e) * 0.35 + corta * (e < 0 ? 0.9 : 0.1); a.jE = 0.12 + Math.max(0, -passo * e) * 0.35;
+        a.torY = passo * 0.08 * e; a.cabY = e * (0.35 - corta * 0.5); a.cabX = -0.05; a.y -= 0.012;
+        break;
+      }
       case 'dirigir':
         a.incl = 0.05; a.cabY = Math.sin(s * 0.7) * 0.2;
         bracos(-1.2, -0.5, 0.25, 0.08);
@@ -2024,6 +2104,7 @@ export function criarPersonagem(cfgInicial, opcoes) {
     get frente() { return p.frente; },
     get ombroPet() { return p.ombroPet; },
     get chao() { return p.chao; },
-    get cabeca() { return p.cabeca; }
+    get cabeca() { return p.cabeca; },
+    get coxas() { return [p.pd.quadril, p.pe.quadril]; }
   };
 }

@@ -4,7 +4,7 @@ import * as THREE from 'three';
 
 // ── Trama: uma textura só, que se repete. R = malha de luz (o desenho do sol no fundo), G = ruído macio.
 let trama = null;
-function texturaTrama() {
+export function texturaTrama() {
   if (trama) return trama;
   const N = 256, C = 7, dados = new Uint8Array(N * N * 4), sorte = (a, b, c) => { const s = Math.sin(a * 127.1 + b * 311.7 + c * 74.7) * 43758.5453; return s - Math.floor(s); };
   const px = [], py = [];
