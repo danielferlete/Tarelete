@@ -173,8 +173,8 @@ const CENAS = [
 880|1.75 9.6 5.0 7.6 1.4 1.15|kl 3.75 9.2 220 em mostra l +cafe;pr 2.65 8.42 60 sen alcanca l #vime -;lb 3.55 8.42 20 sen segura l;kg 8.12 10.6 270 sen segura s #wood +branca|E Leônidas rouba a caneca de viagem! Vale trocar.` },
 { t: 'Então é Natal', h: '00h00', onde: 'Varanda', obj: 'mesaFim papelada', b: `
 881|3.4 10.1 5.4 7 1.45 1.15*|pr 3.9 8.95 340 em mostra l +cristar;mb 4.9 8.2 330 em aceno s;kl 5.9 8.1 330 em segura s +cafe|Meia-noite. Paula perde a caneca e ganha os copos.
-882|2.6 9.9 4.6 13 1.4 .95|po 3.95 11.75 230 sen segura s #plast +azul;jn 5.1 12.75 220 sen segura l;mn 4.6 12.2 200 sen segura s #plast +ciano;pa 5.55 11.75 245 sen taca s #plast +caneca;sf 5.75 12.55 235 em ombro s -;pr 2.65 8.42 10 sen segura l #vime +cristar;vl 5.4 15.0 200 sen '' s #plast;kl 6.6 7.0 340 em segura s|Feliz Natal! Lito abre a carteira nova.
-883|2.6 9.9 4.6 13 1.4 .95|po 3.95 11.75 235 sen mostraD s +papel;pa 5.55 11.75 245 sen boca l;mn 4.6 12.2 215 sen segura s|
+882|2.6 9.9 4.6 13 1.4 .95|po 3.95 11.75 230 sen segura s #plast +azul;jn 5.1 12.75 220 sen segura l;mn 4.6 12.2 200 sen segura s #plast +ciano;pa 5.55 11.75 245 sen taca s #plast +caneca;sf 5.75 12.55 235 em ombro s -;pr 2.65 8.42 10 sen segura l #vime +cristar;vl 5.4 15.0 200 sen '' s #plast;kl 6.6 7.0 340 em segura s|Feliz Natal! Lito ganha um fone de ouvido.
+883|2.6 9.9 4.6 13 1.4 .95|po 3.95 11.75 235 sen mostraD s +fone;pa 5.55 11.75 245 sen boca l;mn 4.6 12.2 215 sen segura s|
 886|3.0 10.7 6.2 7.2 1.5 1.15|ca 5.05 8.9 315 em segura l +roxa;mb 4.75 8.4 340 em '' l;gc 7.62 8.78 280 sen '' s #wood;kl 5.9 7.3 340 em '' s|Tânia recebe a fruteira de cristal.
 887|2.3 10.4 5.0 6.8 1.45 1.1|jn 4.75 8.5 230 em pousa l;ca 6.0 9.0 270 em segura s +roxa;kl 3.95 8.75 40 sen '' s #plast;lb 3.4 8.42 40 sen segura l #vime +potes;mb 5.6 7.9 320 em '' s|E Luzia já planeja roubar a fruteira.
 888|4.85 8.9 2.3 10.4 1.5 1.1|vl 3.2 9.75 100 em bebe s;bB ^vl n;mn 3.75 9.05 330 em mostraD s +rosinha;pr 2.65 8.42 20 sen cruz n #vime +cristar;mk 1.85 8.5 30 sen segura s #vime +verdao;rr 1.75 10.5 85 sen cel n;tl 2.0 12.75 130 sen cel n +celular;jn 5.1 12.75 210 sen '' s #plast;bn 6.1 15.0 200 sen '' s;ca 3.2 13.0 175 sen segura s #plast +roxa|Jéssica escolhe, com Luis Miguel de ajudante no colo.
@@ -185,11 +185,11 @@ const CENAS = [
 897|3.5 9.5 5.6 11.6 1.45 1.05|ca 5.1 10.95 50 em alcanca s;pa 5.55 11.4 235 sen segura l #plast +branca;mn 4.6 12.2 130 sen segura l;rg 7.6 11.7 200 em '' s;vt 8.12 10.0 280 sen '' s|E sai da roda com a caixa da Eliane.
 898|3.6 9.8 3.4 13.6 1.45 1.2|am 2.95 11.95 80 em mostraD s +cacto;pa 4.3 11.4 280 em estende l +arma;ca 3.2 12.9 180 sen segura s #plast +branca;vl 5.0 15.4 190 em '' s|Duelo na varanda: o cacto da Andrea contra o acendedor da Eliane.
 899|3.0 10.8 6.4 9.3 1.5 1.25|am 4.85 9.35 330 em mostra s +condim;pa 5.55 11.4 240 sen pousa s #plast;vt 7.8 9.6 260 em segura l +panda;mb 5.7 8.3 330 agac '' s;gc 7.62 8.78 280 sen pousa s|O conjunto de temperos fica com a Andrea.
-901|2.6 9.7 4.7 13 1.45 1.1|gc 4.55 10.75 330 em '' s;po 3.95 11.75 200 sen estende s #plast +papel;am 2.65 12.95 165 sen segura s #plast +condim;pa 5.6 11.3 60 em '' s;mn 4.6 12.2 210 sen segura s;sf 5.75 12.7 220 em '' s|Vez do Gui.
+901|2.6 9.7 4.7 13 1.45 1.1|gc 4.55 10.75 330 em '' s;po 3.95 11.75 200 sen estende s #plast +fone;am 2.65 12.95 165 sen segura s #plast +condim;pa 5.6 11.3 60 em '' s;mn 4.6 12.2 210 sen segura s;sf 5.75 12.7 220 em '' s|Vez do Gui.
 904|3.6 9.8 7 10.5 1.5 1.3|gc 4.95 10.35 265 em segura n +foil;pa 6.3 12.6 220 sen pousa s #plast;rg 6.75 12.6 225 sen taca s #plast +copo;vt 8.12 10.0 270 sen rosto s #wood;kg 8.12 10.6 270 sen '' s #wood -|Papel brilhante, suspense.
-906|3.6 9.8 7 10.5 1.5 1.35|gc 4.95 10.35 270 em mostraD l +picole|Sabonetes em barra... que o Gui finge provar.
-909|3.5 9.7 7 10.6 1.5 1.3|gc 4.95 10.35 275 em mostraD l +picole;pa 6.3 12.6 230 sen palmas l;rg 6.75 12.6 230 sen '' l|
-910|3.4 9.6 7 10.6 1.5 1.3*|gc 4.95 10.35 270 em mostraD l;pa 6.3 12.6 235 sen palmas l|
+906|3.6 9.8 7 10.5 1.5 1.35|gc 4.95 10.35 270 em aceno l +nota50|Gui tira 50 reais e comemora com a nota no alto.
+909|3.5 9.7 7 10.6 1.5 1.3|gc 4.95 10.35 275 em aceno l +nota50;pa 6.3 12.6 230 sen palmas l;rg 6.75 12.6 230 sen '' l|
+910|3.4 9.6 7 10.6 1.5 1.3*|gc 4.95 10.35 270 em aceno l +nota50;pa 6.3 12.6 235 sen palmas l|
 911|2.9 9.9 5.4 12 1.5 1.3|po 4.25 11.0 235 em topo s +naCabeca;gc 7.62 8.78 285 sen '' s #wood;mb 5.6 10.1 270 em '' l;pa 5.55 11.8 240 sen pousa l #plast;rg 5.9 12.5 225 sen '' l #plast;sf 5.3 13.3 215 em '' s;jn 5.0 12.75 220 sen segura s #plast +roxa|Lito equilibra o presente na cabeça.
 913|2.9 9.9 5.4 12 1.5 1.3|po 4.5 10.9 60 em quadril l +naCabeca|E desfila.
 914|2.9 9.9 5.4 12 1.5 1.3|po 4.6 11.0 100 em estende l +naCabeca|
