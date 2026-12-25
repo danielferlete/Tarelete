@@ -51,8 +51,8 @@ const CENAS = [
 629|2.65 11.0 2.75 14 1.45 1.0*|am 2.42 13.1 182 sen pousa s #plast;ca 2.92 13.05 178 sen pousa l #plast;rg 5.0 16.9 150 em '' s;pa 5.6 16.9 200 em '' s;jn 7.0 14.6 180 sen pousa s #plast|No pátio, Tânia encosta a cabeça na da Andrea.
 630|3.7 10.6 1.8 10.2 1.4 1.0*|ol 1.85 9.95 85 sen pousa s +copo;rr 1.8 10.45 95 sen '' s +lata;vd 2.3 9.0 50 sen '' s #plast|Michelle e Renan, lado a lado.
 631|3.7 10.6 1.8 10.2 1.4 1.0*|ol 1.85 9.95 85 sen pousa l|
-633|3.25 12.8 1.8 11.7 1.4 1.1*|rr 1.8 11.15 60 sen brinde s #plast +lata;tl 1.95 12.62 130 sen brinde n #plast +termico|Renan e Ricardo provam que copo térmico também brinda.
-634|3.0 11.2 2.3 13.2 1.4 1.05*|tl 2.05 13.0 165 sen '' n #plast +termico;am 2.62 13.05 185 sen juntas s #plast;ca 3.6 13.6 200 sen '' s #plast|Ricardo e Andrea.
+633|3.25 12.8 1.8 11.7 1.4 1.1*|rr 1.8 11.15 60 sen brinde s #plast +lata;tl 1.95 12.62 130 sen brinde n #plast +termico|Renan e Fernando provam que copo térmico também brinda.
+634|3.0 11.2 2.3 13.2 1.4 1.05*|tl 2.05 13.0 165 sen '' n #plast +termico;am 2.62 13.05 185 sen juntas s #plast;ca 3.6 13.6 200 sen '' s #plast|Fernando e Andrea.
 635|3.0 11.1 2.3 13.2 1.45 1.05*|tl 2.05 13.0 165 sen '' s;am 2.62 13.05 185 sen juntas s|` },
 { t: 'Mesas do jardim', h: '21h47', onde: 'Jardim e pátio', obj: 'pArvore pJantar', b: `
 637|6.1 14.95 6.3 17.2 1.45 1.2*|pa 6.25 16.85 185 sen pousa s #coke;rg 6.05 17.3 185 em ombro s;po 7.45 16.9 220 sen '' s #coke;sf 4.0 18.2 160 em cel n +celular;gc 3.0 2.9 270 sen cel n #sofa +celular;jn 8.95 14.75 235 sen pousa s #plast;vl 8.75 14.35 225 sen bebe s #plast;bB ^vl n;bn 7.9 13.1 10 sen mesa s #plast|Vinícius se apoia no ombro da Eliane, e o ventilador faz companhia.
@@ -90,7 +90,7 @@ const CENAS = [
 721|4.3 8.0 4.4 11 1.5 1.0|sn 4.25 10.0 165 em alcanca s;mn 4.62 9.72 170 em segura l +turma;lb 3.55 8.42 0 sen '' s #vime;vt 5.6 10.4 250 em palmas s;rr 1.8 11.3 60 sen '' s #plast;tl 2.0 12.7 110 sen '' s #plast|Presente de panda e uma sacola colorida para a Lívia.
 723|4.4 8.0 4.4 11 1.5 1.0*|sn 4.4 10.05 180 em abraco s;mn 4.45 9.68 180 em segura l +panda|` },
 { t: 'O embrulho do bebê', h: '22h40', onde: 'Jardim', obj: 'pJantar', b: `
-727|4.85 14.75 5.0 17.0 1.5 .95|sn 4.6 16.15 75 meia segura s +turmao;bn 5.3 16.6 235 sen bebe s #coke;bB ^bn o;vl 6.6 16.95 250 sen '' s #coke;mn 5.8 13.6 330 em segura s;rg 7.2 17.2 230 em '' s|No escuro do jardim, um pacote quase do tamanho do Luis Miguel, no colo dLuis Ricardo.
+727|4.85 14.75 5.0 17.0 1.5 .95|sn 4.6 16.15 75 meia segura s +turmao;bn 5.3 16.6 235 sen bebe s #coke;bB ^bn o;vl 6.6 16.95 250 sen '' s #coke;mn 5.8 13.6 330 em segura s;rg 7.2 17.2 230 em '' s|No escuro do jardim, um pacote quase do tamanho do Luis Miguel, no colo do Luis Ricardo.
 731|4.95 14.75 5.0 17.0 1.5 .95|sn 4.6 16.15 75 meia estende l -;bn 5.3 16.6 225 sen segura l +turmao;bB ^bn s|Luis Miguel estuda a barba com muito cuidado.` },
 { t: 'De colo em colo', h: '22h41', onde: 'Varanda e cozinha', obj: '', b: `
 733|5.75 7.6 5.0 12 1.55 1.2|sn 4.7 9.2 85 em segura s +dino;mk 5.55 9.0 290 em bebe s;bA ^mk o;lb 5.3 10.2 200 em '' s;vt 7.62 8.78 270 sen pousa s #wood;kl 6.6 8.5 280 em '' s;kg 4.4 8.3 60 em '' s;mb 6.1 7.15 340 em '' s;bn 4.8 16.7 230 sen bebe s;bB ^bn n;mn 3.4 10.2 80 em segura s|A caixa azul é maior que o dono, Dante.
